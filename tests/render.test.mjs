@@ -72,3 +72,31 @@ test('the HUD and death screen still draw with a boss on the floor', () => {
   game.state = 'dead';
   frame();
 });
+
+test('M6: the pick screen, build HUD, blades, shield and big shots draw without error', async () => {
+  const { applyCard } = await import('../src/build.js');
+  resetGame({ seed: 12 });
+  game.spawnCd = 1e9;
+  applyCard({ kind: 'weapon', id: 'orbit' });
+  applyCard({ kind: 'weapon', id: 'lance' });
+  applyCard({ kind: 'upgrade', id: 'barrier' });
+  applyCard({ kind: 'upgrade', id: 'multishot' });
+  applyCard({ kind: 'upgrade', id: 'pierce' });
+  game.shield = true;
+  game.fireCd = 0;
+  game.weaponCd.lance = 0;
+  for (let i = 0; i < 5; i++) updateGame(STEP);
+  assert.ok(game.blades.length > 0, 'blades exist');
+  frame();
+  assert.ok(log.calls.arc > 0, 'blades and the shield ring are arcs');
+  game.pickQueue.push('boss');
+  updateGame(STEP);
+  assert.ok(game.pick, 'pick open');
+  frame();
+  assert.ok(log.calls.fillText > 8, 'the cards have text');
+  game.pick = null;
+  game.pickQueue.push('level');
+  game.hp = 0;
+  game.state = 'dead';
+  frame(); // the death summary with the build still draws
+});

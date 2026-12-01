@@ -8,6 +8,11 @@ import { game, runSummary, clockTime, bossTimeLeft } from './game.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { ENEMIES, BOSS } from './enemies.config.js';
 import { stairsArrow } from './arrow.js';
+import { build, xpForLevel, cardName, cardDesc, synergiesGained } from './build.js';
+import { UPGRADES } from './upgrades.config.js';
+import { WEAPONS } from './weapons.config.js';
+import { SYNERGIES } from './synergies.config.js';
+import { PICK } from './build.config.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -79,6 +84,13 @@ function drawPlayer() {
   const blink = game.iframes > 0 && Math.floor(game.iframes * 20) % 2 === 0;
   ctx.fillStyle = blink ? '#ff5a5a' : '#f4c542';
   ctx.fillRect(sx - player.w / 2, sy - player.h / 2, player.w, player.h);
+  if (game.shield) { // Barrier ready
+    ctx.strokeStyle = '#8fe3ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 17, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // Facing indicator: a line from the centre toward the aim point.
   const c = Math.cos(player.angle);
   const s = Math.sin(player.angle);
@@ -288,9 +300,16 @@ function drawStairsArrow() {
 }
 
 function drawProjectiles() {
-  ctx.fillStyle = '#ffe98a';
   for (const b of game.projectiles) {
-    ctx.fillRect(Math.round(b.x - camera.x) - 3, Math.round(b.y - camera.y) - 3, 6, 6);
+    const r = b.r ?? 3;
+    ctx.fillStyle = b.color ?? '#ffe98a';
+    ctx.fillRect(Math.round(b.x - camera.x) - r, Math.round(b.y - camera.y) - r, r * 2, r * 2);
+  }
+  for (const bl of game.blades) { // orbit weapon
+    ctx.fillStyle = bl.color;
+    ctx.beginPath();
+    ctx.arc(Math.round(bl.x - camera.x), Math.round(bl.y - camera.y), bl.r, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -299,11 +318,75 @@ const clock = (sec) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+// Level, XP bar and the build (weapons, upgrades with stacks, active synergies), bottom left.
+function drawBuildHud() {
+  const need = xpForLevel(build.level);
+  const w = 160;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.fillRect(12, VIEW_H - 22, w, 8);
+  ctx.fillStyle = '#7fd36b';
+  ctx.fillRect(12, VIEW_H - 22, Math.min(w, (build.xp / need) * w), 8);
+  ctx.fillStyle = '#fff';
+  ctx.font = '12px monospace';
+  ctx.fillText(`Lv ${build.level}`, 12 + w + 8, VIEW_H - 14);
+  const lines = [];
+  lines.push(build.weapons.map((id) => WEAPONS[id].name).join(' + '));
+  const ups = Object.entries(build.upgrades).map(([id, n]) => `${UPGRADES[id].name}${n > 1 ? ` x${n}` : ''}`);
+  if (ups.length) lines.push(ups.join(', '));
+  if (build.active.length) lines.push(`Synergy: ${build.active.map((id) => SYNERGIES.find((x) => x.id === id).name).join(', ')}`);
+  lines.forEach((l, i) => ctx.fillText(l.length > 110 ? `${l.slice(0, 107)}...` : l, 12, VIEW_H - 32 - (lines.length - 1 - i) * 14));
+  ctx.font = '16px monospace';
+}
+
+// The pick screen: three cards, keys 1 to 3, with the auto-pick countdown.
+function drawPick() {
+  const p = game.pick;
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = p.reason === 'boss' ? '#ffd86b' : '#fff';
+  ctx.font = '32px monospace';
+  ctx.fillText(p.reason === 'boss' ? 'BOSS REWARD' : `LEVEL ${build.level}`, VIEW_W / 2, 86);
+  ctx.font = '14px monospace';
+  ctx.fillStyle = '#ccc';
+  ctx.fillText('Press 1, 2 or 3. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
+  const cw = 250;
+  const gap = 24;
+  const x0 = (VIEW_W - (cw * p.options.length + gap * (p.options.length - 1))) / 2;
+  p.options.forEach((c, i) => {
+    const x = x0 + i * (cw + gap);
+    ctx.fillStyle = 'rgba(40,40,60,0.95)';
+    ctx.fillRect(x, 140, cw, 230);
+    ctx.strokeStyle = c.kind === 'weapon' ? '#ffd86b' : '#8fa0ff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, 140, cw, 230);
+    ctx.fillStyle = '#fff';
+    ctx.font = '22px monospace';
+    ctx.fillText(`[${i + 1}]`, x + cw / 2, 172);
+    ctx.font = '18px monospace';
+    ctx.fillText(cardName(c), x + cw / 2, 208);
+    ctx.font = '13px monospace';
+    ctx.fillStyle = '#ccc';
+    ctx.fillText(c.kind === 'weapon' ? 'NEW WEAPON' : `Level ${(build.upgrades[c.id] ?? 0) + 1} of ${UPGRADES[c.id].max}`, x + cw / 2, 232);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(cardDesc(c), x + cw / 2, 270);
+    const syn = synergiesGained(c);
+    if (syn.length) {
+      ctx.fillStyle = '#7fd36b';
+      ctx.fillText(`Synergy: ${syn.join(', ')}`, x + cw / 2, 330);
+    }
+  });
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  ctx.fillRect(VIEW_W / 2 - 150, 396, 300, 6);
+  ctx.fillStyle = '#ffd86b';
+  ctx.fillRect(VIEW_W / 2 - 150, 396, 300 * Math.max(0, p.timeLeft / PICK.timeLimit), 6);
+}
+
 function drawHud() {
   ctx.textAlign = 'left';
   ctx.font = '16px monospace';
   ctx.fillStyle = '#fff';
-  ctx.fillText(`HP ${'♥'.repeat(Math.max(0, game.hp))}`, 12, 24);
+  ctx.fillText(`HP ${'♥'.repeat(Math.max(0, game.hp))}${'♡'.repeat(Math.max(0, build.stats.maxHp - game.hp))}`, 12, 24);
   ctx.fillText(`Time ${clock(game.time)}   Kills ${game.kills}   Score ${Math.floor(game.score)}`, 12, 46);
   ctx.textAlign = 'right';
   ctx.fillText(`Floor ${game.floor}   Seed ${game.seed}`, VIEW_W - 12, 24);
@@ -315,6 +398,7 @@ function drawHud() {
     ctx.fillStyle = '#fff';
   }
   ctx.textAlign = 'left';
+  drawBuildHud();
   if (game.debug) {
     ctx.fillStyle = game.stuckCount ? '#ffb347' : '#9f9';
     const last = game.stuckLog[game.stuckLog.length - 1];
@@ -362,6 +446,7 @@ export function render(paused) {
   drawStairsArrow();
   drawBossBar();
   drawHud();
+  if (game.pick && game.state === 'playing') drawPick();
   drawCrosshair();
 
   if (game.state === 'dead') {
@@ -377,6 +462,7 @@ export function render(paused) {
       ['Survived', clock(r.time)],
       ['Kills', String(r.kills)],
       ['Score', String(r.score)],
+      ['Level', String(build.level)],
     ];
     if (r.reachedOvertime) rows.push(['Overtime', clock(r.overtime)]);
     rows.forEach(([k, v], i) => {

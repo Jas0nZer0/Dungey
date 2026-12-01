@@ -1,16 +1,21 @@
 // Combat state and rules: projectiles, chasing enemies, damage, death, restart.
 // No DOM access, so tests can run it in Node.
 import {
-  TILE, PLAYER_HP, PLAYER_IFRAMES, FIRE_INTERVAL, BULLET_SPEED, BULLET_RADIUS,
-  BULLET_LIFE, BULLET_DAMAGE, ENEMY_FLASH, ENEMY_KNOCKBACK,
+  TILE, ENEMY_FLASH, ENEMY_KNOCKBACK, BULLET_DAMAGE, BULLET_RADIUS,
   SPAWN_MIN_DIST, SPAWN_MAX_DIST, BOSS_SPAWN_TIME,
 } from './config.js';
+import { XP, PICK, SHIELD_IFRAMES } from './build.config.js';
+import {
+  build, resetBuild, weaponStats, rollOffer, applyCard, addXp,
+} from './build.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { directorAt, phaseAt } from './director.js';
 import { createGrid } from './spatial.js';
 import { createFlowField, boxClear } from './flowfield.js';
 import { SPAWN_TABLE, ENEMIES, STUCK } from './enemies.config.js';
-import { makeEnemy, makeBoss, thinkEnemy } from './enemies.js';
+import {
+  makeEnemy, makeBoss, thinkEnemy, resetEnemySerial,
+} from './enemies.js';
 import { isFloor, mapWidth, mapHeight, loadTiles, loadArena, ARENA_SPAWN } from './map.js';
 import { generateFloor } from './floorgen.js';
 import { floorSeed } from './rng.js';
@@ -30,11 +35,20 @@ export const game = {
   timeOffset: 0, // seconds added to the clock the director reads; an extension or "part 2" can set it
   kills: 0,
   score: 0,
-  hp: PLAYER_HP,
+  hp: build.stats.maxHp,
   iframes: 0,
-  fireCd: 0,
+  fireCd: 0, // cooldown of the standard weapon (bolt); other weapons use weaponCd
+  weaponCd: {}, // weapon id -> seconds until it fires again
   spawnCd: 1,
-  projectiles: [], // { x, y, vx, vy, life }
+  projectiles: [], // { x, y, vx, vy, life, damage, pierce, r, color, hit }
+  blades: [], // orbit weapon blades this tick: { x, y, r } (render only)
+  bladeAngle: 0,
+  pick: null, // the open pick screen: { reason: 'level' | 'boss', options: [card], timeLeft } or null
+  pickQueue: [], // reasons of picks waiting to open
+  shield: false, // barrier ready to absorb a hit
+  shieldT: 0, // barrier recharge progress, 0 to 1
+  regenAcc: 0, // fractions of HP from Second Wind
+  healAcc: 0, // fractions of HP from Siphon
   enemies: [], // { type, x, y, w, h, vx, vy, hp, maxHp, speed, flash, state, tell, ... } (see src/enemies.js)
   enemyProjectiles: [], // { x, y, vx, vy, life, damage, r } bolts fired by shooters and the boss
   effects: [], // short visual events { kind, x, y, r, t, max }, for the renderer only
@@ -86,6 +100,7 @@ function loadFloor(n) {
 // Empty the field of everything that fights, and mark the map as new for the flow field.
 function clearCombat() {
   game.projectiles.length = 0;
+  game.blades.length = 0;
   game.enemies.length = 0;
   game.enemyProjectiles.length = 0;
   game.effects.length = 0;
@@ -115,10 +130,14 @@ export function descend() {
 // Start a new run. `seed` fixes the layout of every floor (random when omitted).
 // `arena: true` loads the hand-built test arena instead of a generated floor.
 export function resetGame({ seed = randomSeed(), arena = false } = {}) {
+  resetEnemySerial();
+  resetBuild(); // permadeath: nothing of the previous build, XP or pending picks survives
   Object.assign(game, {
-    state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: PLAYER_HP, iframes: 0, fireCd: 0, spawnCd: 1,
-    seed: seed >>> 0, floor: 1,
+    state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
+    seed: seed >>> 0, floor: 1, bladeAngle: 0, pick: null, shield: false, shieldT: 0, regenAcc: 0, healAcc: 0,
   });
+  game.weaponCd = {};
+  game.pickQueue.length = 0;
   if (arena) {
     loadArena();
     rebuildGrid();
@@ -217,17 +236,57 @@ function trySpawn(room) {
   }
 }
 
-function fire() {
-  const c = Math.cos(player.angle);
-  const s = Math.sin(player.angle);
-  const x = player.x + c * 14;
-  const y = player.y + s * 14;
-  game.fireCd = FIRE_INTERVAL;
-  if (!isFloor(Math.floor(x / TILE), Math.floor(y / TILE))) return; // muzzle inside a wall
-  game.projectiles.push({
-    x, y, vx: c * BULLET_SPEED, vy: s * BULLET_SPEED, life: BULLET_LIFE,
-  });
+// Fire one volley of a projectile weapon along the aim direction. The cooldown restarts even if
+// the muzzle sits inside a wall (nothing is spawned then).
+function fireProjectiles(w) {
+  const x0 = player.x + Math.cos(player.angle) * 14;
+  const y0 = player.y + Math.sin(player.angle) * 14;
+  if (!isFloor(Math.floor(x0 / TILE), Math.floor(y0 / TILE))) return;
+  for (let i = 0; i < w.count; i++) {
+    const a = player.angle + (i - (w.count - 1) / 2) * w.spread;
+    game.projectiles.push({
+      x: x0, y: y0, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life,
+      damage: w.damage, pierce: w.pierce, r: w.radius, color: w.color, hit: null,
+    });
+  }
 }
+
+// Count down every owned weapon and fire the ones that are ready. The bolt keeps its cooldown in
+// game.fireCd (M2); the others use game.weaponCd. The orbit weapon has no cooldown (updateBlades).
+function fireWeapons(dt) {
+  game.fireCd = Math.max(0, game.fireCd - dt);
+  for (const id of build.weapons) {
+    const w = weaponStats(id);
+    if (w.kind !== 'projectile') continue;
+    if (id === 'bolt') {
+      if (game.fireCd > 0) continue;
+      game.fireCd = w.interval;
+    } else {
+      const cd = Math.max(0, (game.weaponCd[id] ?? 0) - dt);
+      game.weaponCd[id] = cd;
+      if (cd > 0) continue;
+      game.weaponCd[id] = w.interval;
+    }
+    fireProjectiles(w);
+  }
+}
+
+// One hit on an enemy: crit roll, damage, flash, knockback along (dx, dy). The boss ignores it
+// while invulnerable. Used by bullets and blades.
+function damageEnemy(e, dmg, dx, dy) {
+  if (e.invuln) return;
+  const st = build.stats;
+  if (st.critChance > 0 && game.rng() < st.critChance) dmg *= st.critMul;
+  e.hp -= dmg;
+  e.flash = ENEMY_FLASH;
+  const k = ENEMY_KNOCKBACK * e.knock * st.knockMul;
+  if (k > 0) {
+    const len = Math.hypot(dx, dy) || 1;
+    moveBody(e, (dx / len) * k, (dy / len) * k);
+  }
+}
+
+const hitBuf = [];
 
 function updateProjectiles(dt) {
   const list = game.projectiles;
@@ -237,30 +296,63 @@ function updateProjectiles(dt) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
+    // Projectiles pushed in by hand (tests) may lack the weapon fields: they act as a base bolt.
+    b.damage ??= BULLET_DAMAGE;
+    b.r ??= BULLET_RADIUS;
+    b.pierce ??= 0;
     let dead = b.life <= 0 || !isFloor(Math.floor(b.x / TILE), Math.floor(b.y / TILE));
     if (!dead) {
-      // Hit the lowest-index overlapping enemy among the nearby candidates. The grid cell is
-      // one tile, so every body up to a tile wide (the boss is 40 px) is found from its centre.
-      let hit = -1;
+      // Overlapping enemies among the nearby candidates, lowest index first, so the outcome does
+      // not depend on the grid's order. The cell is one tile, so a body up to 30 px wide is found
+      // from its centre as long as the bullet radius is at most MAX_BULLET_RADIUS.
+      hitBuf.length = 0;
       for (const j of grid.near(b.x, b.y, nearBuf)) {
         const e = game.enemies[j];
-        const half = e.w / 2 + BULLET_RADIUS;
-        if (Math.abs(e.x - b.x) < half && Math.abs(e.y - b.y) < half && (hit < 0 || j < hit)) hit = j;
+        const half = e.w / 2 + b.r;
+        if (Math.abs(e.x - b.x) < half && Math.abs(e.y - b.y) < half) hitBuf.push(j);
       }
-      if (hit >= 0) {
-        const e = game.enemies[hit];
-        if (!e.invuln) {
-          e.hp -= BULLET_DAMAGE;
-          e.flash = ENEMY_FLASH;
-          const len = Math.hypot(b.vx, b.vy) || 1;
-          const k = ENEMY_KNOCKBACK * e.knock;
-          if (k > 0) moveBody(e, (b.vx / len) * k, (b.vy / len) * k);
+      hitBuf.sort((p, q) => p - q);
+      for (const j of hitBuf) {
+        const e = game.enemies[j];
+        if (b.hit && b.hit.includes(e)) continue; // a piercing shot hits each enemy once
+        damageEnemy(e, b.damage, b.vx, b.vy);
+        if (b.pierce > 0) (b.hit ??= []).push(e);
+        if (b.pierce-- <= 0) {
+          dead = true;
+          break;
         }
-        dead = true;
       }
     }
     if (dead) list.splice(i, 1);
   }
+}
+
+// Orbit weapon: blades circle the player and cut enemies they touch, each enemy at most once per
+// hitCd seconds. Uses the same spatial hash as bullets, so the cost is blades x nearby enemies.
+function updateBlades(dt) {
+  game.blades.length = 0;
+  if (!build.weapons.includes('orbit')) return;
+  const w = weaponStats('orbit');
+  game.bladeAngle += w.spin * dt;
+  for (let k = 0; k < w.blades; k++) {
+    const a = game.bladeAngle + (k / w.blades) * Math.PI * 2;
+    const bx = player.x + Math.cos(a) * w.radius;
+    const by = player.y + Math.sin(a) * w.radius;
+    game.blades.push({ x: bx, y: by, r: w.size, color: w.color });
+    for (const j of grid.near(bx, by, nearBuf)) {
+      const e = game.enemies[j];
+      const half = e.w / 2 + w.size;
+      if (Math.abs(e.x - bx) >= half || Math.abs(e.y - by) >= half) continue;
+      if (game.time - (e.bladeAt ?? -1e9) < w.hitCd) continue;
+      e.bladeAt = game.time;
+      damageEnemy(e, w.damage, bx - player.x, by - player.y);
+    }
+  }
+}
+
+// Remove dead enemies: kills, score, XP (which can queue a level-up pick), Siphon healing, and the
+// boss reward. Minions of a summoner or boss give no XP, so they cannot be farmed.
+function reapDead() {
   const sc = DIFFICULTY.score;
   const mult = phaseAt(clockTime()) === 'overtime' ? sc.overtimeMultiplier : 1;
   const alive = [];
@@ -272,14 +364,78 @@ function updateProjectiles(dt) {
     game.kills++;
     game.score += sc.perEnemyHp * e.maxHp * mult;
     if (e.owner) e.owner.minions = Math.max(0, e.owner.minions - 1);
+    else {
+      const levels = addXp(XP.byType[e.type] ?? 1);
+      for (let i = 0; i < levels; i++) game.pickQueue.push('level');
+    }
+    const st = build.stats;
+    if (st.healPerKill > 0) {
+      game.healAcc += st.healPerKill;
+      if (game.healAcc >= 1) {
+        game.healAcc -= 1;
+        game.hp = Math.min(st.maxHp, game.hp + 1);
+      }
+    }
     if (e === game.boss) {
       game.boss = null;
       game.bossDefeated = true;
       game.effects.push({ kind: 'bossdeath', x: e.x, y: e.y, r: 90, t: 0.6, max: 0.6 });
       if (!game.exitUnlocked) unlockExit('boss');
+      game.pickQueue.push('boss'); // the boss reward: an upgrade choice
     }
   }
   game.enemies = alive;
+}
+
+// ---------- pick screen ----------
+
+// Open the next queued pick, if none is open. A pick with no cards left to offer is dropped.
+function openPick() {
+  while (!game.pick && game.pickQueue.length) {
+    const reason = game.pickQueue.shift();
+    const options = rollOffer(game.rng, PICK.options);
+    if (options.length) game.pick = { reason, options, timeLeft: PICK.timeLimit };
+  }
+}
+
+// Take card `index` of the open pick (the keys 1 to 3). Returns false when there is no such card.
+export function choosePick(index) {
+  const p = game.pick;
+  if (!p || !p.options[index]) return false;
+  const heal = applyCard(p.options[index]);
+  game.hp = Math.min(build.stats.maxHp, game.hp + heal);
+  game.pick = null;
+  openPick();
+  return true;
+}
+
+// While a pick is open the world is frozen (no enemies, spawns, bullets or floor timer) but the
+// run clock and the per-second score keep counting, so stalling on the screen gains nothing. The
+// first card is taken when the time limit runs out.
+function updatePick(dt) {
+  game.time += dt;
+  game.score += DIFFICULTY.score.perSecond * dt;
+  game.pick.timeLeft -= dt;
+  if (game.pick.timeLeft <= 0) choosePick(0);
+}
+
+// Second Wind and Barrier tick with the world.
+function updateSustain(dt) {
+  const st = build.stats;
+  if (st.regenRate > 0) {
+    game.regenAcc = Math.min(1, game.regenAcc + st.regenRate * dt);
+    if (game.regenAcc >= 1 && game.hp < st.maxHp) {
+      game.regenAcc -= 1;
+      game.hp++;
+    }
+  }
+  if (st.shieldRate > 0 && !game.shield) {
+    game.shieldT += st.shieldRate * dt;
+    if (game.shieldT >= 1) {
+      game.shield = true;
+      game.shieldT = 0;
+    }
+  }
 }
 
 // ---------- enemies ----------
@@ -287,8 +443,14 @@ function updateProjectiles(dt) {
 // The player takes damage unless still invulnerable from the last hit.
 function hurtPlayer(dmg) {
   if (game.iframes > 0 || game.state !== 'playing') return false;
+  if (game.shield) { // Barrier absorbs the whole hit
+    game.shield = false;
+    game.shieldT = 0;
+    game.iframes = SHIELD_IFRAMES;
+    return true;
+  }
   game.hp -= dmg;
-  game.iframes = PLAYER_IFRAMES;
+  game.iframes = build.stats.iframes;
   if (game.hp <= 0) game.state = 'dead';
   return true;
 }
@@ -416,11 +578,15 @@ function updateDamage(dt) {
   if (dmg > 0) hurtPlayer(dmg);
 }
 
-// One tick of combat. Call after the player has moved and aimed. The standard weapon
-// fires on its own at FIRE_INTERVAL along player.angle. Weapons that need a button
-// press (special attacks) are not built yet; add them as separate actions, not here.
+// One tick of combat. Call after the player has moved and aimed. Every owned weapon fires on its
+// own along player.angle (see src/weapons.config.js). Weapons that need a button press (special
+// attacks) are not built yet; add them as separate actions with their own key, not here.
 export function updateGame(dt) {
   if (game.state !== 'playing') return;
+  if (game.pick) {
+    updatePick(dt);
+    return;
+  }
   game.time += dt;
   game.score += DIFFICULTY.score.perSecond * dt;
   game.floorTime += dt;
@@ -435,9 +601,11 @@ export function updateGame(dt) {
     descend();
     return;
   }
-  game.fireCd = Math.max(0, game.fireCd - dt);
-  if (game.fireCd <= 0) fire();
+  fireWeapons(dt);
   updateProjectiles(dt);
+  updateBlades(dt);
+  reapDead();
+  updateSustain(dt);
   game.spawnCd -= dt;
   if (game.spawnCd <= 0) {
     const dir = directorAt(directorTime());
@@ -446,4 +614,5 @@ export function updateGame(dt) {
   }
   updateEnemies(dt);
   updateDamage(dt);
+  if (game.state === 'playing') openPick();
 }

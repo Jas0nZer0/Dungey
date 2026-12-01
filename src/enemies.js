@@ -13,6 +13,10 @@ import { lineOfSight, waypoint } from './flowfield.js';
 const MODE_HOLD = 0.4; // s a ranged unit keeps its retreat, chase or hold mode before it may switch
 const AIM_LOCK = 0.2; // s before a windup ends at which the aim stops tracking the player
 let serial = 0; // staggers waypoint refreshes across enemies
+// A new run restarts the count, so one run seed always plays out the same way (the balance sim relies on it).
+export function resetEnemySerial() {
+  serial = 0;
+}
 
 // ---------- construction ----------
 

@@ -5,6 +5,7 @@ import {
 import { moveBody } from './collision.js';
 import { isHeld, mouse } from './input.js';
 import { camera, updateCamera } from './camera.js';
+import { build } from './build.js';
 
 // Position is the centre of the hitbox, in world pixels. Starts in tile (2,2).
 export const player = {
@@ -18,10 +19,12 @@ export const player = {
 };
 
 // Advance one body by dt given a move direction (each axis -1, 0 or 1).
-export function stepPlayer(p, dirX, dirY, dt) {
+// `speedMul` is the Fleet Foot upgrade (1 = base speed).
+export function stepPlayer(p, dirX, dirY, dt, speedMul = 1) {
   const len = Math.hypot(dirX, dirY);
-  const tx = len ? (dirX / len) * PLAYER_SPEED : 0;
-  const ty = len ? (dirY / len) * PLAYER_SPEED : 0;
+  const top = PLAYER_SPEED * speedMul;
+  const tx = len ? (dirX / len) * top : 0;
+  const ty = len ? (dirY / len) * top : 0;
   const rate = (len ? PLAYER_ACCEL : PLAYER_FRICTION) * dt;
   // Move the velocity vector toward the target in a straight line.
   const dvx = tx - p.vx;
@@ -43,7 +46,7 @@ function axis(neg, pos) {
 }
 
 export function updateEntities(dt) {
-  stepPlayer(player, axis('a', 'd'), axis('w', 's'), dt);
+  stepPlayer(player, axis('a', 'd'), axis('w', 's'), dt, build.stats.moveMul);
   updateCamera(player);
   // Mouse is in view space; add the camera to get the world point.
   player.angle = Math.atan2(mouse.y + camera.y - player.y, mouse.x + camera.x - player.x);

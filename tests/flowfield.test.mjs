@@ -55,6 +55,7 @@ test('flow field rebuilds only when the player changes tile (or the map changes)
   resetGame({ seed: 4 });
   game.spawnCd = 1e9;
   game.iframes = 1e9;
+  game.fireCd = 1e9; // enemies have 1 HP at the start of the M6 curve, so keep the bolt from killing the test enemy
   spawnEnemy(player.x + 100, player.y);
   updateGame(STEP);
   const n = flow.rebuilds;

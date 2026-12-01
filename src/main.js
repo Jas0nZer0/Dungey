@@ -3,7 +3,9 @@ import { initInput, drainPresses, clearInput } from './input.js';
 import { startLoop, isPaused, setPaused, togglePause, stats } from './loop.js';
 import { updateEntities, player } from './entities.js';
 import { camera } from './camera.js';
-import { game, updateGame, resetGame, spawnEnemy, spawnBoss } from './game.js';
+import {
+  game, updateGame, resetGame, spawnEnemy, spawnBoss, choosePick,
+} from './game.js';
 import { canvas, clientToGame, initRender, render } from './render.js';
 import { parseSeed } from './rng.js';
 
@@ -24,6 +26,12 @@ function update(dt) {
   const presses = drainPresses();
   if (game.state === 'dead') {
     if (presses.includes('r') || presses.includes('Enter')) startRun(); // a restart rolls a new seed
+    return;
+  }
+  if (game.pick) {
+    // Pick screen: keys 1 to 3 take a card; the player stands still, the world is frozen.
+    for (const k of presses) if (k === '1' || k === '2' || k === '3') choosePick(Number(k) - 1);
+    updateGame(dt);
     return;
   }
   updateEntities(dt);
