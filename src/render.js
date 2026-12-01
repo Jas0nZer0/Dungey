@@ -300,6 +300,24 @@ function drawStairsArrow() {
   ctx.restore();
 }
 
+function drawOrbs() {
+  for (const o of game.orbs) {
+    if (o.t < 6 && Math.floor(o.t * 6) % 2 === 0) continue; // blink before it fades
+    const x = Math.round(o.x - camera.x);
+    const y = Math.round(o.y - camera.y);
+    if (x < -10 || y < -10 || x > VIEW_W + 10 || y > VIEW_H + 10) continue;
+    const r = o.xp >= 3 ? 6 : 4;
+    ctx.fillStyle = '#7fd36b';
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 function drawProjectiles() {
   for (const b of game.projectiles) {
     const r = b.r ?? 3;
@@ -439,6 +457,7 @@ export function render(paused) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   drawMap();
+  drawOrbs();
   drawEnemies();
   drawProjectiles();
   drawEnemyProjectiles();

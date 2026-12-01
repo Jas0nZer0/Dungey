@@ -83,6 +83,7 @@ test('M6: the pick screen, build HUD, blades, shield and big shots draw without 
   applyCard({ kind: 'upgrade', id: 'multishot' });
   applyCard({ kind: 'upgrade', id: 'pierce' });
   game.shield = true;
+  game.orbs.push({ x: player.x + 40, y: player.y, xp: 1, t: 30 }, { x: player.x + 60, y: player.y, xp: 3, t: 3 });
   game.fireCd = 0;
   game.weaponCd.lance = 0;
   for (let i = 0; i < 5; i++) updateGame(STEP);

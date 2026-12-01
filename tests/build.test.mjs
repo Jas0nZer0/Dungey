@@ -437,22 +437,102 @@ test('offers hold 3 distinct cards, never a maxed or owned one, and follow the s
 
 // ---------- XP, level-ups and the boss reward ----------
 
-test('XP: kills level the player up, each level queues a pick and opens the screen', () => {
+test('XP: kills drop orbs, nothing levels up until the player collects them, then a pick opens', () => {
   assert.equal(xpForLevel(1), XP.base);
   assert.ok(xpForLevel(5) > xpForLevel(2), 'levels cost more');
   game.fireCd = 1e9;
   const kills = Math.ceil(xpForLevel(1) / XP.byType.chaser);
   for (let i = 0; i < kills; i++) {
-    const e = spawnEnemy(player.x + 300, player.y);
+    const e = spawnEnemy(player.x + 300, player.y + (i - kills / 2) * 3);
     e.hp = 0;
     e.speed = 0;
     run(1);
-    if (game.pick) break;
   }
+  assert.equal(game.kills, kills);
+  assert.equal(game.orbs.length, kills, 'one orb per kill');
+  assert.equal(build.xp, 0, 'no xp yet');
+  assert.equal(build.level, 1);
+  assert.equal(game.pick, null);
+  // Walk onto them: the player collects every orb within reach and levels up.
+  player.x += 300;
+  run(2);
+  assert.equal(game.orbs.length, 0);
   assert.equal(build.level, 2);
   assert.ok(game.pick, 'the pick screen is open');
   assert.equal(game.pick.reason, 'level');
   assert.equal(game.pick.options.length, 3);
+});
+
+test('orbs: drop where the enemy died with its xp; the boss and minions drop none', () => {
+  game.fireCd = 1e9;
+  const e = spawnEnemy(player.x + 200, player.y, 'tank');
+  e.hp = 0;
+  e.speed = 0;
+  const [x, y] = [e.x, e.y];
+  run(1);
+  assert.equal(game.orbs.length, 1);
+  assert.deepEqual([game.orbs[0].x, game.orbs[0].y, game.orbs[0].xp], [x, y, XP.byType.tank]);
+  game.orbs.length = 0;
+  const boss = spawnBoss(player.x + 200, player.y + 60);
+  boss.hp = 0;
+  run(1);
+  assert.equal(game.orbs.length, 0, 'the boss pays in a pick, not an orb');
+});
+
+test('orbs: collected only when touched, pulled in from a distance, and Scholar applies on pickup', () => {
+  game.fireCd = 1e9;
+  player.x = 40 * TILE; // the open right-hand room: no pillar in the orb's way
+  player.y = 17.5 * TILE;
+  const R = XP.orb;
+  const far = { x: player.x + R.pullRadius + 40, y: player.y, xp: 1, t: 99 };
+  const mid = { x: player.x, y: player.y + R.pullRadius - 10, xp: 1, t: 99 };
+  game.orbs.push(far, mid);
+  run(1);
+  assert.ok(game.orbs.includes(far) && far.x === player.x + R.pullRadius + 40, 'out of range: untouched');
+  assert.ok(mid.y < player.y + R.pullRadius - 10, 'in pull range: it drifts closer');
+  run(60);
+  assert.ok(!game.orbs.includes(mid), 'the pulled orb reaches the player and is collected');
+  assert.ok(Math.abs(build.xp - 1) < 1e-9);
+  // Scholar scales xp at pickup.
+  up('scholar');
+  game.orbs.push({ x: player.x, y: player.y, xp: 2, t: 99 });
+  run(1);
+  assert.ok(Math.abs(build.xp - (1 + 2 * 1.25)) < 1e-9);
+});
+
+test('orbs: the pull never drags an orb through a wall', () => {
+  game.fireCd = 1e9;
+  player.x = 15.5 * TILE; // the arena divider (a wall column) is at tile 16
+  player.y = 5.5 * TILE;
+  const o = { x: 17.5 * TILE, y: 5.5 * TILE, xp: 1, t: 99 };
+  game.orbs.push(o);
+  run(180);
+  assert.ok(game.orbs.includes(o), 'not collected through the wall');
+  assert.ok(o.x >= 17 * TILE, `orb stayed on its side (${o.x})`);
+});
+
+test('orbs: they fade after XP.orb.life, merge past the cap without losing xp, and clear on a new floor and a new run', () => {
+  game.fireCd = 1e9;
+  game.orbs.push({ x: player.x + 600, y: player.y, xp: 5, t: XP.orb.life });
+  run(Math.ceil(XP.orb.life / STEP) + 2);
+  assert.equal(game.orbs.length, 0, 'faded');
+  assert.equal(build.xp, 0, 'and the xp is gone');
+  game.orbs.length = 0;
+  // Fill past the cap through real kills: total xp on the floor stays equal to xp dropped.
+  const n = XP.orb.max + 20;
+  for (let i = 0; i < n; i++) {
+    const e = spawnEnemy(player.x + 300, player.y);
+    e.hp = 0;
+    e.speed = 0;
+    run(1);
+  }
+  assert.equal(game.orbs.length, XP.orb.max);
+  assert.ok(Math.abs(game.orbs.reduce((a, o) => a + o.xp, 0) - n * XP.byType.chaser) < 1e-9, 'no xp lost to the cap');
+  descend();
+  assert.equal(game.orbs.length, 0, 'a new floor starts clean');
+  game.orbs.push({ x: 1, y: 1, xp: 1, t: 9 });
+  resetGame({ arena: true });
+  assert.equal(game.orbs.length, 0, 'a new run starts clean');
 });
 
 test('summoner and boss minions give no XP (no farming)', () => {
@@ -471,6 +551,7 @@ test('summoner and boss minions give no XP (no farming)', () => {
   run(1);
   assert.equal(game.kills, 3);
   assert.equal(build.xp, xp0, 'minion kills give nothing');
+  assert.equal(game.orbs.length, 0, 'and drop no orbs');
   assert.equal(owner.minions, 0);
 });
 
@@ -563,6 +644,7 @@ test('permadeath: a new run starts with nothing from the last build', () => {
   up('barrier');
   up('vigor', 2);
   addXp(100);
+  game.orbs.push({ x: 1, y: 1, xp: 1, t: 9 });
   game.pickQueue.push('level');
   run(1);
   game.shield = true;
@@ -589,6 +671,7 @@ test('permadeath: a new run starts with nothing from the last build', () => {
   assert.equal(game.hp, PLAYER_HP);
   assert.equal(game.state, 'playing');
   assert.equal(game.blades.length, 0);
+  assert.equal(game.orbs.length, 0);
   // And nothing is written to disk or the browser, so nothing can carry over.
   for (const f of fs.readdirSync(new URL('../src/', import.meta.url))) {
     const text = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');

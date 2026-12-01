@@ -8,6 +8,7 @@
 //  - it kites: of 16 headings it takes the one that keeps away from enemies and bolts, avoids walls
 //    and, once the stairs are open, follows the shortest walk to them; it does not dodge telegraphs
 //    on purpose, so it is below a human who reads the tells.
+//  - it walks over XP orbs it can see (the orbs are the only way to level up);
 // It never uses information a player lacks, except that it knows where the stairs are (a real player
 // finds them with the arrow after the boss dies).
 import { TILE, STEP, PLAYER_SPEED } from '../src/config.js';
@@ -101,7 +102,7 @@ function stairsDir() {
   return [gx / len, gy / len];
 }
 
-export const TUNE = { far: 0, density: 0, enemyK: 2400, goalRoom: 1.4 };
+export const TUNE = { orb: 3, far: 0, density: 0, enemyK: 2400, goalRoom: 1.4 };
 let heading = [0, 0];
 function chooseHeading() {
   const goal = stairsDir();
@@ -117,6 +118,14 @@ function chooseHeading() {
     if (len > 3 * TILE) room = [gx / len, gy / len];
     break;
   }
+  // Orbs: head for the nearest one within sight and 320 px (a player sees them and grabs them).
+  let orb = null;
+  let od = 320;
+  for (const o of game.orbs) {
+    const d = Math.hypot(o.x - player.x, o.y - player.y);
+    if (d < od && lineOfSight(player.x, player.y, o.x, o.y)) { od = d; orb = o; }
+  }
+  const orbDir = orb ? [(orb.x - player.x) / od, (orb.y - player.y) / od] : null;
   let bestScore = -Infinity;
   let bestDir = heading;
   const near = [];
@@ -172,6 +181,7 @@ function chooseHeading() {
         if (along > -20 && along < 460 && lateral < 44) score -= 30;
       }
     }
+    if (orbDir) score += TUNE.orb * (dx * orbDir[0] + dy * orbDir[1]);
     if (goal) score += 4.5 * (dx * goal[0] + dy * goal[1]);
     score += 0.6 * (dx * heading[0] + dy * heading[1]); // inertia, so it does not jitter
     if (score > bestScore) { bestScore = score; bestDir = [dx, dy]; }

@@ -53,13 +53,21 @@ export const LIMITS = {
 export const MAX_BULLET_RADIUS = 16;
 export const MAX_BULLET_SPEED = 900;
 
-// Experience. Every kill gives xp by enemy type (minions of a summoner or boss give none, so they
+// Experience. Every kill drops an orb worth xp by enemy type (minions of a summoner or boss give none, so they
 // cannot be farmed); reaching level L + 1 needs round(base x growth^(L - 1)) xp and grants one pick.
 // The geometric growth keeps the number of picks bounded however fast a strong build kills.
 export const XP = {
-  base: 8,
-  growth: 1.18,
+  base: 6,
+  growth: 1.15,
   byType: { chaser: 1, shooter: 1.5, swarmer: 0.4, tank: 3, summoner: 3, boss: 0 },
+  // A kill drops an orb worth the enemy's xp; the player collects it by touching it (xpMul applies then).
+  orb: {
+    pickupRadius: 26, // px from the player's centre
+    pullRadius: 140, // orbs inside this drift towards the player...
+    pullSpeed: 240, // ...at this px/s (faster than the player walks, so a nearby orb cannot be outrun)
+    life: 40, // s before an uncollected orb fades away
+    max: 250, // alive at once; past this the oldest orb merges its xp into the newest, so no xp is lost
+  },
 };
 
 // The pick screen. The world (enemies, spawns, bullets, floor timer) freezes, but the run clock

@@ -41,6 +41,7 @@ export const game = {
   weaponCd: {}, // weapon id -> seconds until it fires again
   spawnCd: 1,
   projectiles: [], // { x, y, vx, vy, life, damage, pierce, r, color, hit }
+  orbs: [], // xp orbs on the floor: { x, y, xp, t } (t = seconds left)
   blades: [], // orbit weapon blades this tick: { x, y, r } (render only)
   bladeAngle: 0,
   pick: null, // the open pick screen: { reason: 'level' | 'boss', options: [card], timeLeft } or null
@@ -101,6 +102,7 @@ function loadFloor(n) {
 function clearCombat() {
   game.projectiles.length = 0;
   game.blades.length = 0;
+  game.orbs.length = 0;
   game.enemies.length = 0;
   game.enemyProjectiles.length = 0;
   game.effects.length = 0;
@@ -350,8 +352,7 @@ function updateBlades(dt) {
   }
 }
 
-// Remove dead enemies: kills, score, XP (which can queue a level-up pick), Siphon healing, and the
-// boss reward. Minions of a summoner or boss give no XP, so they cannot be farmed.
+// Remove dead enemies: kills, score, an XP orb, Siphon healing, and the boss reward. Minions of a summoner or boss give no XP, so they cannot be farmed.
 function reapDead() {
   const sc = DIFFICULTY.score;
   const mult = phaseAt(clockTime()) === 'overtime' ? sc.overtimeMultiplier : 1;
@@ -364,10 +365,7 @@ function reapDead() {
     game.kills++;
     game.score += sc.perEnemyHp * e.maxHp * mult;
     if (e.owner) e.owner.minions = Math.max(0, e.owner.minions - 1);
-    else {
-      const levels = addXp(XP.byType[e.type] ?? 1);
-      for (let i = 0; i < levels; i++) game.pickQueue.push('level');
-    }
+    else dropOrb(e.x, e.y, XP.byType[e.type] ?? 1);
     const st = build.stats;
     if (st.healPerKill > 0) {
       game.healAcc += st.healPerKill;
@@ -385,6 +383,49 @@ function reapDead() {
     }
   }
   game.enemies = alive;
+}
+
+// ---------- xp orbs ----------
+
+// Leave an orb of `xp` at (x, y). Past the cap the oldest orb merges into this one.
+function dropOrb(x, y, xp) {
+  if (xp <= 0) return;
+  const orb = { x, y, xp, t: XP.orb.life };
+  game.orbs.push(orb);
+  if (game.orbs.length > XP.orb.max) orb.xp += game.orbs.shift().xp;
+}
+
+// Age orbs, and collect any the player touches. Collecting adds xp (which can queue a level-up).
+function updateOrbs(dt) {
+  const list = game.orbs;
+  const r2 = XP.orb.pickupRadius ** 2;
+  const pull2 = XP.orb.pullRadius ** 2;
+  let w = 0;
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i];
+    o.t -= dt;
+    if (o.t <= 0) continue;
+    const dx = player.x - o.x;
+    const dy = player.y - o.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > r2 && d2 <= pull2) { // drift towards the player, but never into a wall
+      const d = Math.sqrt(d2);
+      const step = Math.min(d, XP.orb.pullSpeed * dt);
+      const nx = o.x + (dx / d) * step;
+      const ny = o.y + (dy / d) * step;
+      if (isFloor(Math.floor(nx / TILE), Math.floor(ny / TILE))) {
+        o.x = nx;
+        o.y = ny;
+      }
+    }
+    if ((o.x - player.x) ** 2 + (o.y - player.y) ** 2 <= r2) {
+      const levels = addXp(o.xp);
+      for (let k = 0; k < levels; k++) game.pickQueue.push('level');
+      continue;
+    }
+    list[w++] = o;
+  }
+  list.length = w;
 }
 
 // ---------- pick screen ----------
@@ -605,6 +646,7 @@ export function updateGame(dt) {
   updateProjectiles(dt);
   updateBlades(dt);
   reapDead();
+  updateOrbs(dt);
   updateSustain(dt);
   game.spawnCd -= dt;
   if (game.spawnCd <= 0) {
