@@ -1,5 +1,8 @@
 // Dungey entry point: wires input, loop, entities and render together.
-import { initInput, drainPresses, clearInput } from './input.js';
+import {
+  initInput, drainPresses, drainClicks, clearInput,
+} from './input.js';
+import { cardAt } from './pickLayout.js';
 import { startLoop, isPaused, setPaused, togglePause, stats } from './loop.js';
 import { updateEntities, player } from './entities.js';
 import { camera } from './camera.js';
@@ -24,13 +27,15 @@ startRun(urlSeed === null || urlSeed === '' ? undefined : parseSeed(urlSeed));
 
 function update(dt) {
   const presses = drainPresses();
+  const clicks = drainClicks(); // always drained, so a click made before a pick opens is not kept
   if (game.state === 'dead') {
     if (presses.includes('r') || presses.includes('Enter')) startRun(); // a restart rolls a new seed
     return;
   }
   if (game.pick) {
-    // Pick screen: keys 1 to 3 take a card; the player stands still, the world is frozen.
+    // Pick screen: keys 1 to 3 or a click on a card takes it; the player stands still, the world is frozen.
     for (const k of presses) if (k === '1' || k === '2' || k === '3') choosePick(Number(k) - 1);
+    for (const c of clicks) if (game.pick) { const i = cardAt(c.x, c.y, game.pick.options.length); if (i >= 0) choosePick(i); }
     updateGame(dt);
     return;
   }

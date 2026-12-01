@@ -793,3 +793,32 @@ test('update cost at the 160 enemy cap with a fast-firing, piercing, multi-weapo
   assert.ok(game.projectiles.length >= 400);
   assert.ok(p99b < 16, `p99 with many bullets ${p99b}`);
 });
+
+// ---------- mouse selection ----------
+
+test('pick cards: every point inside a drawn card maps to that card, gaps and outside map to none', async () => {
+  const { pickCardRects, cardAt } = await import('../src/pickLayout.js');
+  const { VIEW_W } = await import('../src/config.js');
+  for (const n of [1, 2, 3]) {
+    const rects = pickCardRects(n);
+    assert.equal(rects.length, n);
+    rects.forEach((r, i) => {
+      for (const [fx, fy] of [[0, 0], [0.5, 0.5], [0.999, 0.999], [0.2, 0.9]]) {
+        assert.equal(cardAt(r.x + r.w * fx, r.y + r.h * fy, n), i);
+      }
+      assert.equal(cardAt(r.x - 1, r.y + 5, n), i === 0 ? -1 : i - 1 === -1 ? -1 : -1, 'just left is the gap or outside');
+      assert.equal(cardAt(r.x + 5, r.y - 1, n), -1);
+      assert.equal(cardAt(r.x + 5, r.y + r.h, n), -1);
+    });
+    const left = rects[0].x;
+    const right = rects[n - 1].x + rects[n - 1].w;
+    assert.ok(Math.abs(left - (VIEW_W - right)) < 1e-9, 'centred');
+  }
+  // A click on card 2 through the same path main.js uses takes that card.
+  game.pickQueue.push('level');
+  run(1);
+  const r = pickCardRects(game.pick.options.length)[1];
+  const want = game.pick.options[1];
+  assert.ok(choosePick(cardAt(r.x + 10, r.y + 10, game.pick.options.length)));
+  assert.ok(build.picks.includes(`${want.kind === 'weapon' ? 'w' : 'u'}:${want.id}`));
+});

@@ -13,6 +13,7 @@ import { UPGRADES } from './upgrades.config.js';
 import { WEAPONS } from './weapons.config.js';
 import { SYNERGIES } from './synergies.config.js';
 import { PICK } from './build.config.js';
+import { pickCardRects, cardAt } from './pickLayout.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -349,17 +350,16 @@ function drawPick() {
   ctx.fillText(p.reason === 'boss' ? 'BOSS REWARD' : `LEVEL ${build.level}`, VIEW_W / 2, 86);
   ctx.font = '14px monospace';
   ctx.fillStyle = '#ccc';
-  ctx.fillText('Press 1, 2 or 3. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
-  const cw = 250;
-  const gap = 24;
-  const x0 = (VIEW_W - (cw * p.options.length + gap * (p.options.length - 1))) / 2;
+  ctx.fillText('Click a card or press 1, 2 or 3. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
+  const rects = pickCardRects(p.options.length);
+  const hover = cardAt(mouse.x, mouse.y, p.options.length);
   p.options.forEach((c, i) => {
-    const x = x0 + i * (cw + gap);
-    ctx.fillStyle = 'rgba(40,40,60,0.95)';
-    ctx.fillRect(x, 140, cw, 230);
+    const { x, w: cw } = rects[i];
+    ctx.fillStyle = i === hover ? 'rgba(70,70,110,0.98)' : 'rgba(40,40,60,0.95)';
+    ctx.fillRect(x, rects[i].y, cw, rects[i].h);
     ctx.strokeStyle = c.kind === 'weapon' ? '#ffd86b' : '#8fa0ff';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x, 140, cw, 230);
+    ctx.lineWidth = i === hover ? 4 : 2;
+    ctx.strokeRect(x, rects[i].y, cw, rects[i].h);
     ctx.fillStyle = '#fff';
     ctx.font = '22px monospace';
     ctx.fillText(`[${i + 1}]`, x + cw / 2, 172);

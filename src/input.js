@@ -2,6 +2,7 @@
 // held: keys currently down. Presses are queued so update ticks never miss a tap.
 const held = new Set();
 let presses = [];
+let clicks = []; // mouse presses as { x, y } in game space, since the last drainClicks()
 export const mouse = { x: 0, y: 0, down: false };
 let toGame = (cx, cy) => ({ x: cx, y: cy });
 
@@ -25,9 +26,17 @@ export function drainPresses() {
   return out;
 }
 
+// Returns the mouse presses since the last call and clears the queue.
+export function drainClicks() {
+  const out = clicks;
+  clicks = [];
+  return out;
+}
+
 export function clearInput() {
   held.clear();
   presses = [];
+  clicks = [];
   mouse.down = false;
 }
 
@@ -47,7 +56,13 @@ export function initInput(canvas, mapToGame) {
     mouse.x = p.x;
     mouse.y = p.y;
   });
-  canvas.addEventListener('mousedown', () => { mouse.down = true; });
+  canvas.addEventListener('mousedown', (e) => {
+    const p = toGame(e.clientX, e.clientY);
+    mouse.x = p.x;
+    mouse.y = p.y;
+    mouse.down = true;
+    if (e.button === 0) clicks.push({ x: p.x, y: p.y });
+  });
   window.addEventListener('mouseup', () => { mouse.down = false; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 }
