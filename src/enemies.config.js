@@ -83,6 +83,12 @@ export const BOSS = {
   phase2Attacks: ['charge', 'fan', 'summon', 'slam'],
 };
 
+// Safety net against any snag the steering misses. An enemy that is trying to walk but moves
+// under 30% of its intended step for `time` seconds, with no other enemy touching it, is
+// "stuck": for `recover` seconds it walks tile centre to tile centre (which cannot touch a wall
+// for a body of 30 px or less) and ignores crowd push. Each rescue is logged in game.stuckLog.
+export const STUCK = { time: 0.5, recover: 0.5, ratio: 0.3 };
+
 // Flow field steering. The field is one BFS from the player's tile; an enemy follows it by
 // picking the farthest waypoint, up to `lookahead` tiles along the route, that a body can
 // reach in a straight line without touching a wall (clearance px of margin).

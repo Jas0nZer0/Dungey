@@ -115,6 +115,7 @@ test(`${SEEDS} seeds: enemies at spawn points all reach a stationary player, non
   let samples = 0;
   const perType = Object.fromEntries(TYPES.map((t) => [t, 0]));
   const t0 = performance.now();
+  let rescues = 0;
   for (let seed = 0; seed < SEEDS; seed++) {
     resetGame({ seed });
     const f = game.layout;
@@ -163,13 +164,15 @@ test(`${SEEDS} seeds: enemies at spawn points all reach a stationary player, non
         }
       }
     }
+    rescues += game.stuckCount;
     for (const s of subjects) {
       samples++;
       perType[s.type]++;
       assert.ok(s.done, `seed ${seed}: ${s.type} did not reach the player within ${limit.toFixed(1)} s (field distance ${s.startDist}, now at ${(s.e.x / TILE).toFixed(1)},${(s.e.y / TILE).toFixed(1)})`);
     }
   }
-  console.log(`# pathing: ${samples} enemies over ${SEEDS} floors reached the player, per type ${JSON.stringify(perType)}, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  console.log(`# pathing: ${samples} enemies over ${SEEDS} floors reached the player, per type ${JSON.stringify(perType)}, ${rescues} safety-net rescues, ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  assert.equal(rescues, 0, 'the steering alone gets every enemy there; the safety net never fires on this test');
 });
 
 test(`${SEEDS} seeds: the 30 px boss walks from its hiding room to a stationary player, never stuck`, () => {
@@ -206,6 +209,104 @@ test(`${SEEDS} seeds: the 30 px boss walks from its hiding room to a stationary 
     }
     assert.ok(Math.hypot(b.x - player.x, b.y - player.y) <= 40, `seed ${seed}: boss did not arrive in ${limit.toFixed(0)} s`);
   }
+});
+
+test('safety net: an enemy pinned against a wall is rescued, logged, and walks free', () => {
+  resetGame({ arena: true });
+  game.spawnCd = 1e9;
+  game.fireCd = 1e9;
+  game.iframes = 1e9;
+  player.x = 10.5 * TILE; // open floor: x 12 and 13 at this row are pillars
+  player.y = 15.5 * TILE;
+  const e = spawnEnemy(1.5 * TILE, 15.5 * TILE);
+  e.speed = 120;
+  // Pin it: keep its waypoint inside the left border wall, as a steering bug would.
+  let rescuedAt = -1;
+  for (let i = 0; i < 90; i++) {
+    if (i < 60) { e.wpT = 1e9; e.wpx = -200; e.wpy = e.y; } else if (i === 60) e.wpT = 0; // steering works again
+    game.hp = 99;
+    updateGame(STEP);
+    if (rescuedAt < 0 && game.stuckCount) rescuedAt = i;
+  }
+  assert.equal(game.stuckCount, 1, 'one rescue');
+  assert.ok(rescuedAt > 25 && rescuedAt < 45, `rescued after ${rescuedAt} ticks of being pinned`);
+  assert.deepEqual([game.stuckLog[0].type, game.stuckLog[0].floor, game.stuckLog[0].tx, game.stuckLog[0].ty], ['chaser', 1, 1, 15]);
+  assert.ok(e.x > 1.5 * TILE + 5, 'it moved off the wall');
+  for (let i = 0; i < 600 && Math.hypot(e.x - player.x, e.y - player.y) > 30; i++) { game.hp = 99; updateGame(STEP); }
+  assert.ok(Math.hypot(e.x - player.x, e.y - player.y) <= 30, 'and reaches the player');
+});
+
+test('safety net: a crowd jam gets more patience but is rescued if it lasts, and healthy walking never triggers it', () => {
+  resetGame({ arena: true });
+  game.spawnCd = 1e9;
+  game.fireCd = 1e9;
+  game.iframes = 1e9;
+  player.x = 10.5 * TILE;
+  player.y = 15.5 * TILE;
+  const a = spawnEnemy(1.5 * TILE, 15.5 * TILE);
+  const b = spawnEnemy(1.5 * TILE, 15.5 * TILE + 12); // touching a
+  for (let i = 0; i < 70; i++) {
+    for (const e of [a, b]) { e.wpT = 1e9; e.wpx = -200; e.wpy = e.y; }
+    game.hp = 99;
+    updateGame(STEP);
+  }
+  assert.equal(game.stuckCount, 0, 'neighbours touching: given three times the patience of a lone enemy');
+  for (let i = 0; i < 60; i++) {
+    for (const e of [a, b]) { e.wpT = 1e9; e.wpx = -200; e.wpy = e.y; }
+    game.hp = 99;
+    updateGame(STEP);
+  }
+  assert.ok(game.stuckCount >= 1, 'but a jam that lasts is rescued too');
+  resetGame({ arena: true });
+  game.spawnCd = 1e9;
+  game.fireCd = 1e9;
+  game.iframes = 1e9;
+  player.x = 40.5 * TILE;
+  player.y = 15.5 * TILE;
+  for (let i = 0; i < 6; i++) spawnEnemy((2 + i) * TILE, (10 + i * 2) * TILE);
+  for (let i = 0; i < 60 * 15; i++) { game.hp = 99; updateGame(STEP); }
+  assert.equal(game.stuckCount, 0, 'enemies walking the arena (dividers, pillars) never need a rescue');
+});
+
+test('ranged units do not shake on the spot at corners (line of sight flickering)', () => {
+  // A shooter or summoner that flips between retreat and chase every tick moves back and forth
+  // by a pixel or so. Count ticks where the step reverses the previous step.
+  let reversals = 0;
+  let moving = 0;
+  for (let seed = 0; seed < 150; seed++) {
+    resetGame({ seed });
+    const f = game.layout;
+    game.spawnCd = 1e9;
+    game.fireCd = 1e9;
+    game.iframes = 1e9;
+    const rng = createRng(seed + 321);
+    const room = f.rooms[rng.int(f.rooms.length)];
+    player.x = (room.cx + 0.5) * TILE;
+    player.y = (room.cy + 0.5) * TILE;
+    const subs = Array.from({ length: 4 }, (_, i) => {
+      const p = rng.pick(f.enemySpawns);
+      const e = spawnEnemy((p[0] + 0.5) * TILE, (p[1] + 0.5) * TILE, i % 2 ? 'shooter' : 'summoner');
+      e.speed = 100;
+      e.cd = 1e9;
+      return { e, px: e.x, py: e.y, sx: 0, sy: 0 };
+    });
+    for (let t = 0; t < 60 * 40; t++) {
+      game.hp = 99;
+      updateGame(STEP);
+      for (const s of subs) {
+        const sx = s.e.x - s.px;
+        const sy = s.e.y - s.py;
+        const a = Math.hypot(sx, sy);
+        const b = Math.hypot(s.sx, s.sy);
+        if (a > 0.1 && b > 0.1) { moving++; if ((sx * s.sx + sy * s.sy) / (a * b) < -0.5) reversals++; }
+        s.px = s.e.x; s.py = s.e.y; s.sx = sx; s.sy = sy;
+      }
+    }
+  }
+  console.log(`# ranged units: ${reversals} step reversals in ${moving} moving ticks`);
+  // Without the 0.4 s mode commitment this is 5.4% of moving ticks; with it about 0.3% (small steps
+  // at mode changes and ranged units nudging each other).
+  assert.ok(reversals < moving * 0.01, `${reversals} reversals in ${moving} moving ticks`);
 });
 
 test('pathing cost: 160 enemies on a 120x80 floor with a moving player stay far under 16.6 ms', () => {

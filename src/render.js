@@ -315,6 +315,12 @@ function drawHud() {
     ctx.fillStyle = '#fff';
   }
   ctx.textAlign = 'left';
+  if (game.debug) {
+    ctx.fillStyle = game.stuckCount ? '#ffb347' : '#9f9';
+    const last = game.stuckLog[game.stuckLog.length - 1];
+    ctx.fillText(`stuck rescues ${game.stuckCount}${last ? `  last: ${last.type} at tile ${last.tx},${last.ty}` : ''}`, 12, 90);
+    ctx.fillStyle = '#fff';
+  }
   if (clockTime() > DIFFICULTY.softCap) {
     // Pulse so the player notices the exponential phase has begun.
     ctx.fillStyle = Math.floor(game.time * 2) % 2 === 0 ? '#ff5a5a' : '#ffb0b0';

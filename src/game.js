@@ -9,7 +9,7 @@ import { DIFFICULTY } from './difficulty.config.js';
 import { directorAt, phaseAt } from './director.js';
 import { createGrid } from './spatial.js';
 import { createFlowField, boxClear } from './flowfield.js';
-import { SPAWN_TABLE, ENEMIES } from './enemies.config.js';
+import { SPAWN_TABLE, ENEMIES, STUCK } from './enemies.config.js';
 import { makeEnemy, makeBoss, thinkEnemy } from './enemies.js';
 import { isFloor, mapWidth, mapHeight, loadTiles, loadArena, ARENA_SPAWN } from './map.js';
 import { generateFloor } from './floorgen.js';
@@ -40,6 +40,9 @@ export const game = {
   effects: [], // short visual events { kind, x, y, r, t, max }, for the renderer only
   boss: null, // the floor's living boss, or null (none in the arena, or already dead)
   bossDefeated: false, // true once this floor's boss has died
+  stuckLog: [], // the last rescues of stuck enemies: { floor, seed, type, tx, ty, time } (see STUCK)
+  stuckCount: 0, // rescues so far this run
+  debug: false, // main.js sets it from ?debug; the HUD then shows the rescue count
   mapVersion: 0, // bumps whenever a new map is loaded, so the flow field knows to rebuild
   rng: Math.random, // tests replace this for determinism
   seed: 0, // run seed: with it, every floor of the run can be regenerated
@@ -89,6 +92,8 @@ function clearCombat() {
   game.boss = null;
   game.bossDefeated = false;
   game.mapVersion++;
+  game.stuckLog.length = 0;
+  game.stuckCount = 0;
 }
 
 // Unlock the stairs. `why` is 'boss' (the only in-game reason). A boss death calls it.
@@ -324,7 +329,7 @@ function updateEnemies(dt) {
     for (const j of grid.near(a.x, a.y, nearBuf)) {
       if (j <= i) continue;
       const b = list[j];
-      if (b.type === 'boss') continue;
+      if (b.type === 'boss' || a.unstick > 0 || b.unstick > 0) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const sep = (a.w + b.w) / 2;
@@ -337,7 +342,39 @@ function updateEnemies(dt) {
       b.vy += (dy / d) * push / dt;
     }
   }
-  for (const e of list) moveBody(e, e.vx * dt, e.vy * dt);
+  for (const e of list) {
+    const ix = e.x;
+    const iy = e.y;
+    const intended = Math.hypot(e.vx, e.vy) * dt;
+    moveBody(e, e.vx * dt, e.vy * dt);
+    watchStuck(e, intended, Math.hypot(e.x - ix, e.y - iy), dt);
+  }
+}
+
+// Track how long an enemy has been trying to walk without getting anywhere, and rescue it.
+function watchStuck(e, intended, moved, dt) {
+  const walking = e.state === 'move' || e.state === 'walk';
+  if (!walking || e.unstick > 0 || intended < 0.5 * e.speed * dt || moved >= STUCK.ratio * intended) {
+    e.stuckT = Math.max(0, e.stuckT - 2 * dt);
+    return;
+  }
+  e.stuckT += dt;
+  if (e.stuckT < STUCK.time) return;
+  // Touching another enemy looks like a crowd jam, which usually clears by itself, so wait
+  // longer before rescuing: three times as long. A body pinned alone is rescued at once.
+  if (e.stuckT < STUCK.time * 3) {
+    for (const j of grid.near(e.x, e.y, nearBuf)) {
+      const o = game.enemies[j];
+      if (o !== e && Math.abs(o.x - e.x) < (o.w + e.w) / 2 + 4 && Math.abs(o.y - e.y) < (o.h + e.h) / 2 + 4) return;
+    }
+  }
+  e.stuckT = 0;
+  e.unstick = STUCK.recover;
+  game.stuckCount++;
+  game.stuckLog.push({
+    floor: game.floor, seed: game.seed, type: e.type, tx: Math.floor(e.x / TILE), ty: Math.floor(e.y / TILE), time: +game.time.toFixed(1),
+  });
+  if (game.stuckLog.length > 20) game.stuckLog.shift();
 }
 
 function touchesPlayer(e) {

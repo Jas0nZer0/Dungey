@@ -17,6 +17,7 @@ function startRun(seed) {
   console.log(`Dungey run seed ${game.seed} (add ?seed=${game.seed} to the URL to replay these floors)`);
 }
 const urlSeed = new URLSearchParams(location.search).get('seed');
+game.debug = new URLSearchParams(location.search).has('debug'); // ?debug shows the stuck-enemy rescue count
 startRun(urlSeed === null || urlSeed === '' ? undefined : parseSeed(urlSeed));
 
 function update(dt) {

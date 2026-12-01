@@ -7,8 +7,10 @@
 // in it, `tell` the name of the attack being telegraphed (null when none) and `tellMax` its
 // total windup, so a renderer can draw progress. An attack never deals damage during its tell.
 import { ENEMIES, BOSS, MAX_WALK_SPEED, FLOW } from './enemies.config.js';
+import { TILE } from './config.js';
 import { lineOfSight, waypoint } from './flowfield.js';
 
+const MODE_HOLD = 0.4; // s a ranged unit keeps its retreat, chase or hold mode before it may switch
 const AIM_LOCK = 0.2; // s before a windup ends at which the aim stops tracking the player
 let serial = 0; // staggers waypoint refreshes across enemies
 
@@ -26,7 +28,7 @@ export function makeEnemy(type, x, y, base) {
     contact: T.contact, knock: T.knock,
     state: 'move', stateT: 0, cd: 0, tell: null, tellMax: 0, aim: 0,
     wpT: n % FLOW.repath, wpx: x, wpy: y, phase: (n * 2.399) % (Math.PI * 2),
-    owner: null, minions: 0, invuln: false,
+    owner: null, minions: 0, invuln: false, stuckT: 0, unstick: 0, mode: 'chase', modeT: 0,
   };
   if (type === 'shooter' || type === 'tank') e.cd = T.cooldown * 0.5;
   if (type === 'summoner') e.cd = T.cooldown * 0.5;
@@ -40,7 +42,7 @@ export function makeBoss(x, y, base) {
     type: 'boss', x, y, w: BOSS.size, h: BOSS.size, vx: 0, vy: 0, hp, maxHp: hp, speed: BOSS.speed, flash: 0,
     contact: BOSS.contact, knock: BOSS.knock,
     state: 'wake', stateT: BOSS.wakeTime, cd: 0, tell: 'wake', tellMax: BOSS.wakeTime, aim: 0, attack: null, atkIdx: 0,
-    wpT: n % FLOW.repath, wpx: x, wpy: y, phase: 1, owner: null, minions: 0, invuln: false,
+    wpT: n % FLOW.repath, wpx: x, wpy: y, phase: 1, owner: null, minions: 0, invuln: false, stuckT: 0, unstick: 0,
   };
 }
 
@@ -58,6 +60,7 @@ function walkTo(e, tx, ty, speed, dt = 0) {
 }
 
 const wp = { x: 0, y: 0 };
+const rescue = { tx: 0, ty: 0 };
 
 // Walk toward the player along the flow field.
 function chase(e, ctx, speed, dt) {
@@ -75,6 +78,33 @@ function chase(e, ctx, speed, dt) {
   walkTo(e, e.wpx, e.wpy, speed, dt);
 }
 
+// Back away from the player along open floor: step to the neighbouring tile centre that is
+// farthest from the player by flow-field distance. Walking straight away pins a body against
+// the first wall it meets; this follows the floor instead. In a dead end or corner (no
+// neighbour is farther) it stands its ground and keeps shooting.
+const NX = [1, -1, 0, 0, 1, 1, -1, -1];
+const NY = [0, 0, 1, -1, 1, -1, 1, -1];
+function retreat(e, ctx, dt) {
+  const { flow } = ctx;
+  const tx = Math.floor(e.x / TILE);
+  const ty = Math.floor(e.y / TILE);
+  let best = flow.at(tx, ty);
+  let bx = -1;
+  let by = -1;
+  for (let k = 0; k < 8; k++) {
+    const nx = tx + NX[k];
+    const ny = ty + NY[k];
+    const nd = flow.at(nx, ny);
+    if (nd <= best) continue;
+    if (k >= 4 && (flow.at(tx + NX[k], ty) < 0 || flow.at(tx, ty + NY[k]) < 0)) continue; // no corner cutting
+    best = nd;
+    bx = nx;
+    by = ny;
+  }
+  if (bx < 0) { e.vx = 0; e.vy = 0; return; }
+  walkTo(e, (bx + 0.5) * TILE, (by + 0.5) * TILE, e.speed, dt);
+}
+
 // Hold a band of distance from the player: close in beyond keepMax or without line of sight,
 // back off inside keepMin, stand still between.
 function keepRange(e, ctx, T, dt) {
@@ -84,8 +114,18 @@ function keepRange(e, ctx, T, dt) {
   const d = Math.hypot(dx, dy);
   const los = lineOfSight(e.x, e.y, player.x, player.y);
   e.los = los;
-  if (los && d < T.keepMin) walkTo(e, e.x - dx, e.y - dy, e.speed);
-  else if (!los || d > T.keepMax) chase(e, ctx, e.speed, dt);
+  let want = 'hold';
+  if (los && d < T.keepMin) want = 'retreat';
+  else if (!los || d > T.keepMax) want = 'chase';
+  // Commit to a mode for MODE_HOLD seconds. At a corner edge, line of sight flips every tick;
+  // without this a unit retreats on sight, chases on no sight, and shakes on the spot.
+  e.modeT -= dt;
+  if (want !== e.mode && e.modeT <= 0) {
+    e.mode = want;
+    e.modeT = MODE_HOLD;
+  }
+  if (e.mode === 'retreat') retreat(e, ctx, dt);
+  else if (e.mode === 'chase') chase(e, ctx, e.speed, dt);
   else { e.vx = 0; e.vy = 0; }
   return { d, los };
 }
@@ -345,5 +385,15 @@ const THINK = {
 // effect(kind, x, y, r, secs) }.
 export function thinkEnemy(e, ctx, dt) {
   e.flash = Math.max(0, e.flash - dt);
+  if (e.unstick > 0) {
+    // Rescue walk: back to this tile's centre, then centre to centre along the flow field.
+    e.unstick -= dt;
+    const hx = (Math.floor(e.x / TILE) + 0.5) * TILE;
+    const hy = (Math.floor(e.y / TILE) + 0.5) * TILE;
+    if (Math.hypot(hx - e.x, hy - e.y) > 0.5) walkTo(e, hx, hy, e.speed, dt);
+    else if (ctx.flow.next(Math.floor(e.x / TILE), Math.floor(e.y / TILE), rescue)) walkTo(e, (rescue.tx + 0.5) * TILE, (rescue.ty + 0.5) * TILE, e.speed, dt);
+    else walkTo(e, ctx.player.x, ctx.player.y, e.speed, dt);
+    return;
+  }
   THINK[e.type](e, ctx, dt);
 }

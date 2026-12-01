@@ -38,7 +38,13 @@ export function createFlowField() {
       f.tx = gx;
       f.ty = gy;
       f.rebuilds++;
-      if (!isFloor(gx, gy)) { f.reached = 0; return 0; }
+      if (!isFloor(gx, gy)) {
+        // The goal is inside a wall (a body squeezed against geometry): aim at the nearest open
+        // neighbour instead of leaving every enemy without a path.
+        let moved = false;
+        for (let k = 0; k < 8 && !moved; k++) if (isFloor(gx + DX[k], gy + DY[k])) { gx += DX[k]; gy += DY[k]; moved = true; }
+        if (!moved) { f.reached = 0; return 0; }
+      }
       let head = 0;
       let tail = 0;
       queue[tail++] = gy * w + gx;
