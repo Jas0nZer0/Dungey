@@ -2,6 +2,8 @@
 
 A browser game built with HTML5 canvas and JavaScript. Target: itch.io (static HTML5 upload).
 
+https://jas0nzer0.github.io/Dungey/
+
 ## Run locally
 
 ```bash
