@@ -13,7 +13,20 @@ const ctx = new Proxy({}, {
   },
   set(_t, k, v) { log.sets[k] = (log.sets[k] ?? 0) + 1; return true; },
 });
-globalThis.document = { getElementById: () => ({ getContext: () => ctx, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 540 }) }) };
+// Offscreen canvases (the sprite atlas) get a fake that keeps real pixel buffers, so the atlas
+// builds exactly as in a browser. Their drawing calls are not recorded.
+const fakeOffscreen = (w, h) => ({
+  width: w,
+  height: h,
+  getContext: () => ({
+    createImageData: (cw, ch) => ({ data: new Uint8ClampedArray(cw * ch * 4), width: cw, height: ch }),
+    putImageData() {},
+  }),
+});
+globalThis.document = {
+  getElementById: () => ({ getContext: () => ctx, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 540 }) }),
+  createElement: () => fakeOffscreen(1, 1),
+};
 globalThis.window = { addEventListener() {}, innerWidth: 960, innerHeight: 540 };
 
 const { render } = await import('../src/render.js');
@@ -37,7 +50,7 @@ test('every enemy type, tell and the boss bar draw without error', () => {
   for (const tell of ['slam', 'fan', 'charge', 'shot', 'summon', 'enrage', 'wake']) {
     for (const e of [...game.enemies]) { e.tell = tell; e.tellMax = 1; e.stateT = 0.4; e.aim = 0.3; }
     frame();
-    assert.ok(log.calls.fill > 0, `${tell}: something was filled`);
+    assert.ok(log.calls.drawImage > 0, `${tell}: sprites were drawn`);
   }
   for (const e of game.enemies) { e.tell = null; }
   boss.state = 'walk';
@@ -89,7 +102,8 @@ test('M6: the pick screen, build HUD, blades, shield and big shots draw without 
   for (let i = 0; i < 5; i++) updateGame(STEP);
   assert.ok(game.blades.length > 0, 'blades exist');
   frame();
-  assert.ok(log.calls.arc > 0, 'blades and the shield ring are arcs');
+  const before = log.calls.drawImage;
+  assert.ok(before > 0, 'blades, shield runes and shots are sprites');
   game.pickQueue.push('boss');
   updateGame(STEP);
   assert.ok(game.pick, 'pick open');

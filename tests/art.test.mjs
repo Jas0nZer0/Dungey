@@ -1,0 +1,499 @@
+// M7: art, theme, shake and placeholder checks. Everything here is measurable without a browser;
+// whether the art looks good and the gothic shift reads as a change of mood is a human check.
+// Run: node --test tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { installFakeCanvas } from './helpers/fake-canvas.mjs';
+
+const fake = installFakeCanvas();
+const root = new URL('../', import.meta.url).pathname;
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+
+const A = await import('../src/art.config.js');
+const D = await import('../src/art/data.js');
+const Sheet = await import('../src/art/sheet.js');
+const Theme = await import('../src/theme.js');
+const { shake, addShake, updateShake, shakeOffset, setShakeScale } = await import('../src/shake.js');
+const { render, setCanvasFactory, clientToGame } = await import('../src/render.js');
+const { game, resetGame, spawnEnemy, spawnBoss, unlockExit, updateGame } = await import('../src/game.js');
+const { player, updateEntities } = await import('../src/entities.js');
+const { camera } = await import('../src/camera.js');
+const { stairsArrow } = await import('../src/arrow.js');
+const { mouse } = await import('../src/input.js');
+const { ENEMIES, BOSS } = await import('../src/enemies.config.js');
+const { WEAPONS } = await import('../src/weapons.config.js');
+const { UPGRADES } = await import('../src/upgrades.config.js');
+const { TILE, STEP, PLAYER_SIZE, BOSS_SPAWN_TIME } = await import('../src/config.js');
+setCanvasFactory(fake.offscreen);
+
+// ---------- palette and data ----------
+
+test('the fantasy and gothic palettes define the same tokens, all valid colours', () => {
+  const f = Object.keys(A.PALETTE.fantasy).sort();
+  const g = Object.keys(A.PALETTE.gothic).sort();
+  assert.deepEqual(f, g, 'both themes must define every token');
+  for (const set of Object.values(A.PALETTE)) for (const [k, v] of Object.entries(set)) assert.match(v, /^#[0-9a-f]{6}([0-9a-f]{2})?$/i, `${k}=${v}`);
+  for (const k of Object.keys(A.PALETTE.base)) assert.ok(!(k in A.PALETTE.fantasy), `${k} is shared, not themed`);
+});
+
+test('every grid has the right size and uses only known characters and palette tokens', () => {
+  const tokens = new Set([...Object.keys(A.PALETTE.base), ...Object.keys(A.PALETTE.fantasy)]);
+  const checkLegend = (legend, label) => { for (const [ch, tok] of Object.entries(legend)) assert.ok(tokens.has(tok), `${label}: ${ch} -> unknown token ${tok}`); };
+  // creatures
+  for (const name of Object.keys(D.CREATURES)) {
+    const sz = A.SPRITE_SIZE[name];
+    assert.ok(sz, `${name} has a sprite size`);
+    const legend = D.creatureLegend(D.CREATURES[name].ramp);
+    checkLegend(legend, name);
+    const frames = D.creatureFrames(name);
+    assert.equal(frames.length, name === 'swarmer' ? A.ANIM.swarmerFlap.frames : (name === 'boss' ? A.ANIM.boss.frames : A.ANIM.enemyWalk.frames), `${name} frame count`);
+    for (const f of frames) {
+      assert.equal(f.rows.length, sz.h, `${name} rows`);
+      for (const r of f.rows) {
+        assert.equal(r.length, sz.w, `${name} row width: ${r}`);
+        for (const ch of r) assert.ok(ch === '.' || ch in legend, `${name}: unknown char ${ch}`);
+      }
+    }
+    for (const [x, y, ch] of D.creatureDeco(name)) {
+      assert.ok(x >= 0 && x < sz.w && y >= 0 && y < sz.h, `${name} decal in bounds`);
+      assert.ok(ch in legend, `${name} decal char ${ch}`);
+    }
+  }
+  // projectiles, effects, glyphs, cursor, panel
+  for (const [group, label] of [[D.SMALL, 'small'], [D.TELEGRAPH, 'telegraph'], [{ cursor: D.CURSOR }, 'cursor'], [{ panel: D.PANEL }, 'panel']]) {
+    for (const [name, def] of Object.entries(group)) {
+      checkLegend(def.legend, `${label}/${name}`);
+      for (const rows of def.frames) {
+        for (const r of rows) {
+          assert.equal(r.length, rows[0].length, `${label}/${name} row width`);
+          for (const ch of r) assert.ok(ch === '.' || ch in def.legend, `${label}/${name}: unknown char ${ch}`);
+        }
+      }
+    }
+  }
+  assert.equal(D.SMALL.orbSmall.frames.length, A.ANIM.orb.frames);
+  assert.equal(D.SMALL.spark.frames.length, A.ANIM.spark.frames);
+  assert.equal(D.SMALL.puff.frames.length, A.ANIM.puff.frames);
+  assert.equal(D.SMALL.blade.frames.length, A.ANIM.blade.frames);
+  assert.equal(D.SMALL.bolt.frames.length, A.ANIM.bolt.frames);
+  assert.equal(D.PANEL.frames[0].length, 9);
+  // icons
+  checkLegend(D.ICON_LEGEND, 'icons');
+  for (const [name, rows] of Object.entries(D.ICONS)) {
+    assert.equal(rows.length, 8, `${name} rows`);
+    for (const r of rows) {
+      assert.equal(r.length, 8, `icon ${name} row width`);
+      for (const ch of r) assert.ok(ch === '.' || ch in D.ICON_LEGEND, `icon ${name}: unknown char ${ch}`);
+    }
+  }
+  // tiles
+  const tiles = D.tileEntries();
+  for (const [name, t] of Object.entries(tiles)) {
+    checkLegend(t.legend, `tile ${name}`);
+    for (const rows of t.layers) {
+      assert.equal(rows.length, 16, `${name} rows`);
+      for (const r of rows) {
+        assert.equal(r.length, 16, `${name} row width`);
+        for (const ch of r) assert.ok(ch === '.' || ch in t.legend, `tile ${name}: unknown char ${ch}`);
+      }
+    }
+  }
+  for (let k = 0; k < A.ANIM.stairsOpen.frames; k++) assert.ok(tiles[`stairsOpen${k}`], `stairs open frame ${k}`);
+  assert.equal(A.TILE_PX, 32);
+  assert.equal(A.TILE_PX, TILE);
+});
+
+test('every weapon and upgrade has pick-card and HUD icons, and every sprite key the renderer uses exists', () => {
+  for (const id of Object.keys(WEAPONS)) assert.ok(D.ICONS[`w_${id}`], `icon for weapon ${id}`);
+  for (const id of Object.keys(UPGRADES)) assert.ok(D.ICONS[`u_${id}`], `icon for upgrade ${id}`);
+  const keys = new Set(Sheet.entries().map((e) => e.key));
+  const need = [
+    ...Object.keys(ENEMIES).map((t) => `${t}:0`), 'boss:0', 'player:0', 'player:0:L', 'player:0:f', 'player:0:Lf',
+    'chaser:0:f', 'boss:3:f', 'bolt:0', 'pellet:0', 'lance:0', 'blade:0', 'ebolt:0', 'orbSmall:0', 'orbBig:0',
+    'spark:0', 'puff:0', 'arrow:0', 'cursor:0', 'panel:0', 'tg_hatch:0', 'tg_chevron:0', 'tg_dot:0', 'tg_rune:0',
+    'tile:floor0', 'tile:floorShade', 'tile:wallFace0', 'tile:wallTop', 'tile:wallTopN', 'tile:cover0', 'tile:stairsLocked', 'tile:stairsOpen0',
+    'icon:heart:2', 'icon:heartEmpty:2', 'icon:clock:2', 'icon:skull:2', 'icon:coin:2', 'icon:stairs:2',
+  ];
+  for (const k of need) assert.ok(keys.has(k), `atlas has ${k}`);
+});
+
+test('sprites respect the hitbox rules and the 30 px body cap', () => {
+  const draw = (n) => ({ w: A.SPRITE_SIZE[n].w * A.SCALE, h: A.SPRITE_SIZE[n].h * A.SCALE });
+  for (const [type, e] of Object.entries(ENEMIES)) {
+    assert.ok(e.size <= TILE - 2, `${type} body ${e.size} <= 30`);
+    assert.ok(draw(type).w <= e.size + 8, `${type} sprite ${draw(type).w} px is at most 8 px wider than its ${e.size} px hitbox`);
+  }
+  assert.ok(BOSS.size <= TILE - 2);
+  assert.ok(draw('boss').w <= BOSS.size + 8);
+  assert.ok(draw('player').w <= PLAYER_SIZE + 8, 'player sprite');
+  assert.equal(PLAYER_SIZE, 20, 'player hitbox is unchanged');
+  for (const n of Object.keys(A.SPRITE_SIZE)) assert.ok(draw(n).w <= TILE + 4 && draw(n).h <= TILE + 4, `${n} fits a tile`);
+});
+
+test('the atlas layout has no overlapping or out-of-bounds rectangles and is small', () => {
+  const lay = Sheet.layout();
+  const rs = Object.values(lay.rects);
+  for (const r of rs) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= lay.width && r.y + r.h <= lay.height, 'in bounds');
+  for (let i = 0; i < rs.length; i++) {
+    for (let j = i + 1; j < rs.length; j++) {
+      const a = rs[i]; const b = rs[j];
+      assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'no overlap');
+    }
+  }
+  console.log(`# atlas ${lay.width}x${lay.height}, ${rs.length} entries, ${(lay.width * lay.height * 4 / 1024).toFixed(0)} KB per theme level`);
+  assert.ok(lay.width * lay.height * 4 < 2 * 1024 * 1024);
+});
+
+test('both themes actually differ: the palette distance on floor, wall and creatures is large', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const p0 = art.rawPixels(0);
+  const p1 = art.rawPixels(A.THEME.steps);
+  const dist = (key) => {
+    const r = art.layout.rects[key];
+    let sum = 0;
+    let n = 0;
+    for (let y = r.y; y < r.y + r.h; y++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        const i = (y * p0.width + x) * 4;
+        if (p0.data[i + 3] === 0 && p1.data[i + 3] === 0) continue;
+        for (let k = 0; k < 3; k++) sum += Math.abs(p0.data[i + k] - p1.data[i + k]);
+        n += 3;
+      }
+    }
+    return sum / n;
+  };
+  for (const key of ['tile:floor0', 'tile:wallFace0', 'tile:cover0']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['chaser:0', 'player:0', 'boss:0', 'summoner:0']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+});
+
+// ---------- the theme rule ----------
+
+test('theme rule: values at 0:00, 6:00, 8:00, 10:00 and on deep floors', () => {
+  const b = (clock, floor = 1) => Theme.themeBlend(clock, floor);
+  const rows = [['0:00', 0, 1], ['3:00', 180, 1], ['6:00', 360, 1], ['8:00', 480, 1], ['10:00', 600, 1], ['0:00', 0, 2], ['0:00', 0, 4], ['0:00', 0, 8], ['6:00', 360, 4]];
+  console.log(`# theme blend: ${rows.map(([l, c, f]) => `floor ${f} ${l}=${b(c, f).toFixed(3)}`).join(', ')}`);
+  assert.equal(b(0, 1), 0, 'floor 1 at 0:00 is pure fantasy');
+  assert.ok(b(360, 1) >= 0.4 && b(360, 1) <= 0.6, `6:00 is about halfway (${b(360, 1)})`);
+  assert.ok(b(480, 1) >= 0.8, `8:00 is mostly gothic (${b(480, 1)})`);
+  assert.equal(b(600, 1), 1, 'fully gothic at 10:00');
+  assert.equal(b(5000, 1), 1, 'stays gothic in overtime');
+  assert.ok(b(0, 2) > 0 && b(0, 4) > b(0, 2) && b(0, 8) > b(0, 4), 'deeper floors start further along');
+  assert.ok(b(0, 8) >= 0.9, 'a deep floor is nearly gothic from 0:00');
+  assert.ok(b(360, 4) > b(360, 1), 'depth adds to time');
+  for (let f = 1; f < 12; f++) assert.ok(b(300, f + 1) >= b(300, f), 'monotonic in depth');
+});
+
+test('theme rule: smooth in time, never a hard cut, monotonic', () => {
+  let prev = Theme.themeBlend(0, 1);
+  let maxStep = 0;
+  for (let s = 1; s <= 900; s++) {
+    const v = Theme.themeBlend(s, 1);
+    assert.ok(v >= prev, `monotonic at ${s}s`);
+    maxStep = Math.max(maxStep, v - prev);
+    prev = v;
+  }
+  console.log(`# theme blend: largest change in one second ${maxStep.toFixed(4)} (the 24 cached levels are ${(1 / A.THEME.steps).toFixed(4)} apart)`);
+  assert.ok(maxStep < 0.015, `no jump larger than 1.5% in a second (${maxStep})`);
+});
+
+test('the shift is clearly visible by 6:00 to 8:00 on floor 1 (palette distance from the opening look)', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const lv = (clock) => Sheet.levelOf(Theme.themeBlend(clock, 1));
+  const px = (level) => art.rawPixels(level);
+  const p0 = px(0);
+  const full = px(A.THEME.steps);
+  const meanDiff = (a, b) => {
+    let s = 0;
+    let n = 0;
+    for (let i = 0; i < a.data.length; i += 4) { if (a.data[i + 3] === 0 && b.data[i + 3] === 0) continue; for (let k = 0; k < 3; k++) s += Math.abs(a.data[i + k] - b.data[i + k]); n += 3; }
+    return s / n;
+  };
+  const total = meanDiff(p0, full);
+  const at6 = meanDiff(p0, px(lv(360))) / total;
+  const at8 = meanDiff(p0, px(lv(480))) / total;
+  const at3 = meanDiff(p0, px(lv(180))) / total;
+  console.log(`# visual shift as a share of the full fantasy to gothic distance (${total.toFixed(1)}): 3:00 ${(at3 * 100).toFixed(0)}%, 6:00 ${(at6 * 100).toFixed(0)}%, 8:00 ${(at8 * 100).toFixed(0)}%`);
+  assert.ok(at6 >= 0.35, `6:00 is at least 35% of the way (${at6})`);
+  assert.ok(at8 >= 0.7, `8:00 is at least 70% of the way (${at8})`);
+  assert.ok(at3 < at6, 'the shift builds up over time');
+});
+
+test('theme override parsing (?theme=)', () => {
+  Theme.setThemeMode('gothic');
+  assert.equal(Theme.currentBlend(0, 1), 1);
+  Theme.setThemeMode('fantasy');
+  assert.equal(Theme.currentBlend(900, 5), 0);
+  Theme.setThemeMode('0.25');
+  assert.equal(Theme.currentBlend(900, 5), 0.25);
+  Theme.setThemeMode('split');
+  assert.equal(Theme.themeSplit(), true);
+  Theme.setThemeMode('auto');
+  assert.equal(Theme.themeOverride(), null);
+  assert.equal(Theme.currentBlend(360, 1), Theme.themeBlend(360, 1));
+  Theme.setThemeMode('nonsense');
+  assert.equal(Theme.themeOverride(), null);
+  Theme.setThemeMode(null);
+});
+
+// ---------- placeholders ----------
+
+const fnBody = (src, name) => {
+  const i = src.indexOf(`function ${name}(`);
+  assert.ok(i >= 0, `${name} exists`);
+  let depth = 0;
+  let j = src.indexOf('{', i);
+  const start = j;
+  for (; j < src.length; j++) { if (src[j] === '{') depth++; else if (src[j] === '}') { depth--; if (depth === 0) break; } }
+  return src.slice(start, j + 1);
+};
+
+test('no placeholder draw paths remain in render.js (static scan)', () => {
+  const src = read('src/render.js');
+  assert.ok(!/\bLOOK\b|drawShape|ctx\.arc\(sx, sy, hw/.test(src), 'old placeholder shape code is gone');
+  const bodyDraws = ['drawPlayer', 'drawEnemies', 'drawEffect', 'drawEnemyProjectiles', 'drawOrbs', 'drawProjectiles', 'drawExit', 'drawMap', 'drawStairsArrow', 'drawCrosshair'];
+  for (const f of bodyDraws) {
+    const body = fnBody(src, f);
+    assert.ok(!/\.fillRect\(|\.strokeRect\(|\.fillStyle\s*=\s*['"`]#|\.arc\(/.test(body) || f === 'drawEffect', `${f} draws no flat shapes`);
+    assert.ok(/blit|drawImage|runeRing|dotRing|drawTell|drawEffect/.test(body), `${f} draws sprites`);
+  }
+  // Ground telegraphs and slam rings fill areas with the hatch pattern from the atlas, never a flat colour.
+  for (const f of ['drawTell', 'drawEffect']) {
+    const body = fnBody(src, f);
+    for (const m of body.matchAll(/ctx\.fillStyle\s*=\s*([^;]+);/g)) assert.match(m[1], /hatchPattern\(\)/, `${f} fills only with the hatch pattern`);
+  }
+});
+
+test('a rendered frame draws every entity as a sprite and no flat rectangle sits on an entity or tile', async () => {
+  resetGame({ seed: 41 });
+  game.spawnCd = 1e9;
+  game.fireCd = 1e9;
+  game.iframes = 0;
+  const types = ['chaser', 'shooter', 'swarmer', 'tank', 'summoner'];
+  const placed = types.map((t, i) => spawnEnemy(player.x + 70 + i * 36, player.y + (i % 2 ? 50 : -50), t));
+  game.floorTime = BOSS_SPAWN_TIME;
+  updateGame(STEP / 1000);
+  game.boss.x = player.x - 120;
+  game.boss.y = player.y + 40;
+  game.boss.tell = null;
+  game.projectiles.push({ x: player.x + 30, y: player.y - 30, vx: 0, vy: 0, life: 9, damage: 1, pierce: 0, r: 3, color: WEAPONS.bolt.color, hit: null },
+    { x: player.x + 40, y: player.y - 60, vx: 100, vy: 0, life: 9, damage: 1, pierce: 0, r: 7, color: WEAPONS.lance.color, hit: null },
+    { x: player.x + 40, y: player.y - 80, vx: 0, vy: 0, life: 9, damage: 1, pierce: 0, r: 3, color: WEAPONS.scatter.color, hit: null });
+  game.enemyProjectiles.push({ x: player.x - 40, y: player.y - 40, vx: 0, vy: 0, life: 1, damage: 1, r: 4 });
+  game.orbs.push({ x: player.x - 60, y: player.y + 60, xp: 1, t: 30 }, { x: player.x - 90, y: player.y + 60, xp: 3, t: 30 });
+  game.effects.push({ kind: 'spark', x: player.x + 5, y: player.y + 80, r: 10, t: 0.1, max: 0.16 }, { kind: 'puff', x: player.x + 25, y: player.y + 80, r: 20, t: 0.2, max: 0.36 });
+  camera.x = Math.round(player.x - 480);
+  camera.y = Math.round(player.y - 270);
+  fake.reset();
+  render(false);
+  const rects = fake.of('fillRect').filter((c) => c.a[2] < 100 && c.a[3] < 100);
+  const entities = [player, ...placed, game.boss, ...game.projectiles, ...game.enemyProjectiles, ...game.orbs];
+  for (const e of entities) {
+    const sx = e.x - camera.x;
+    const sy = e.y - camera.y;
+    for (const r of rects) {
+      const [x, y, w, h] = r.a;
+      const inside = sx > x - 2 && sx < x + w + 2 && sy > y - 2 && sy < y + h + 2;
+      assert.ok(!inside, `a flat ${w}x${h} fillRect at ${x},${y} sits on an entity at ${sx},${sy}`);
+    }
+    const near = fake.of('drawImage').some((c) => c.a.length === 9 && Math.abs(c.a[5] + c.a[7] / 2 - sx) < 24 && Math.abs(c.a[6] + c.a[8] / 2 - sy) < 24);
+    assert.ok(near, `a sprite is drawn at ${Math.round(sx)},${Math.round(sy)}`);
+  }
+  assert.ok(!fake.of('fillRect').some((c) => c.a[2] === TILE && c.a[3] === TILE), 'no tile is a flat 32x32 rectangle');
+  const { mapWidth, mapHeight } = await import('../src/map.js');
+  const cols = Math.min(mapWidth - 1, Math.floor((camera.x + 959) / TILE)) - Math.max(0, Math.floor(camera.x / TILE)) + 1;
+  const rows = Math.min(mapHeight - 1, Math.floor((camera.y + 539) / TILE)) - Math.max(0, Math.floor(camera.y / TILE)) + 1;
+  const tilesDrawn = fake.of('drawImage').filter((c) => c.a[3] === TILE && c.a[4] === TILE && c.a[7] === TILE && c.a[8] === TILE).length;
+  assert.ok(tilesDrawn >= cols * rows, `every visible tile comes from the atlas (${tilesDrawn} drawn, ${cols * rows} visible)`);
+  // The arrow is a sprite too
+  unlockExit('boss');
+  fake.reset();
+  render(false);
+  assert.ok(fake.of('drawImage').some((c) => c.shadow > 0), 'the stairs arrow is a glowing sprite');
+});
+
+test('frame cost at the 160 enemy cap: call counts and JS time stay small', () => {
+  resetGame({ seed: 5 });
+  game.spawnCd = 1e9;
+  game.iframes = 1e9;
+  const types = ['chaser', 'shooter', 'swarmer', 'tank', 'summoner'];
+  let n = 0;
+  for (let r = 40; n < 160; r += 14) for (let a = 0; a < 6.28 && n < 160; a += 0.55) { spawnEnemy(player.x + Math.cos(a) * r, player.y + Math.sin(a) * r, types[n % 5]); n++; }
+  camera.x = Math.round(player.x - 480);
+  camera.y = Math.round(player.y - 270);
+  for (let i = 0; i < 30; i++) render(false); // warm up and build the atlas
+  fake.reset();
+  const t0 = performance.now();
+  const N = 100;
+  for (let i = 0; i < N; i++) { fake.reset(); render(false); }
+  const ms = (performance.now() - t0) / N;
+  const draws = fake.count('drawImage');
+  console.log(`# render at ${game.enemies.length} enemies on a ${TILE}px grid: ${draws} drawImage calls and ${fake.count('fillRect')} fillRect calls per frame, ${ms.toFixed(2)} ms of JS per frame against a recording canvas`);
+  assert.ok(draws <= 1100, `drawImage calls per frame ${draws}`);
+  assert.ok(ms < 4, `JS time per frame ${ms.toFixed(2)} ms`);
+});
+
+// ---------- shake ----------
+
+test('screen shake: the offset is bounded, decays to zero, and scale 0 turns it off', () => {
+  setShakeScale(1);
+  shake.trauma = 0;
+  for (let i = 0; i < 50; i++) assert.deepEqual(shakeOffset(), { x: 0, y: 0 }, 'no shake with no trauma');
+  addShake(1);
+  let maxSeen = 0;
+  for (let i = 0; i < 400; i++) { const o = shakeOffset(); maxSeen = Math.max(maxSeen, Math.abs(o.x), Math.abs(o.y)); }
+  assert.ok(maxSeen > 0 && maxSeen <= A.SHAKE.maxOffset, `offset within ${A.SHAKE.maxOffset} px (${maxSeen})`);
+  for (let i = 0; i < 120; i++) updateShake(1 / 60);
+  assert.equal(shake.trauma, 0, 'trauma decays to zero in about half a second');
+  assert.deepEqual(shakeOffset(), { x: 0, y: 0 });
+  setShakeScale(0);
+  addShake(1);
+  assert.equal(shake.trauma, 0, 'scale 0 ignores events');
+  for (let i = 0; i < 50; i++) assert.deepEqual(shakeOffset(), { x: 0, y: 0 });
+  setShakeScale(1);
+});
+
+test('aim bearing is identical with shake on and off, and shake never reaches camera, input or arrow code', () => {
+  resetGame({ seed: 9 });
+  const bearing = (shakeScale) => {
+    setShakeScale(shakeScale);
+    shake.trauma = 0;
+    addShake(1);
+    shakeOffset();
+    mouse.x = 700;
+    mouse.y = 130;
+    updateEntities(STEP);
+    render(false); // a shaken frame in between
+    const a = player.angle;
+    const c = clientToGame(333, 222);
+    return { a, cx: camera.x, cy: camera.y, gx: c.x, gy: c.y };
+  };
+  const on = bearing(1);
+  const off = bearing(0);
+  assert.deepEqual(on, off, 'aim, camera and clientToGame do not depend on shake');
+  setShakeScale(1);
+  for (const f of ['arrow.js', 'camera.js', 'input.js', 'entities.js', 'game.js']) assert.ok(!/shake/.test(read(`src/${f}`)), `${f} never touches shake`);
+});
+
+test('the world shakes but the stairs arrow, HUD and cursor are drawn without the shake offset', () => {
+  resetGame({ seed: 12 });
+  game.spawnCd = 1e9;
+  unlockExit('boss');
+  setShakeScale(1);
+  let worldShifted = false;
+  for (let i = 0; i < 10; i++) {
+    shake.trauma = 1;
+    fake.reset();
+    render(false);
+    const draws = fake.of('drawImage');
+    const arrow = draws.filter((c) => c.shadow > 0);
+    assert.ok(arrow.length > 0, 'arrow drawn');
+    const want = stairsArrow(player.x, player.y, game.layout.exit, camera, game.exitUnlocked);
+    for (const c of arrow) {
+      // the arrow sprite sits under its own translate to the arrow position; shake adds nothing to it
+      assert.equal(c.tx, Math.round(want.x), 'arrow x is exactly the arrow.js geometry');
+      assert.equal(c.ty, Math.round(want.y), 'arrow y is exactly the arrow.js geometry');
+    }
+    const tile = draws.find((c) => c.a[7] === TILE && c.a[8] === TILE);
+    if (tile.tx !== 0 || tile.ty !== 0) worldShifted = true;
+    const hud = fake.of('fillText').concat(fake.of('fillRect').filter((c) => c.a[2] >= 100));
+    for (const c of hud) assert.ok(c.tx === 0 && c.ty === 0, 'HUD has no translate');
+  }
+  assert.ok(worldShifted, 'the world did move under shake');
+  setShakeScale(0);
+  for (let i = 0; i < 5; i++) {
+    shake.trauma = 1;
+    fake.reset();
+    render(false);
+    for (const c of fake.of('drawImage').filter((d) => d.a[7] === TILE && d.a[8] === TILE)) assert.ok(c.tx === 0 && c.ty === 0, 'scale 0: the world is not translated');
+  }
+  setShakeScale(1);
+  shake.trauma = 0;
+});
+
+// ---------- simulation untouched by the new hooks ----------
+
+test('the fx hooks do not change the simulation: the same seed ends in the same state with and without listeners', async () => {
+  const { createRng } = await import('../src/rng.js');
+  const fx = await import('../src/fx.js');
+  const run = () => {
+    resetGame({ seed: 77 });
+    const rng = createRng(5);
+    game.rng = () => rng.next();
+    for (let i = 0; i < 1500; i++) { player.angle = i * 0.1; updateGame(STEP); }
+    return JSON.stringify({ k: game.kills, s: Math.round(game.score * 100), n: game.enemies.length, hp: game.hp, p: game.projectiles.length, o: game.orbs.length, t: game.time.toFixed(3) });
+  };
+  fx.clearListeners();
+  const bare = run();
+  const seen = [];
+  for (const t of ['shoot', 'hit', 'kill', 'hurt', 'pickup', 'levelup', 'pickopen', 'pickchoose', 'ebolt', 'slam', 'bossroar', 'bossdeath', 'descend', 'death', 'shield']) fx.on(t, (d) => { seen.push(t); void d; });
+  const listened = run();
+  fx.clearListeners();
+  assert.equal(listened, bare);
+  assert.ok(seen.includes('shoot') && seen.includes('hit'), `events fired (${[...new Set(seen)].join(', ')})`);
+  game.rng = Math.random;
+});
+
+test('a listener that throws never stops the game', async () => {
+  const fx = await import('../src/fx.js');
+  fx.clearListeners();
+  fx.on('shoot', () => { throw new Error('boom'); });
+  resetGame({ seed: 3 });
+  game.spawnCd = 1e9;
+  game.fireCd = 0;
+  updateGame(STEP);
+  fx.clearListeners();
+  assert.ok(game.projectiles.length > 0, 'the shot still fired');
+});
+
+// ---------- assets: size and origins ----------
+
+const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
+
+test('total asset size is far under 10 MB', () => {
+  const assetFiles = walk(path.join(root, 'assets'));
+  const assetBytes = assetFiles.reduce((s, f) => s + fs.statSync(f).size, 0);
+  const artFiles = [...walk(path.join(root, 'src/art')), path.join(root, 'src/art.config.js'), path.join(root, 'src/audio.js')];
+  const artBytes = artFiles.reduce((s, f) => s + fs.statSync(f).size, 0);
+  console.log(`# asset size: assets/ ${assetBytes} bytes in ${assetFiles.length} files; art and audio source (the only origin of every sprite, tile and sound) ${artBytes} bytes; total ${((assetBytes + artBytes) / 1024).toFixed(1)} KB (limit 10240 KB)`);
+  assert.ok(assetBytes + artBytes < 10 * 1024 * 1024);
+});
+
+test('assets/ORIGINS.md lists every file in assets/ and names a generator for every asset group', () => {
+  const origins = read('assets/ORIGINS.md');
+  for (const f of walk(path.join(root, 'assets'))) {
+    const rel = path.relative(path.join(root, 'assets'), f);
+    if (rel === 'ORIGINS.md' || rel === '.gitkeep') continue;
+    assert.ok(origins.includes(rel), `${rel} is listed in ORIGINS.md`);
+  }
+  // every path the document names exists, and the required groups are all covered
+  for (const m of origins.matchAll(/`((?:src|scripts|tests)\/[\w./-]+)`/g)) assert.ok(fs.existsSync(path.join(root, m[1])), `${m[1]} named in ORIGINS.md exists`);
+  for (const group of ['Player', 'Enemies', 'Boss', 'Projectiles', 'XP orbs', 'Tiles', 'Pick screen', 'HUD icons', 'Telegraphs', 'Effects', 'Sound effects', 'Music', 'Palette']) {
+    assert.ok(new RegExp(group, 'i').test(origins), `ORIGINS.md covers ${group}`);
+  }
+  assert.ok(/regenerate/i.test(origins), 'says how to regenerate');
+  assert.ok(!/https?:\/\//.test(origins), 'no external sources are cited');
+});
+
+test('no art or audio file fetches anything: nothing is downloaded at run time', () => {
+  for (const f of ['src/art/data.js', 'src/art/sheet.js', 'src/audio.js', 'src/render.js', 'src/art.config.js']) {
+    assert.ok(!/\bfetch\(|XMLHttpRequest|new Image\(|\.src\s*=|decodeAudioData|https?:\/\//.test(read(f).replace(/\/\/.*$/gm, '')), `${f} loads no files`);
+  }
+});
+
+test('index.html and the module graph use relative paths only', () => {
+  const html = read('index.html');
+  assert.ok(!/(src|href)="\//.test(html) && !/https?:\/\//.test(html));
+  for (const f of walk(path.join(root, 'src'))) {
+    for (const m of read(path.relative(root, f)).matchAll(/from '([^']+)'/g)) assert.ok(m[1].startsWith('./') || m[1].startsWith('../'), `${f}: ${m[1]}`);
+  }
+  // case-sensitive hosts: every import resolves to a file with exactly that case
+  for (const f of walk(path.join(root, 'src'))) {
+    for (const m of read(path.relative(root, f)).matchAll(/from '(\.[^']+)'/g)) {
+      const target = path.resolve(path.dirname(f), m[1]);
+      const real = fs.readdirSync(path.dirname(target)).includes(path.basename(target));
+      assert.ok(real, `${f} imports ${m[1]} with the exact filename case`);
+    }
+  }
+});

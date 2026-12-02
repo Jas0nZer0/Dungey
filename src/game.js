@@ -21,6 +21,13 @@ import { generateFloor } from './floorgen.js';
 import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
 import { player } from './entities.js';
+import { emit } from './fx.js';
+
+// Render-only effects (sparks, puffs). Capped so a crowd of hits cannot grow the list without bound.
+const MAX_EFFECTS = 160;
+function addEffect(kind, x, y, r, secs) {
+  if (game.effects.length < MAX_EFFECTS) game.effects.push({ kind, x, y, r, t: secs, max: secs });
+}
 
 // Rebuilt whenever the map size changes (arena 48x32, floors larger).
 let grid = createGrid(mapWidth * TILE, mapHeight * TILE, TILE);
@@ -127,6 +134,7 @@ export function bossTimeLeft() {
 // Go down to the next floor.
 export function descend() {
   loadFloor(game.floor + 1);
+  emit('descend');
 }
 
 // Start a new run. `seed` fixes the layout of every floor (random when omitted).
@@ -183,6 +191,7 @@ export function spawnBoss(x, y) {
   const e = makeBoss(x, y, enemyStats(directorTime()));
   game.enemies.push(e);
   game.boss = e;
+  emit('bossroar', { x, y });
   return e;
 }
 
@@ -251,6 +260,7 @@ function fireProjectiles(w) {
       damage: w.damage, pierce: w.pierce, r: w.radius, color: w.color, hit: null,
     });
   }
+  emit('shoot', { color: w.color });
 }
 
 // Count down every owned weapon and fire the ones that are ready. The bolt keeps its cooldown in
@@ -281,6 +291,8 @@ function damageEnemy(e, dmg, dx, dy) {
   if (st.critChance > 0 && game.rng() < st.critChance) dmg *= st.critMul;
   e.hp -= dmg;
   e.flash = ENEMY_FLASH;
+  addEffect('spark', e.x, e.y, 10, 0.16);
+  emit('hit', { x: e.x, y: e.y, boss: e === game.boss });
   const k = ENEMY_KNOCKBACK * e.knock * st.knockMul;
   if (k > 0) {
     const len = Math.hypot(dx, dy) || 1;
@@ -363,6 +375,8 @@ function reapDead() {
       continue;
     }
     game.kills++;
+    addEffect('puff', e.x, e.y, e.w, 0.36);
+    emit('kill', { x: e.x, y: e.y, type: e.type, big: e.w >= 22 });
     game.score += sc.perEnemyHp * e.maxHp * mult;
     if (e.owner) e.owner.minions = Math.max(0, e.owner.minions - 1);
     else dropOrb(e.x, e.y, XP.byType[e.type] ?? 1);
@@ -378,6 +392,7 @@ function reapDead() {
       game.boss = null;
       game.bossDefeated = true;
       game.effects.push({ kind: 'bossdeath', x: e.x, y: e.y, r: 90, t: 0.6, max: 0.6 });
+      emit('bossdeath', { x: e.x, y: e.y });
       if (!game.exitUnlocked) unlockExit('boss');
       game.pickQueue.push('boss'); // the boss reward: an upgrade choice
     }
@@ -421,6 +436,7 @@ function updateOrbs(dt) {
     if ((o.x - player.x) ** 2 + (o.y - player.y) ** 2 <= r2) {
       const levels = addXp(o.xp);
       for (let k = 0; k < levels; k++) game.pickQueue.push('level');
+      emit(levels > 0 ? 'levelup' : 'pickup', { xp: o.xp });
       continue;
     }
     list[w++] = o;
@@ -435,7 +451,10 @@ function openPick() {
   while (!game.pick && game.pickQueue.length) {
     const reason = game.pickQueue.shift();
     const options = rollOffer(game.rng, PICK.options);
-    if (options.length) game.pick = { reason, options, timeLeft: PICK.timeLimit };
+    if (options.length) {
+      game.pick = { reason, options, timeLeft: PICK.timeLimit };
+      emit('pickopen', { reason });
+    }
   }
 }
 
@@ -446,6 +465,7 @@ export function choosePick(index) {
   const heal = applyCard(p.options[index]);
   game.hp = Math.min(build.stats.maxHp, game.hp + heal);
   game.pick = null;
+  emit('pickchoose', { index });
   openPick();
   return true;
 }
@@ -488,15 +508,18 @@ function hurtPlayer(dmg) {
     game.shield = false;
     game.shieldT = 0;
     game.iframes = SHIELD_IFRAMES;
+    emit('shield');
     return true;
   }
   game.hp -= dmg;
   game.iframes = build.stats.iframes;
   if (game.hp <= 0) game.state = 'dead';
+  emit(game.state === 'dead' ? 'death' : 'hurt', { dmg });
   return true;
 }
 
 function shootBolt(x, y, angle, speed, damage, life, r) {
+  emit('ebolt');
   game.enemyProjectiles.push({
     x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, damage, r,
   });
@@ -513,7 +536,10 @@ function spawnMinion(type, x, y) {
 
 const aiCtx = {
   game, player, flow, hurt: hurtPlayer, spawn: spawnMinion, shoot: shootBolt,
-  effect: (kind, x, y, r, secs) => game.effects.push({ kind, x, y, r, t: secs, max: secs }),
+  effect: (kind, x, y, r, secs) => {
+    game.effects.push({ kind, x, y, r, t: secs, max: secs });
+    if (kind === 'slam') emit('slam', { x, y });
+  },
 };
 
 function updateEnemies(dt) {

@@ -7,10 +7,15 @@ import { startLoop, isPaused, setPaused, togglePause, stats } from './loop.js';
 import { updateEntities, player } from './entities.js';
 import { camera } from './camera.js';
 import {
-  game, updateGame, resetGame, spawnEnemy, spawnBoss, choosePick,
+  game, updateGame, resetGame, spawnEnemy, spawnBoss, choosePick, clockTime,
 } from './game.js';
 import { canvas, clientToGame, initRender, render } from './render.js';
 import { parseSeed } from './rng.js';
+import { audio } from './audio.js';
+import { on } from './fx.js';
+import { addShake, updateShake, setShakeScale } from './shake.js';
+import { SHAKE } from './art.config.js';
+import { setThemeMode, currentBlend } from './theme.js';
 
 initRender();
 initInput(canvas, clientToGame);
@@ -21,8 +26,13 @@ function startRun(seed) {
   resetGame(seed === undefined ? {} : { seed });
   console.log(`Dungey run seed ${game.seed} (add ?seed=${game.seed} to the URL to replay these floors)`);
 }
-const urlSeed = new URLSearchParams(location.search).get('seed');
-game.debug = new URLSearchParams(location.search).has('debug'); // ?debug shows the stuck-enemy rescue count
+const params = new URLSearchParams(location.search);
+// ?theme=fantasy|gothic|auto|split (or a number 0 to 1) forces the look; ?shake=0 turns screen shake off
+// (a number scales it). Both are for checking the look quickly; the default is the automatic shift.
+setThemeMode(params.get('theme'));
+if (params.has('shake')) setShakeScale(Number(params.get('shake')) || 0);
+const urlSeed = params.get('seed');
+game.debug = params.has('debug'); // ?debug shows the stuck-enemy rescue count
 startRun(urlSeed === null || urlSeed === '' ? undefined : parseSeed(urlSeed));
 
 function update(dt) {
@@ -43,12 +53,50 @@ function update(dt) {
   updateGame(dt);
 }
 
-// Esc toggles pause. Handled here, not in update, so it works while paused.
+// ---------- audio and feel ----------
+// Browsers start audio only after a gesture: the first key press or click creates and resumes it.
+function unlockAudio() {
+  audio.unlock();
+  if (audio.state.unlocked) {
+    window.removeEventListener('keydown', unlockAudio);
+    window.removeEventListener('mousedown', unlockAudio);
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('touchstart', unlockAudio);
+  }
+}
+for (const type of ['keydown', 'mousedown', 'pointerdown', 'touchstart']) window.addEventListener(type, unlockAudio);
+
+let lastPickup = -1;
+let pickupChain = 0;
+const sfx = (name) => () => audio.sfx(name);
+on('shoot', sfx('shoot'));
+on('hit', sfx('hit'));
+on('kill', (d) => { audio.sfx('kill'); addShake(d.big ? SHAKE.events.bigkill : SHAKE.events.kill); });
+on('hurt', () => { audio.sfx('hurt'); addShake(SHAKE.events.hurt); });
+on('shield', sfx('shield'));
+on('death', () => { audio.sfx('death'); addShake(SHAKE.events.hurt); });
+on('pickup', () => {
+  const now = performance.now();
+  pickupChain = now - lastPickup < 600 ? pickupChain + 1 : 0;
+  lastPickup = now;
+  audio.sfx('pickup', { chain: pickupChain });
+});
+on('levelup', sfx('levelup'));
+on('pickopen', sfx('pickopen'));
+on('pickchoose', sfx('pickchoose'));
+on('ebolt', sfx('ebolt'));
+on('slam', () => { audio.sfx('slam'); addShake(SHAKE.events.slam); });
+on('bossroar', () => { audio.sfx('bossroar'); addShake(SHAKE.events.bossroar); });
+on('bossdeath', () => { audio.sfx('bossdeath'); addShake(SHAKE.events.bossdeath); });
+on('descend', sfx('descend'));
+
+// Esc toggles pause; M toggles mute. Handled here, not in update, so it works while paused.
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !e.repeat) {
     e.preventDefault();
     togglePause();
   }
+  if ((e.key === 'm' || e.key === 'M') && !e.repeat) audio.toggleMute();
 });
 
 function pauseForBlur() {
@@ -59,10 +107,20 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseForBlur();
 });
 
+let lastFrame = performance.now();
 startLoop({
   update,
-  render: () => render(isPaused()),
+  render: () => {
+    const now = performance.now();
+    updateShake((now - lastFrame) / 1000);
+    lastFrame = now;
+    audio.setPaused(isPaused()); // pause silences the music; it resumes where the sequencer left off
+    audio.setThemeBlend(currentBlend(clockTime(), game.floor)); // music follows the visual shift
+    render(isPaused());
+  },
   onPause: clearInput,
 });
 
-window.__dungey = { stats, player, camera, game, resetGame, spawnEnemy, spawnBoss }; // test hook
+window.__dungey = {
+  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, audio, setTheme: setThemeMode, setShakeScale,
+}; // test hook

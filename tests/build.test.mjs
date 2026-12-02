@@ -673,7 +673,7 @@ test('permadeath: a new run starts with nothing from the last build', () => {
   assert.equal(game.blades.length, 0);
   assert.equal(game.orbs.length, 0);
   // And nothing is written to disk or the browser, so nothing can carry over.
-  for (const f of fs.readdirSync(new URL('../src/', import.meta.url))) {
+  for (const f of fs.readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((n) => n.endsWith('.js'))) {
     const text = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
     assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(text), `${f} persists state`);
   }

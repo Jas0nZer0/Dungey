@@ -1,0 +1,282 @@
+// M7: audio. A fake AudioContext records nodes and parameter changes, so the graph, the volume
+// controls, pause, mute, throttling and the fail-safe paths are all checked without a browser.
+// Whether the sound is pleasant is a human check. Run: node --test tests/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const { createAudio } = await import('../src/audio.js');
+const { AUDIO } = await import('../src/art.config.js');
+
+function makeFake({ failOn } = {}) {
+  const made = { ctx: null, oscillators: [], gains: [], filters: [], sources: [], constructed: 0, timers: [] };
+  class Param {
+    constructor(v = 0) { this.value = v; this.targets = []; }
+    setValueAtTime(v) { this.value = v; }
+    linearRampToValueAtTime() {}
+    exponentialRampToValueAtTime() {}
+    setTargetAtTime(v) { this.value = v; this.targets.push(v); }
+  }
+  class Node { connect(n) { (this.out ??= []).push(n); } }
+  class FakeContext {
+    constructor() {
+      made.constructed++;
+      if (failOn === 'constructor') throw new Error('no audio here');
+      made.ctx = this;
+      this.state = 'suspended';
+      this.currentTime = 0;
+      this.sampleRate = 8000;
+      this.destination = new Node();
+    }
+    resume() { this.state = 'running'; return Promise.resolve(); }
+    createGain() { const g = new Node(); g.gain = new Param(1); made.gains.push(g); return g; }
+    createDynamicsCompressor() { return new Node(); }
+    createBuffer(c, len) { const d = new Float32Array(len); return { getChannelData: () => d }; }
+    createOscillator() {
+      if (failOn === 'oscillator') throw new Error('oscillator exploded');
+      const o = new Node();
+      o.frequency = new Param(440); o.detune = new Param(0);
+      o.start = (t) => { o.startT = t; }; o.stop = () => {};
+      made.oscillators.push(o);
+      return o;
+    }
+    createBufferSource() { const s = new Node(); s.start = () => {}; s.stop = () => {}; made.sources.push(s); return s; }
+    createBiquadFilter() { const f = new Node(); f.frequency = new Param(); f.Q = new Param(); made.filters.push(f); return f; }
+  }
+  return { made, FakeContext };
+}
+
+const make = (opts) => {
+  const { made, FakeContext } = makeFake(opts);
+  const timers = [];
+  const audio = createAudio({
+    AudioContextCtor: FakeContext,
+    setTimer: (fn) => { timers.push(fn); return timers.length; },
+    clearTimer: (id) => { timers[id - 1] = null; },
+  });
+  return { audio, made, timers };
+};
+// gain nodes in creation order: master, music, sfx, fantasy layer, gothic layer
+const gains = (made) => ({ master: made.gains[0], music: made.gains[1], sfx: made.gains[2], fantasy: made.gains[3], gothic: made.gains[4] });
+const last = (g) => g.gain.targets.at(-1) ?? g.gain.value;
+
+test('nothing is created before the first gesture, and sounds before it are dropped quietly', () => {
+  const { audio, made } = make();
+  audio.sfx('hit');
+  audio.tick();
+  assert.equal(made.constructed, 0, 'no AudioContext until unlock');
+  assert.equal(audio.state.unlocked, false);
+});
+
+test('unlock creates the context, resumes it, and starts the music sequencer', () => {
+  const { audio, made, timers } = make();
+  audio.unlock();
+  assert.equal(made.constructed, 1);
+  assert.equal(made.ctx.state, 'running', 'a suspended context is resumed by the gesture');
+  assert.equal(audio.state.unlocked, true);
+  assert.ok(timers.some(Boolean), 'the sequencer timer runs');
+  audio.unlock();
+  assert.equal(made.constructed, 1, 'a second gesture reuses the context');
+});
+
+test('the graph has separate master, music and sfx gains, plus one gain per music layer', () => {
+  const { audio, made } = make();
+  audio.unlock();
+  const g = gains(made);
+  assert.equal(made.gains.length, 5);
+  assert.ok(g.music.out.includes(g.master) && g.sfx.out.includes(g.master));
+  assert.ok(g.fantasy.out.includes(g.music) && g.gothic.out.includes(g.music));
+  assert.equal(g.master.gain.value, AUDIO.master);
+  assert.equal(g.music.gain.value, AUDIO.music);
+  assert.equal(g.sfx.gain.value, AUDIO.sfx);
+});
+
+test('master, music and sfx volumes are separate, clamped, and work before and after unlock', () => {
+  const { audio, made } = make();
+  audio.setMasterVolume(0.2); // before unlock: stored
+  audio.setMusicVolume(0.3);
+  audio.setSfxVolume(0.4);
+  audio.unlock();
+  const g = gains(made);
+  assert.equal(g.master.gain.value, 0.2);
+  assert.equal(g.music.gain.value, 0.3);
+  assert.equal(g.sfx.gain.value, 0.4);
+  audio.setMasterVolume(5);
+  assert.equal(last(g.master), 1, 'clamped to 1');
+  audio.setSfxVolume(-1);
+  assert.equal(last(g.sfx), 0, 'clamped to 0');
+  assert.equal(last(g.music), 0.3, 'music is independent of sfx');
+  audio.setMusicVolume(0.9);
+  assert.equal(last(g.music), 0.9);
+  assert.equal(last(g.master), 1, 'master is independent of music');
+});
+
+test('mute silences the master and restores it; toggleMute flips it', () => {
+  const { audio, made } = make();
+  audio.unlock();
+  const g = gains(made);
+  audio.setMasterVolume(0.7);
+  audio.setMuted(true);
+  assert.equal(last(g.master), 0);
+  const before = made.oscillators.length;
+  audio.sfx('kill');
+  assert.equal(made.oscillators.length, before, 'no sfx voices are built while muted');
+  assert.equal(audio.toggleMute(), false);
+  assert.equal(last(g.master), 0.7, 'unmuting restores the volume');
+  assert.equal(audio.toggleMute(), true);
+  assert.equal(last(g.master), 0);
+});
+
+test('pause stops the sequencer and silences the music; resume restarts it', () => {
+  const { audio, made, timers } = make();
+  audio.unlock();
+  const g = gains(made);
+  made.ctx.currentTime = 1;
+  audio.tick();
+  const playing = made.oscillators.length;
+  assert.ok(playing > 0, 'music notes are scheduled while running');
+  audio.setPaused(true);
+  assert.equal(last(g.music), AUDIO.pauseDuck, 'music is ducked');
+  assert.ok(timers.every((t) => t === null), 'the sequencer timer is cleared');
+  made.ctx.currentTime = 5;
+  audio.tick();
+  assert.equal(made.oscillators.length, playing, 'no notes are scheduled while paused');
+  audio.setPaused(false);
+  assert.equal(last(g.music), AUDIO.music, 'music returns');
+  assert.ok(timers.some(Boolean), 'the timer restarts');
+  made.ctx.currentTime = 6;
+  audio.tick();
+  assert.ok(made.oscillators.length > playing, 'notes resume');
+});
+
+test('the sequencer schedules ahead in time order and never replays a backlog after a stall', () => {
+  const { audio, made } = make();
+  audio.unlock();
+  made.ctx.currentTime = 0;
+  audio.tick();
+  const starts = made.oscillators.map((o) => o.startT);
+  assert.ok(starts.every((t) => t < 0.05 + 0.25 + 0.2), 'only about a quarter second ahead');
+  made.ctx.currentTime = 600; // a ten minute stall (tab hidden)
+  const n = made.oscillators.length;
+  audio.tick();
+  const burst = made.oscillators.length - n;
+  assert.ok(burst < 80, `a stall schedules a small burst, not ten minutes of music (${burst})`);
+});
+
+test('the theme blend crossfades the two music layers and gates their notes', () => {
+  const a = make();
+  a.audio.unlock();
+  a.audio.setThemeBlend(0);
+  a.made.ctx.currentTime = 0;
+  for (let i = 0; i < 40; i++) { a.made.ctx.currentTime += 0.1; a.audio.tick(); }
+  const g = gains(a.made);
+  const fantasyOnly = a.made.oscillators.filter((o) => o.out?.includes(g.fantasy)).length;
+  const gothicInFantasy = a.made.oscillators.filter((o) => o.out?.includes(g.gothic)).length;
+  // oscillators connect to a per-voice gain, so count through the voice gain's destination
+  const toLayer = (made, layer) => made.gains.filter((v) => v.out?.includes(layer)).length;
+  assert.ok(toLayer(a.made, g.fantasy) > 0);
+  assert.equal(toLayer(a.made, g.gothic), 0, 'no gothic notes at blend 0');
+  void fantasyOnly; void gothicInFantasy;
+  const b = make();
+  b.audio.unlock();
+  b.audio.setThemeBlend(1);
+  b.made.ctx.currentTime = 0;
+  for (let i = 0; i < 40; i++) { b.made.ctx.currentTime += 0.1; b.audio.tick(); }
+  const gb = gains(b.made);
+  assert.ok(toLayer(b.made, gb.gothic) > 0, 'gothic notes at blend 1');
+  assert.equal(toLayer(b.made, gb.fantasy), 0, 'no fantasy notes at blend 1');
+  assert.equal(last(gb.fantasy), 0);
+  assert.equal(last(gb.gothic), 1);
+  b.audio.setThemeBlend(0.5);
+  assert.equal(last(gb.fantasy), 0.5);
+  assert.equal(last(gb.gothic), 0.5);
+});
+
+test('sound effects are throttled and capped so a crowd of hits cannot flood the graph', () => {
+  const { audio, made } = make();
+  audio.unlock();
+  made.ctx.currentTime = 10;
+  const before = made.oscillators.length + made.sources.length;
+  for (let i = 0; i < 200; i++) audio.sfx('hit');
+  const hits = made.oscillators.length + made.sources.length - before;
+  assert.ok(hits <= 3, `200 hits at the same instant make at most one hit sound (${hits} voices)`);
+  made.ctx.currentTime = 20;
+  for (let i = 0; i < 200; i++) { made.ctx.currentTime += 0.0001; audio.sfx('levelup'); audio.sfx('slam'); audio.sfx('hurt'); }
+  const voices = made.oscillators.length + made.sources.length;
+  assert.ok(voices < 120, `voices stay bounded (${voices})`);
+});
+
+test('every sound effect name the game emits plays without error', () => {
+  const { audio, made } = make();
+  audio.unlock();
+  made.ctx.currentTime = 1;
+  for (const name of ['shoot', 'hit', 'kill', 'hurt', 'shield', 'pickup', 'levelup', 'pickopen', 'pickchoose', 'ebolt', 'slam', 'bossroar', 'bossdeath', 'descend', 'death']) {
+    made.ctx.currentTime += 2;
+    const n = made.oscillators.length + made.sources.length;
+    audio.sfx(name, { chain: 3 });
+    assert.ok(made.oscillators.length + made.sources.length > n, `${name} makes sound`);
+  }
+  assert.equal(audio.state.failed, false);
+  audio.sfx('no-such-sound');
+});
+
+test('fail-safe: no WebAudio at all', () => {
+  const audio = createAudio({ AudioContextCtor: undefined });
+  assert.equal(audio.state.available, false);
+  audio.unlock();
+  audio.sfx('hit');
+  audio.setMasterVolume(0.5);
+  audio.setMuted(true);
+  audio.setPaused(true);
+  audio.setThemeBlend(1);
+  audio.tick();
+  assert.equal(audio.toggleMute(), false);
+});
+
+test('fail-safe: a constructor that throws disables sound and never reaches the caller', () => {
+  const { audio } = make({ failOn: 'constructor' });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    audio.unlock();
+    audio.sfx('hit');
+    audio.setThemeBlend(1);
+    audio.tick();
+  } finally { console.warn = warn; }
+  assert.equal(audio.state.failed, true);
+});
+
+test('fail-safe: a node that throws mid-sound disables sound and the game call returns normally', () => {
+  const { audio, made } = make({ failOn: 'oscillator' });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    audio.unlock(); // the first tick of music may throw inside the timer
+    made.ctx.currentTime = 1;
+    audio.tick();
+    audio.sfx('kill');
+    audio.sfx('hurt');
+  } finally { console.warn = warn; }
+  assert.equal(audio.state.failed, true);
+});
+
+test('the M key is a game key (default prevented) and main.js toggles mute from it, also while paused', async () => {
+  const handlers = {};
+  globalThis.window = { addEventListener: (t, fn) => { handlers[t] = fn; }, innerWidth: 960, innerHeight: 540 };
+  const canvas = { addEventListener() {} };
+  const { initInput, drainPresses } = await import('../src/input.js');
+  initInput(canvas, (x, y) => ({ x, y }));
+  for (const key of ['m', 'M']) {
+    let prevented = false;
+    handlers.keydown({ key, repeat: false, preventDefault() { prevented = true; } });
+    assert.ok(prevented, `${key} is prevented`);
+  }
+  assert.ok(drainPresses().includes('m'), 'M is queued lowercase');
+  const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /e\.key === 'm' \|\| e\.key === 'M'[\s\S]{0,40}audio\.toggleMute\(\)/, 'main.js toggles mute on M');
+  // the toggle sits in the keydown listener (not update), so it still runs while the loop is paused
+  const listener = main.slice(main.indexOf("window.addEventListener('keydown', (e) => {"));
+  assert.ok(listener.includes('toggleMute'), 'mute is handled outside the paused update loop');
+  assert.match(main, /audio\.setPaused\(isPaused\(\)\)/, 'pause is forwarded to the audio each frame');
+  assert.match(main, /'keydown', 'mousedown'/, 'audio unlocks on the first key press or click');
+});
