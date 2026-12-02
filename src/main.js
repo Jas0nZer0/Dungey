@@ -3,7 +3,7 @@ import {
   initInput, drainPresses, drainClicks, clearInput,
 } from './input.js';
 import { cardAt } from './pickLayout.js';
-import { startLoop, isPaused, setPaused, togglePause, stats } from './loop.js';
+import { startLoop, isPaused, setPaused, stats } from './loop.js';
 import { updateEntities, player } from './entities.js';
 import { camera } from './camera.js';
 import {
@@ -16,6 +16,11 @@ import { on } from './fx.js';
 import { addShake, updateShake, setShakeScale } from './shake.js';
 import { SHAKE } from './art.config.js';
 import { setThemeMode, currentBlend } from './theme.js';
+import { store } from './storage.js';
+import { isFullscreen } from './fullscreen.js';
+import {
+  ui, initUi, isModal, context, onKeyDown, sync, handleMenuInput, onDeath, newRun, tickHint, applySavedSettings,
+} from './ui.js';
 
 initRender();
 initInput(canvas, clientToGame);
@@ -29,17 +34,22 @@ function startRun(seed) {
 const params = new URLSearchParams(location.search);
 // ?theme=fantasy|gothic|auto|split (or a number 0 to 1) forces the look; ?shake=0 turns screen shake off
 // (a number scales it). Both are for checking the look quickly; the default is the automatic shift.
+// ?play skips the title screen (for developers and tests). ?seed=N fixes the first run's floors.
 setThemeMode(params.get('theme'));
+applySavedSettings({ shakeFromUrl: params.has('shake') }); // saved volumes, mute and shake; the URL wins for shake
 if (params.has('shake')) setShakeScale(Number(params.get('shake')) || 0);
 const urlSeed = params.get('seed');
 game.debug = params.has('debug'); // ?debug shows the stuck-enemy rescue count
 startRun(urlSeed === null || urlSeed === '' ? undefined : parseSeed(urlSeed));
+initUi({ skipTitle: params.has('play') }); // the title screen, unless ?play
 
 function update(dt) {
+  if (isModal()) return; // the title, how-to-play and settings screens own the input; nothing runs behind them
   const presses = drainPresses();
   const clicks = drainClicks(); // always drained, so a click made before a pick opens is not kept
+  onDeath(); // saves the run once, the tick the player dies
   if (game.state === 'dead') {
-    if (presses.includes('r') || presses.includes('Enter')) startRun(); // a restart rolls a new seed
+    if (presses.includes('r') || presses.includes('Enter')) { startRun(); newRun(); } // a restart rolls a new seed
     return;
   }
   if (game.pick) {
@@ -51,6 +61,7 @@ function update(dt) {
   }
   updateEntities(dt);
   updateGame(dt);
+  tickHint(dt);
 }
 
 // ---------- audio and feel ----------
@@ -91,16 +102,16 @@ on('bossroar', () => { audio.sfx('bossroar'); addShake(SHAKE.events.bossroar); }
 on('bossdeath', () => { audio.sfx('bossdeath'); addShake(SHAKE.events.bossdeath); });
 on('descend', sfx('descend'));
 
-// Esc toggles pause; M toggles mute. Handled here, not in update, so it works while paused.
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !e.repeat) {
-    e.preventDefault();
-    togglePause();
-  }
-  if ((e.key === 'm' || e.key === 'M') && !e.repeat) audio.toggleMute();
-});
+// Esc, Tab, M and F work in every state, including paused, so they are handled here and not in
+// update(). The rules for each (what Esc does on which screen) are in src/ui.js.
+window.addEventListener('keydown', onKeyDown);
+// Leaving fullscreen with the browser's own key changes the saved preference too.
+for (const type of ['fullscreenchange', 'webkitfullscreenchange']) {
+  document.addEventListener(type, () => store.updateSettings({ fullscreen: isFullscreen() }));
+}
 
 function pauseForBlur() {
+  if (isModal() || game.state === 'dead') return; // nothing runs behind a menu, and the death screen needs no pause
   setPaused(true);
 }
 window.addEventListener('blur', pauseForBlur);
@@ -112,6 +123,8 @@ let lastFrame = performance.now();
 startLoop({
   update,
   render: () => {
+    if (context()) handleMenuInput(drainPresses(), drainClicks()); // menus run every frame, paused or not
+    sync();
     const now = performance.now();
     updateShake((now - lastFrame) / 1000);
     lastFrame = now;
@@ -123,5 +136,5 @@ startLoop({
 });
 
 window.__dungey = {
-  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, audio, setTheme: setThemeMode, setShakeScale,
+  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, audio, setTheme: setThemeMode, setShakeScale, store, ui,
 }; // test hook

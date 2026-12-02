@@ -6,11 +6,17 @@ let clicks = []; // mouse presses as { x, y } in game space, since the last drai
 export const mouse = { x: 0, y: 0, down: false };
 let toGame = (cx, cy) => ({ x: cx, y: cy });
 
-const GAME_KEYS = new Set([
+// Keys the game queues (and stops the browser acting on). Menu navigation reuses the movement keys,
+// Enter and Space; Tab and F are handled by ui.js onKeyDown but listed here so the browser does not
+// move focus or scroll. The how-to-play screen is checked against this set by a test.
+export const GAME_KEYS = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd',
   'r', 'Enter', // restart after death
   '1', '2', '3', // pick a card on the level-up screen
-  'm', // mute toggle (handled in main.js so it also works while paused)
+  'm', // mute toggle (handled by ui.js onKeyDown so it also works while paused)
+  'Tab', // full-map overlay (ui.js onKeyDown); listed so the browser does not move focus
+  'f', // fullscreen (ui.js onKeyDown)
+  ' ', // Space selects in menus, like Enter
 ]);
 
 // Letters compare lowercase so Shift or Caps Lock does not stick a key.

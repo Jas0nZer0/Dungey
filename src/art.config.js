@@ -98,6 +98,9 @@ export const PALETTE = {
     panel: '#1a1828', panel2: '#24223a', panelEdge: '#8a6a4a', panelEdge2: '#d8b078',
     cursor: '#ff5a5a', hazard: '#ff4646', hazard2: '#ffa050', rune: '#c490ff',
     flashHurt: '#ff6a6a', hudText: '#ffffff',
+    // ----- minimap and full map (src/minimap.js): fog tiles, markers -----
+    mapBg: '#0a0812c4', mapFloor: '#8c7f66', mapWall: '#3c3452', mapProp: '#5e5040',
+    mapPlayer: '#fff3b0', mapEnemy: '#ff4a3a', mapBoss: '#ffb020',
   },
   gothic: {
     ink: '#040208',
@@ -158,6 +161,8 @@ export const PALETTE = {
     panel: '#0e0c16', panel2: '#171422', panelEdge: '#4e3a4a', panelEdge2: '#9a7088',
     cursor: '#e83a50', hazard: '#d02040', hazard2: '#ff6a50', rune: '#e05a8a',
     flashHurt: '#ff4a5a', hudText: '#ece4ea',
+    mapBg: '#05040ac4', mapFloor: '#5a546e', mapWall: '#1e1a2c', mapProp: '#3e3446',
+    mapPlayer: '#e4ecff', mapEnemy: '#ff2a4a', mapBoss: '#ff6a8a',
   },
 };
 

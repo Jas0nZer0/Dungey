@@ -1,0 +1,272 @@
+// Menus, screen flow and onboarding state. No DOM import: the keyboard handler is given events, the
+// renderer reads `ui`, and tests drive both directly.
+//
+// Screens: `ui.screen` is null while a run is on screen, else 'title' | 'howto' | 'settings'.
+// The pause menu is not a screen of its own: it is what shows when the loop is paused during a run.
+//
+// ESC RULES (one place, `escape()` below). First match wins:
+//   1. settings or how-to-play open  -> go back (to the title, or to the pause menu if opened from it)
+//   2. title screen                  -> nothing
+//   3. full map open                 -> close the map only (it does not pause)
+//   4. dead                          -> back to the title
+//   5. otherwise (playing, pick, paused) -> toggle pause, as before
+// So Esc from the map never pauses; Esc from settings opened in the pause menu returns to the pause
+// menu and a second Esc resumes. The pick screen pauses like any frame of play (the clock stops with
+// the loop, which is the existing pause, not a new one).
+// TAB: opens or closes the full map, only while a run is live (no menu, not paused, not dead, no
+// pick open). The game keeps running underneath. F: fullscreen, any time. M: mute, any time.
+import { game, resetGame, runSummary } from './game.js';
+import { isPaused, setPaused, togglePause } from './loop.js';
+import { audio } from './audio.js';
+import { store } from './storage.js';
+import { setShakeScale, shake } from './shake.js';
+import { toggleFullscreen, isFullscreen, fullscreenMessage } from './fullscreen.js';
+import { menuRects, itemAt, sliderValue } from './menuLayout.js';
+import { HINT } from './ui.config.js';
+import { mouse } from './input.js';
+import { player } from './entities.js';
+import { updateCamera } from './camera.js';
+
+export const ui = {
+  screen: null, // null (a run) | 'title' | 'howto' | 'settings'
+  from: 'title', // where how-to-play or settings was opened from: 'title' | 'pause'
+  mapOpen: false,
+  sel: 0, // selected item on the current menu
+  drag: null, // id of the slider being dragged with the mouse
+  notice: '', // a short transient message (a failed fullscreen)
+  noticeUntil: 0,
+  runRecorded: false, // this run's record is already saved
+  newBest: null, // { score, time, kills } booleans for the run that just ended
+  hint: { active: false, t: 0, start: null, aim: null },
+};
+
+// Keys handled by `onKeyDown` below (main.js installs it), beside the ones input.js queues.
+export const GLOBAL_KEYS = ['Escape', 'm', 'f', 'Tab'];
+
+// Which menu is up: 'title' | 'howto' | 'settings' | 'pause' | null.
+export function context() {
+  if (ui.screen) return ui.screen;
+  if (isPaused() && game.state === 'playing') return 'pause';
+  return null;
+}
+
+// A screen that replaces play: nothing updates while it is open.
+export const isModal = () => ui.screen !== null;
+
+const notify = (text) => { ui.notice = text; ui.noticeUntil = Date.now() + 3000; };
+export const currentNotice = () => (ui.notice && Date.now() < ui.noticeUntil ? ui.notice : '');
+
+// ---------- settings ----------
+export function settingValue(id) {
+  switch (id) {
+    // The store is the source of truth for sound, so the screen is right even if WebAudio is missing
+    // (the audio setters do nothing then). Shake reads the live scale, which ?shake= can set.
+    case 'master': return store.settings.master;
+    case 'music': return store.settings.music;
+    case 'sfx': return store.settings.sfx;
+    case 'shake': return Math.min(1, shake.scale);
+    case 'mute': return store.settings.muted;
+    case 'fullscreen': return isFullscreen();
+    default: return 0;
+  }
+}
+
+const q = (v) => Math.round(Math.max(0, Math.min(1, v)) * 20) / 20; // steps of 0.05
+
+export function setSetting(id, v) {
+  const prev = store.settings[id === 'mute' ? 'muted' : id];
+  if (id === 'master') { const n = q(v); audio.setMasterVolume(n); store.updateSettings({ master: n }); }
+  else if (id === 'music') { const n = q(v); audio.setMusicVolume(n); store.updateSettings({ music: n }); }
+  else if (id === 'sfx') { const n = q(v); audio.setSfxVolume(n); store.updateSettings({ sfx: n }); }
+  else if (id === 'shake') { const n = q(v); setShakeScale(n); store.updateSettings({ shake: n }); }
+  else if (id === 'mute') { audio.setMuted(!!v); store.updateSettings({ muted: !!v }); }
+  return prev;
+}
+
+// Apply saved settings at load. `shakeFromUrl` keeps ?shake=... in charge for the session.
+export function applySavedSettings({ shakeFromUrl = false } = {}) {
+  const s = store.settings;
+  audio.setMasterVolume(s.master);
+  audio.setMusicVolume(s.music);
+  audio.setSfxVolume(s.sfx);
+  audio.setMuted(s.muted);
+  if (!shakeFromUrl) setShakeScale(s.shake);
+}
+
+export async function toggleFs() {
+  const res = await toggleFullscreen();
+  if (!res.ok) notify(fullscreenMessage(res.reason));
+  else store.updateSettings({ fullscreen: res.on });
+  return res;
+}
+
+// ---------- run flow ----------
+// Call whenever a run begins (first Play, ?play, restart after death).
+export function newRun() {
+  ui.runRecorded = false;
+  ui.newBest = null;
+  ui.mapOpen = false;
+  ui.hint = { active: !store.data.hintSeen, t: 0, start: null, aim: null };
+}
+
+export function startPlay() {
+  ui.screen = null;
+  ui.sel = 0;
+  newRun();
+  // A saved fullscreen preference is applied on this click or key press, the gesture browsers need.
+  if (store.settings.fullscreen && !isFullscreen()) toggleFs();
+}
+
+export function toTitle() {
+  setPaused(false);
+  resetGame(); // a fresh seed behind the title
+  updateCamera(player); // nothing updates behind a menu, so point the camera at the new spawn here
+  ui.screen = 'title';
+  ui.sel = 0;
+  ui.mapOpen = false;
+  ui.hint.active = false;
+}
+
+export function initUi({ skipTitle }) {
+  updateCamera(player);
+  if (skipTitle) { ui.screen = null; newRun(); } else { ui.screen = 'title'; ui.sel = 0; }
+}
+
+function open(id) {
+  ui.from = ui.screen === 'title' ? 'title' : 'pause';
+  ui.screen = id;
+  ui.sel = 0;
+}
+
+function back() {
+  ui.screen = ui.from === 'pause' ? null : 'title';
+  ui.sel = 0;
+}
+
+// Record a finished run once. Call every tick; it does nothing until the player has died.
+export function onDeath() {
+  if (game.state !== 'dead' || ui.runRecorded) return;
+  ui.runRecorded = true;
+  const r = runSummary();
+  ui.newBest = store.recordRun({
+    time: r.time, kills: r.kills, score: r.score, floor: game.floor, overtime: r.reachedOvertime, seed: game.seed,
+  });
+  ui.mapOpen = false;
+}
+
+// ---------- keys ----------
+export function escape() {
+  if (ui.screen === 'howto' || ui.screen === 'settings') { back(); return 'back'; }
+  if (ui.screen === 'title') return 'none';
+  if (ui.mapOpen) { ui.mapOpen = false; return 'map-closed'; }
+  if (game.state === 'dead') { toTitle(); return 'title'; }
+  togglePause();
+  return isPaused() ? 'paused' : 'resumed';
+}
+
+export function tab() {
+  if (ui.screen || isPaused() || game.state !== 'playing' || game.pick) return false;
+  ui.mapOpen = !ui.mapOpen;
+  return true;
+}
+
+// The window keydown handler for the keys that must work in every state, including paused.
+// main.js installs it; the others (movement, menu navigation, Enter, R, 1 to 3) come through the
+// queue in src/input.js. Returns true when it handled the key.
+export function onKeyDown(e) {
+  if (e.repeat) return false;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (!GLOBAL_KEYS.includes(k)) return false;
+  e.preventDefault?.();
+  if (k === 'Escape') escape();
+  else if (k === 'Tab') tab();
+  else if (k === 'm') setSetting('mute', !store.settings.muted);
+  else if (k === 'f') toggleFs();
+  return true;
+}
+
+// Keep screen state consistent each frame (the map must not stay open over a pick, a death or a menu).
+export function sync() {
+  if (ui.mapOpen && (ui.screen || isPaused() || game.state !== 'playing' || game.pick)) ui.mapOpen = false;
+  if (ui.drag && context() !== 'settings') ui.drag = null;
+}
+
+// ---------- menu input ----------
+function adjust(rect, dir) {
+  if (rect.kind === 'slider') setSetting(rect.id, settingValue(rect.id) + dir * 0.1);
+  else if (rect.kind === 'toggle' && rect.id === 'mute') setSetting('mute', !store.settings.muted);
+  else if (rect.kind === 'toggle' && rect.id === 'fullscreen') toggleFs();
+}
+
+function activate(rect) {
+  audio.sfx('pickchoose');
+  switch (rect.id) {
+    case 'play': startPlay(); break;
+    case 'howto': case 'settings': open(rect.id); break;
+    case 'back': back(); break;
+    case 'resume': setPaused(false); break;
+    case 'quit': toTitle(); break;
+    case 'mute': setSetting('mute', !store.settings.muted); break;
+    case 'fullscreen': toggleFs(); break;
+    default: break;
+  }
+}
+
+let lastMx = -1;
+let lastMy = -1;
+
+// Run once a frame while a menu is up. `presses` and `clicks` are the drained input queues. Returns
+// true when a menu consumed the frame's input.
+export function handleMenuInput(presses, clicks) {
+  const ctx = context();
+  if (!ctx) return false;
+  const rects = menuRects(ctx);
+  ui.sel = Math.max(0, Math.min(rects.length - 1, ui.sel));
+  if (mouse.x !== lastMx || mouse.y !== lastMy) { // hover moves the selection, only when the mouse moves
+    lastMx = mouse.x;
+    lastMy = mouse.y;
+    const h = itemAt(ctx, mouse.x, mouse.y);
+    if (h >= 0) ui.sel = h;
+  }
+  for (const k of presses) {
+    const n = rects.length;
+    if (k === 'ArrowUp' || k === 'w') ui.sel = (ui.sel + n - 1) % n;
+    else if (k === 'ArrowDown' || k === 's') ui.sel = (ui.sel + 1) % n;
+    else if (k === 'ArrowLeft' || k === 'a') adjust(rects[ui.sel], -1);
+    else if (k === 'ArrowRight' || k === 'd') adjust(rects[ui.sel], 1);
+    else if (k === 'Enter' || k === ' ') {
+      const r = rects[ui.sel];
+      if (r.kind === 'slider') continue; // sliders use the arrow keys
+      activate(r);
+      if (context() !== ctx) break; // the menu changed: drop the rest of this frame's keys
+    }
+  }
+  for (const c of clicks) {
+    if (context() !== ctx) break;
+    const i = itemAt(ctx, c.x, c.y);
+    if (i < 0) continue;
+    ui.sel = i;
+    const r = rects[i];
+    if (r.kind === 'slider') {
+      if (c.x >= r.track.x - 8 && c.x <= r.track.x + r.track.w + 8) { ui.drag = r.id; setSetting(r.id, sliderValue(r, c.x)); }
+    } else activate(r);
+  }
+  if (ui.drag) {
+    if (mouse.down) { const r = rects.find((x) => x.id === ui.drag); if (r) setSetting(r.id, sliderValue(r, mouse.x)); }
+    else ui.drag = null;
+  }
+  return true;
+}
+
+// ---------- first-run hint ----------
+// Shows the controls for the first seconds of a run until the player has moved and aimed, or the
+// timeout passes. Seen once (saved), it does not come back.
+export function tickHint(dt) {
+  const h = ui.hint;
+  if (!h.active) return;
+  h.t += dt;
+  if (!h.start) { h.start = { x: player.x, y: player.y }; h.aim = { x: mouse.x, y: mouse.y }; }
+  const moved = Math.hypot(player.x - h.start.x, player.y - h.start.y) >= HINT.moveDist;
+  const aimed = Math.hypot(mouse.x - h.aim.x, mouse.y - h.aim.y) >= 20;
+  if ((moved && aimed) || h.t >= HINT.timeout) { h.active = false; store.markHintSeen(); }
+}

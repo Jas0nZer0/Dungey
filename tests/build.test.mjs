@@ -672,9 +672,15 @@ test('permadeath: a new run starts with nothing from the last build', () => {
   assert.equal(game.state, 'playing');
   assert.equal(game.blades.length, 0);
   assert.equal(game.orbs.length, 0);
-  // And nothing is written to disk or the browser, so nothing can carry over.
+  // And no build state is written to disk or the browser, so nothing can carry over. Since M8 exactly
+  // one module, src/storage.js, may touch browser storage (scores, settings, run records), and it
+  // holds no weapons, upgrades, picks or XP.
   for (const f of fs.readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((n) => n.endsWith('.js'))) {
     const text = fs.readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+    if (f === 'storage.js') {
+      assert.ok(!/\b(weapons|upgrades|picks|build)\b/.test(text.replace(/\/\/.*$/gm, '')), 'storage.js stores no build state');
+      continue;
+    }
     assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(text), `${f} persists state`);
   }
 });

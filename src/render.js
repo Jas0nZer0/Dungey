@@ -26,6 +26,12 @@ import { rasterText, fontScale, measureText, FONT_ASCENT } from './art/font.js';
 import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
 import { currentBlend, themeSplit } from './theme.js';
 import { shakeOffset } from './shake.js';
+import { createMinimap } from './minimap.js';
+import { ui, context } from './ui.js';
+import { store } from './storage.js';
+import {
+  drawTitle, drawPause, drawHowto, drawSettings, drawHint, drawMapCaptions,
+} from './menus.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -48,8 +54,13 @@ let art = null;
 export function setCanvasFactory(factory) {
   makeCanvas = factory;
   art = null;
+  minimap = makeMinimap();
   textCache.clear();
 }
+// The fog-of-war map cache (src/minimap.js). Rebuilt when the canvas factory is replaced.
+const makeMinimap = () => createMinimap({ makeCanvas: (w, h) => makeCanvas(w, h) });
+let minimap = makeMinimap();
+export const getMinimap = () => minimap;
 const getArt = () => (art ??= createArt({ makeCanvas: (w, h) => makeCanvas(w, h) }));
 
 // The sheet in use for the world being drawn: S.canvas is the atlas, R the rectangle table.
@@ -626,7 +637,7 @@ function drawHud(colors) {
     fill(game.stuckCount ? '#ffb347' : '#9f9');
     const last = game.stuckLog[game.stuckLog.length - 1];
     txt(`stuck rescues ${game.stuckCount}${last ? `  last: ${last.type} at tile ${last.tx},${last.ty}` : ''}`, 12, 90);
-    txt(`theme ${debugInfo.blend.toFixed(2)} (level ${debugInfo.level})  frame ${debugInfo.ms.toFixed(1)} ms`, 12, 108);
+    txt(`theme ${debugInfo.blend.toFixed(2)} (level ${debugInfo.level})  frame ${debugInfo.ms.toFixed(1)} ms  map ${debugInfo.mapMs.toFixed(2)} ms`, 12, 108);
     fill('#fff');
   }
   if (clockTime() > DIFFICULTY.softCap) {
@@ -665,7 +676,12 @@ function drawWorld() {
   drawPlayer();
 }
 
-const debugInfo = { blend: 0, level: 0, ms: 0 };
+const debugInfo = {
+  blend: 0, level: 0, ms: 0, mapMs: 0,
+};
+const gfx = {
+  ctx, txt, TXT, fill, panel: (...a) => drawPanel(...a), VIEW_W, VIEW_H,
+};
 
 let warmed = false;
 
@@ -704,11 +720,32 @@ export function render(paused) {
   ctx.restore();
   useLevel(level);
   const colors = S.colors;
+  if (ui.screen) { // title, how to play or settings: the world is only a dimmed backdrop
+    drawMood(themeSplit() ? 0.5 : blend);
+    if (ui.screen === 'title') drawTitle(gfx);
+    else if (ui.screen === 'howto') drawHowto(gfx);
+    else drawSettings(gfx);
+    drawCrosshair();
+    if (typeof performance !== 'undefined') debugInfo.ms = debugInfo.ms * 0.9 + (performance.now() - t0) * 0.1;
+    return;
+  }
   drawStairsArrow();
   drawMood(themeSplit() ? 0.5 : blend);
   drawBossBar();
   drawHud(colors);
+  const mapTimer = typeof performance !== 'undefined' ? performance.now() : 0;
+  minimap.setColors(level, colors);
+  minimap.track(game.mapVersion, game.layout, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
+  if (!ui.mapOpen && game.state === 'playing') minimap.draw(ctx, player, game.enemies);
+  debugInfo.mapMs = debugInfo.mapMs * 0.9 + ((typeof performance !== 'undefined' ? performance.now() : 0) - mapTimer) * 0.1;
+  if (ui.hint.active && !game.pick && !paused && game.state === 'playing') drawHint(gfx);
   if (game.pick && game.state === 'playing') drawPick();
+  if (ui.mapOpen && game.state === 'playing') { // Tab: the whole floor, explored tiles only; the game keeps running
+    fill('rgba(0,0,0,0.45)');
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    const r = minimap.drawFull(ctx, VIEW_W, player);
+    if (r) drawMapCaptions(gfx, r);
+  }
   drawCrosshair();
 
   if (game.state === 'dead') {
@@ -735,19 +772,20 @@ export function render(paused) {
       txt(v, VIEW_W / 2 + 10, y);
     });
     TXT.align = 'center';
-    txt('Press R or Enter to restart', VIEW_W / 2, VIEW_H / 2 + 96);
+    const b = store.data.best;
+    const nb = ui.newBest;
+    if (nb && (nb.score || nb.time || nb.kills)) {
+      fill('#ffd86b');
+      txt(`New best: ${[nb.score && 'score', nb.time && 'time', nb.kills && 'kills'].filter(Boolean).join(', ')}`, VIEW_W / 2, VIEW_H / 2 + 98);
+    }
+    fill('#ccc');
+    TXT.size = 16;
+    txt(`High score ${b.score}   Best time ${clock(b.time)}   Most kills ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
+    fill('#fff');
+    txt('Press R or Enter to restart. Esc for the title.', VIEW_W / 2, VIEW_H / 2 + 158);
     drawCrosshair();
   }
 
-  if (paused) {
-    fill('rgba(0,0,0,0.6)');
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    fill('#fff');
-    TXT.size = 32;
-    TXT.align = 'center';
-    txt('PAUSED', VIEW_W / 2, VIEW_H / 2);
-    TXT.size = 16;
-    txt('Press Esc to resume', VIEW_W / 2, VIEW_H / 2 + 32);
-  }
+  if (context() === 'pause') drawPause(gfx);
   if (typeof performance !== 'undefined') debugInfo.ms = debugInfo.ms * 0.9 + (performance.now() - t0) * 0.1;
 }

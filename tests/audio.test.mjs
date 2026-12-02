@@ -273,10 +273,13 @@ test('the M key is a game key (default prevented) and main.js toggles mute from 
   }
   assert.ok(drainPresses().includes('m'), 'M is queued lowercase');
   const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /e\.key === 'm' \|\| e\.key === 'M'[\s\S]{0,40}audio\.toggleMute\(\)/, 'main.js toggles mute on M');
-  // the toggle sits in the keydown listener (not update), so it still runs while the loop is paused
-  const listener = main.slice(main.indexOf("window.addEventListener('keydown', (e) => {"));
-  assert.ok(listener.includes('toggleMute'), 'mute is handled outside the paused update loop');
+  // M8: the key handling moved to ui.js onKeyDown, which main.js installs as a window keydown listener
+  // (not in update), so mute still works while the loop is paused.
+  const ui = fs.readFileSync(new URL('../src/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /k === 'm'\) setSetting\('mute', !store\.settings\.muted\)/, 'ui.js toggles mute on M (through setSetting, which calls audio.setMuted)');
+  assert.match(main, /window\.addEventListener\('keydown', onKeyDown\)/, 'main.js installs the global key handler');
+  const update = main.slice(main.indexOf('function update(dt)'), main.indexOf('// ---------- audio and feel'));
+  assert.ok(!update.includes('toggleMute'), 'mute is handled outside the paused update loop');
   assert.match(main, /audio\.setPaused\(isPaused\(\)\)/, 'pause is forwarded to the audio each frame');
   assert.match(main, /'keydown', 'mousedown'/, 'audio unlocks on the first key press or click');
 });
