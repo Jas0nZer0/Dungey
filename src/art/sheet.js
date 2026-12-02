@@ -3,7 +3,7 @@
 // per thing from a single source. Pure of the DOM except the injected `makeCanvas(w, h)`, so tests
 // pass a fake canvas and Node can build the atlas without a browser.
 import {
-  PALETTE, SCALE, SPRITE_SIZE, THEME,
+  PALETTE, SCALE, SPRITE_SIZE, THEME, CREATURE_SHADOW,
 } from '../art.config.js';
 import { VIEW_W, VIEW_H } from '../config.js';
 import {
@@ -25,20 +25,25 @@ for (const [k, v] of Object.entries(PALETTE.fantasy)) fantasyColors[k] = parseCo
 for (const [k, v] of Object.entries(PALETTE.gothic)) gothicColors[k] = parseColor(v);
 
 // Tokens that exist in one theme only (alpha 0 in the other) carry theme-only stonework and
-// decals. They cross over in the middle of the shift (blend 0.35 to 0.65) instead of across all of
-// it, so the two sets of stonework overlap for about a minute of the run, not five.
-const ONE_THEME = new Set(Object.keys(fantasyColors).filter((k) => (fantasyColors[k][3] === 0) !== (gothicColors[k][3] === 0)));
-const SWAP = { from: 0.35, to: 0.65 };
-const smooth = (t) => { const u = Math.max(0, Math.min(1, (t - SWAP.from) / (SWAP.to - SWAP.from))); return u * u * (3 - 2 * u); };
+// decals. They do not cross-fade over the whole shift: the fantasy-only ones fade out between blend
+// 0.35 and 0.5, then the gothic-only ones fade in between 0.5 and 0.65, so the two sets of
+// stonework never sit on top of each other; for a moment around 6:00 the floor is plain stone.
+const FANTASY_ONLY = new Set(Object.keys(fantasyColors).filter((k) => fantasyColors[k][3] > 0 && gothicColors[k][3] === 0));
+const GOTHIC_ONLY = new Set(Object.keys(fantasyColors).filter((k) => fantasyColors[k][3] === 0 && gothicColors[k][3] > 0));
+export const SWAP = { out: [0.35, 0.5], in: [0.5, 0.65] };
+const ease = (t, [a, b]) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 // Every token of the palette at blend t (0 fantasy, 1 gothic). Alpha lerps too.
 export function paletteAt(t) {
   const out = { ...baseColors };
-  const ts = smooth(t);
+  const tOut = ease(t, SWAP.out);
+  const tIn = ease(t, SWAP.in);
   for (const k of Object.keys(fantasyColors)) {
     const a = fantasyColors[k];
     const b = gothicColors[k];
-    const u = ONE_THEME.has(k) ? ts : t;
+    let u = t;
+    if (FANTASY_ONLY.has(k)) u = tOut;
+    else if (GOTHIC_ONLY.has(k)) u = tIn;
     out[k] = [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * u));
   }
   return out;
@@ -72,7 +77,7 @@ function creatureEntries() {
     const decals = creatureDecals(name);
     for (const [anim, frames] of Object.entries(creatureFrames(name))) {
       frames.forEach((rows, i) => {
-        const layers = [shadow, { rows, legend }, { rows: decals[anim][i], legend }];
+        const layers = [...(CREATURE_SHADOW ? [shadow] : []), { rows, legend }, { rows: decals[anim][i], legend }];
         const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers };
         const key = `${name}:${anim}${i}`;
         out.push({ key, ...base });

@@ -38,6 +38,7 @@ export const PALETTE = {
     sclera1: '#c8bca8', sclera2: '#fff6e4', iris1: '#1a6a74', iris2: '#46c4b4', // the gazer's great eye
     accent: '#f4c542',
     skin1: '#9a5848', skin2: '#d89474', skin3: '#ffd0a4',
+    hair1: '#3a1c18', hair2: '#6e3622', hair3: '#a85a30', // the player's hair
     // ----- creatures: ramps 1..5 and a second material B1..3 -----
     player1: '#15303a', player2: '#1d5444', player3: '#2c824c', player4: '#5cb456', player5: '#b0e07a',
     playerB1: '#3a2224', playerB2: '#6c4032', playerB3: '#a26a44', // leather: boots, belt, staff
@@ -103,7 +104,8 @@ export const PALETTE = {
     eyeW: '#ff2e3a', eyeP: '#ffe0b0',
     sclera1: '#9a9068', sclera2: '#d8cc98', iris1: '#9a0c1c', iris2: '#ff3a44',
     accent: '#c8d0dc',
-    skin1: '#4e4252', skin2: '#8e8090', skin3: '#cac0c4',
+    skin1: '#5e4a52', skin2: '#a8908e', skin3: '#dacac2',
+    hair1: '#2a1e28', hair2: '#4c3a42', hair3: '#7e6468',
     player1: '#0e1c26', player2: '#1e4048', player3: '#306c70', player4: '#56a29e', player5: '#a8e0d2',
     playerB1: '#1a1418', playerB2: '#3a2c2c', playerB3: '#62504a',
     chaser1: '#1c0716', chaser2: '#561232', chaser3: '#8c1e48', chaser4: '#c0345e', chaser5: '#ee7092',
@@ -166,6 +168,7 @@ export const PALETTE = {
 // in the atlas has one extra native row at the bottom for its soft ground shadow.
 export const SPRITE_SIZE = {
   player: { w: 14, h: 16 }, // 28x32 px, hitbox 20
+  mage: { w: 14, h: 16 }, // the hooded mage: kept for a future character select, not drawn yet
   chaser: { w: 14, h: 16 }, // 28x32, hitbox 20
   shooter: { w: 12, h: 15 }, // 24x30, hitbox 18
   swarmer: { w: 10, h: 10 }, // 20x20, hitbox 12
@@ -174,6 +177,9 @@ export const SPRITE_SIZE = {
   boss: { w: 18, h: 22 }, // 36x44, hitbox 30
 };
 
+// A soft ground shadow under every creature (baked into the atlas, no draw cost). Set false to drop it.
+export const CREATURE_SHADOW = true;
+
 // ---------- animation ----------
 // frames: frames per loop; fps: frames per second. Time comes from game.time, so a pause freezes it.
 // CREATURE_ANIM lists each creature's loops: `walk` while moving, `idle` while standing (player),
@@ -181,6 +187,7 @@ export const SPRITE_SIZE = {
 // src/art/data.js (a test checks it).
 export const CREATURE_ANIM = {
   player: { walk: { frames: 4, fps: 9 }, idle: { frames: 2, fps: 2 } },
+  mage: { walk: { frames: 4, fps: 9 }, idle: { frames: 2, fps: 2 } },
   chaser: { walk: { frames: 4, fps: 10 } },
   shooter: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 10 } },
   swarmer: { walk: { frames: 4, fps: 18 } },

@@ -149,7 +149,35 @@ test('sprites respect the hitbox rules and the 30 px body cap', () => {
   assert.ok(BOSS.size <= TILE - 2);
   check('boss', BOSS.size);
   check('player', PLAYER_SIZE);
+  check('mage', PLAYER_SIZE); // the hooded mage, kept for a future character select
   assert.equal(PLAYER_SIZE, 20, 'player hitbox is unchanged');
+});
+
+test('the pixel font covers every character the game prints, and every glyph is a clean grid', async () => {
+  const F = await import('../src/art/font.js');
+  for (const [ch, rows] of Object.entries(F.FONT)) {
+    assert.ok(rows.length >= 1 && rows.length <= F.FONT_ROWS, `glyph ${ch} height`);
+    assert.equal(new Set(rows.map((r) => r.length)).size, 1, `glyph ${ch} rows have one width`);
+    for (const r of rows) assert.match(r, /^[#.]+$/, `glyph ${ch}`);
+  }
+  for (let c = 32; c < 127; c++) assert.ok(F.FONT[String.fromCharCode(c)], `font has ${JSON.stringify(String.fromCharCode(c))}`);
+  const { UPGRADES } = await import('../src/upgrades.config.js');
+  const { SYNERGIES } = await import('../src/synergies.config.js');
+  const { cardName, cardDesc } = await import('../src/build.js');
+  const strings = [...Object.keys(UPGRADES).flatMap((id) => [cardName({ kind: 'upgrade', id }), cardDesc({ kind: 'upgrade', id })]), ...Object.keys(WEAPONS).flatMap((id) => [cardName({ kind: 'weapon', id }), cardDesc({ kind: 'weapon', id })]), ...SYNERGIES.map((s) => s.name)];
+  for (const s of strings.filter((v) => typeof v === 'string')) for (const ch of s) assert.ok(F.FONT[ch], `font has ${JSON.stringify(ch)} (from "${s}")`);
+  const img = F.rasterText('Floor 1', 2, [255, 255, 255]);
+  assert.equal(img.h, (F.FONT_ROWS + 1) * 2);
+  assert.ok(img.data.some((v, i) => i % 4 === 3 && v === 255), 'text has ink');
+  assert.equal(F.fontScale(13), 1);
+  assert.equal(F.fontScale(16), 2);
+  assert.equal(F.fontScale(32), 4);
+});
+
+test('the first player sprite (the hooded mage) is kept in the atlas for a future character select', () => {
+  const keys = new Set(Sheet.entries().map((e) => e.key));
+  for (const k of ['mage:walk0', 'mage:walk3:L', 'mage:idle1', 'mage:walk0:f']) assert.ok(keys.has(k), `atlas has ${k}`);
+  assert.notDeepEqual(D.creatureFrames('mage').walk[0], D.creatureFrames('player').walk[0], 'the player is a different sprite');
 });
 
 test('the atlas layout has no overlapping or out-of-bounds rectangles and is small', () => {
@@ -541,7 +569,7 @@ test('the world shakes but the stairs arrow, HUD and cursor are drawn without th
     }
     const tile = draws.find((c) => c.a[7] === TILE && c.a[8] === TILE);
     if (tile.tx !== 0 || tile.ty !== 0) worldShifted = true;
-    const hud = fake.of('fillText').concat(fake.of('fillRect').filter((c) => c.a[2] >= 100));
+    const hud = fake.of('drawImage').filter((c) => c.a.length === 3).concat(fake.of('fillRect').filter((c) => c.a[2] >= 100));
     for (const c of hud) assert.ok(c.tx === 0 && c.ty === 0, 'HUD has no translate');
   }
   assert.ok(worldShifted, 'the world did move under shake');

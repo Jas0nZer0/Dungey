@@ -22,6 +22,7 @@ import {
   SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, THEME, FLASH,
 } from './art.config.js';
 import { createArt, levelOf } from './art/sheet.js';
+import { rasterText, fontScale, FONT_ASCENT } from './art/font.js';
 import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
 import { currentBlend, themeSplit } from './theme.js';
 import { shakeOffset } from './shake.js';
@@ -47,6 +48,7 @@ let art = null;
 export function setCanvasFactory(factory) {
   makeCanvas = factory;
   art = null;
+  textCache.clear();
 }
 const getArt = () => (art ??= createArt({ makeCanvas: (w, h) => makeCanvas(w, h) }));
 
@@ -348,6 +350,52 @@ function drawEnemyProjectiles() {
   }
 }
 
+
+// ---------- text ----------
+// All text is the pixel font in src/art/font.js, drawn at a whole-number scale picked from the
+// font size. Each distinct string (with its scale and colour) is rasterised once into a small
+// canvas and cached, so a frame draws one image per string. TXT holds the size, colour and
+// alignment the way ctx.font, ctx.fillStyle and ctx.textAlign did.
+const TXT = { size: 16, color: '#ffffff', align: 'left' };
+const textCache = new Map();
+let textCount = 0;
+export const textDrawn = () => textCount; // strings drawn in the last frame (tests)
+function cssRgb(c) {
+  if (c[0] === '#') {
+    const h = c.length === 4 ? c.slice(1).split('').map((d) => d + d).join('') : c.slice(1, 7);
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  }
+  const m = c.match(/[\d.]+/g) ?? ['255', '255', '255'];
+  return m.slice(0, 3).map(Number);
+}
+// Set the fill colour for rectangles and text alike.
+function fill(c) {
+  ctx.fillStyle = c;
+  if (typeof c === 'string') TXT.color = c;
+}
+function txt(value, x, y) {
+  const str = String(value);
+  const k = fontScale(TXT.size);
+  const key = `${k}|${TXT.color}|${str}`;
+  let c = textCache.get(key);
+  if (!c) {
+    const r = rasterText(str, k, cssRgb(TXT.color));
+    const canvas = makeCanvas(r.w, r.h);
+    const cx = canvas.getContext('2d');
+    const img = cx.createImageData(r.w, r.h);
+    img.data.set(r.data);
+    cx.putImageData(img, 0, 0);
+    if (textCache.size > 400) textCache.clear();
+    c = { canvas, w: r.w - k };
+    textCache.set(key, c);
+  }
+  let dx = x;
+  if (TXT.align === 'center') dx = x - c.w / 2;
+  else if (TXT.align === 'right') dx = x - c.w;
+  ctx.drawImage(c.canvas, Math.round(dx), Math.round(y - FONT_ASCENT * k));
+  textCount++;
+}
+
 // Boss health bar along the bottom of the view while the boss is awake (a flat UI bar).
 function drawBossBar() {
   const b = game.boss;
@@ -355,18 +403,18 @@ function drawBossBar() {
   const w = 360;
   const x = (VIEW_W - w) / 2;
   const y = VIEW_H - 34;
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  fill('rgba(0,0,0,0.6)');
   ctx.fillRect(x - 3, y - 3, w + 6, 20);
-  ctx.fillStyle = b.phase === 2 ? '#d83a3a' : '#e0b030';
+  fill(b.phase === 2 ? '#d83a3a' : '#e0b030');
   ctx.fillRect(x, y, w * Math.max(0, b.hp / b.maxHp), 14);
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 1;
   ctx.strokeRect(x - 0.5, y - 0.5, w + 1, 15);
-  ctx.fillStyle = '#fff';
-  ctx.font = '12px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('WARDEN', VIEW_W / 2, y - 7);
-  ctx.textAlign = 'left';
+  fill('#fff');
+  TXT.size = 12;
+  TXT.align = 'center';
+  txt('WARDEN', VIEW_W / 2, y - 7);
+  TXT.align = 'left';
 }
 
 // A glowing, pulsing arrow beside the player that points at the unlocked stairs. It is drawn
@@ -429,13 +477,14 @@ const rgba = (c, a = c[3] / 255) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 function drawBuildHud() {
   const need = xpForLevel(build.level);
   const w = 160;
-  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  fill('rgba(0,0,0,0.5)');
   ctx.fillRect(12, VIEW_H - 22, w, 8);
-  ctx.fillStyle = '#7fd36b';
+  fill('#7fd36b');
   ctx.fillRect(12, VIEW_H - 22, Math.min(w, (build.xp / need) * w), 8);
-  ctx.fillStyle = '#fff';
-  ctx.font = '12px monospace';
-  ctx.fillText(`Lv ${build.level}`, 12 + w + 8, VIEW_H - 14);
+  fill('#fff');
+  TXT.size = 12;
+  TXT.size = 16;
+  txt(`Lv ${build.level}`, 12 + w + 8, VIEW_H - 13);
   let x = 12;
   let y = VIEW_H - 52;
   const icon = (key, count) => { // 12x12 icons drawn at x2 (24 px)
@@ -443,20 +492,20 @@ function drawBuildHud() {
     blit(`icon:${key}:2`, x, y);
     x += 26;
     if (count > 1) {
-      ctx.font = '11px monospace';
-      ctx.fillStyle = '#fff';
-      ctx.fillText(`x${count}`, x - 3, y + 22);
+      TXT.size = 11;
+      fill('#fff');
+      txt(`x${count}`, x - 3, y + 22);
       x += 20;
     }
   };
   for (const id of build.weapons) icon(`w_${id}`, 1);
   for (const [id, n] of Object.entries(build.upgrades)) icon(`u_${id}`, n);
   if (build.active.length) {
-    ctx.font = '12px monospace';
-    ctx.fillStyle = '#7fd36b';
-    ctx.fillText(`Synergy: ${build.active.map((id) => SYNERGIES.find((sy) => sy.id === id).name).join(', ')}`, 12, y - 6);
+    TXT.size = 12;
+    fill('#7fd36b');
+    txt(`Synergy: ${build.active.map((id) => SYNERGIES.find((sy) => sy.id === id).name).join(', ')}`, 12, y - 6);
   }
-  ctx.font = '16px monospace';
+  TXT.size = 16;
 }
 
 // Break `text` into lines of at most `max` characters, at spaces.
@@ -492,15 +541,15 @@ function drawPanel(x, y, w, h, key = 'panel:0') {
 // The pick screen: three cards, keys 1 to 3, with the auto-pick countdown.
 function drawPick() {
   const p = game.pick;
-  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  fill('rgba(0,0,0,0.7)');
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = p.reason === 'boss' ? '#ffd86b' : '#fff';
-  ctx.font = '32px monospace';
-  ctx.fillText(p.reason === 'boss' ? 'BOSS REWARD' : `LEVEL ${build.level}`, VIEW_W / 2, 86);
-  ctx.font = '14px monospace';
-  ctx.fillStyle = '#ccc';
-  ctx.fillText('Click a card or press 1, 2 or 3. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
+  TXT.align = 'center';
+  fill(p.reason === 'boss' ? '#ffd86b' : '#fff');
+  TXT.size = 32;
+  txt(p.reason === 'boss' ? 'BOSS REWARD' : `LEVEL ${build.level}`, VIEW_W / 2, 86);
+  TXT.size = 14;
+  fill('#ccc');
+  txt('Click a card or press 1, 2 or 3. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
   const rects = pickCardRects(p.options.length);
   const hover = cardAt(mouse.x, mouse.y, p.options.length);
   p.options.forEach((c, i) => {
@@ -511,74 +560,74 @@ function drawPick() {
       ctx.strokeStyle = c.kind === 'weapon' ? '#ffd86b' : '#a8b4ff';
       ctx.lineWidth = 2;
       ctx.strokeRect(x - 3, y - 3, cw + 6, ch + 6);
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      fill('rgba(255,255,255,0.06)');
       ctx.fillRect(x + 8, y + 8, cw - 16, ch - 16);
     }
     const key = c.kind === 'weapon' ? `w_${c.id}` : `u_${c.id}`;
     blitC('socket:0', x + cw / 2, y + 52, 2); // 56 px
     blitC(`icon:${key}:4`, x + cw / 2, y + 52); // 12x12 at x4: 48 px
-    ctx.fillStyle = '#fff';
-    ctx.font = '16px monospace';
-    ctx.textAlign = 'left';
-    ctx.fillText(`[${i + 1}]`, x + 14, y + 28);
-    ctx.textAlign = 'center';
-    ctx.font = '18px monospace';
-    ctx.fillText(cardName(c), x + cw / 2, y + 108);
-    ctx.font = '13px monospace';
-    ctx.fillStyle = '#ccc';
-    ctx.fillText(c.kind === 'weapon' ? 'NEW WEAPON' : `Level ${(build.upgrades[c.id] ?? 0) + 1} of ${UPGRADES[c.id].max}`, x + cw / 2, y + 130);
-    ctx.fillStyle = '#fff';
-    wrapText(cardDesc(c), 29).forEach((l, n) => ctx.fillText(l, x + cw / 2, y + 160 + n * 16));
+    fill('#fff');
+    TXT.size = 16;
+    TXT.align = 'left';
+    txt(`[${i + 1}]`, x + 14, y + 28);
+    TXT.align = 'center';
+    TXT.size = 18;
+    txt(cardName(c), x + cw / 2, y + 108);
+    TXT.size = 13;
+    fill('#ccc');
+    txt(c.kind === 'weapon' ? 'NEW WEAPON' : `Level ${(build.upgrades[c.id] ?? 0) + 1} of ${UPGRADES[c.id].max}`, x + cw / 2, y + 130);
+    fill('#fff');
+    wrapText(cardDesc(c), 29).forEach((l, n) => txt(l, x + cw / 2, y + 160 + n * 16));
     const syn = synergiesGained(c);
     if (syn.length) {
-      ctx.fillStyle = '#7fd36b';
-      wrapText(`Synergy: ${syn.join(', ')}`, 29).forEach((l, n) => ctx.fillText(l, x + cw / 2, y + 204 + n * 16));
+      fill('#7fd36b');
+      wrapText(`Synergy: ${syn.join(', ')}`, 29).forEach((l, n) => txt(l, x + cw / 2, y + 204 + n * 16));
     }
   });
-  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  fill('rgba(255,255,255,0.25)');
   ctx.fillRect(VIEW_W / 2 - 150, 396, 300, 6);
-  ctx.fillStyle = '#ffd86b';
+  fill('#ffd86b');
   ctx.fillRect(VIEW_W / 2 - 150, 396, 300 * Math.max(0, p.timeLeft / PICK.timeLimit), 6);
 }
 
 function drawHud(colors) {
   const text = rgba(colors.hudText, 1);
-  ctx.textAlign = 'left';
-  ctx.font = '16px monospace';
-  ctx.fillStyle = text;
+  TXT.align = 'left';
+  TXT.size = 16;
+  fill(text);
   // hearts, 18 px each, wrapping every 12
   const maxHp = build.stats.maxHp;
   for (let i = 0; i < maxHp; i++) blit(`icon:${i < game.hp ? 'heart' : 'heartEmpty'}:2`, 12 + (i % 12) * 18, 8 + Math.floor(i / 12) * 18);
   const row = 30 + Math.floor((maxHp - 1) / 12) * 18;
   blit('icon:clock:2', 12, row);
-  ctx.fillText(clock(game.time), 34, row + 13);
+  txt(clock(game.time), 34, row + 13);
   blit('icon:skull:2', 92, row);
-  ctx.fillText(String(game.kills), 114, row + 13);
+  txt(String(game.kills), 114, row + 13);
   blit('icon:coin:2', 172, row);
-  ctx.fillText(String(Math.floor(game.score)), 194, row + 13);
-  ctx.textAlign = 'right';
+  txt(String(Math.floor(game.score)), 194, row + 13);
+  TXT.align = 'right';
   blit('icon:stairs:2', VIEW_W - 12 - 16, 8);
-  ctx.fillText(`Floor ${game.floor}   Seed ${game.seed}`, VIEW_W - 36, 22);
+  txt(`Floor ${game.floor}   Seed ${game.seed}`, VIEW_W - 36, 22);
   if (game.layout.exit) {
     let line = 'Boss slain: stairs open';
     if (!game.exitUnlocked) line = game.boss ? 'Kill the boss to unlock the stairs' : `The boss appears in ${clock(Math.ceil(bossTimeLeft()))}`;
-    ctx.fillStyle = game.exitUnlocked ? '#8fe3ff' : text;
-    ctx.fillText(line, VIEW_W - 12, 46);
-    ctx.fillStyle = text;
+    fill(game.exitUnlocked ? '#8fe3ff' : text);
+    txt(line, VIEW_W - 12, 46);
+    fill(text);
   }
-  ctx.textAlign = 'left';
+  TXT.align = 'left';
   drawBuildHud();
   if (game.debug) {
-    ctx.fillStyle = game.stuckCount ? '#ffb347' : '#9f9';
+    fill(game.stuckCount ? '#ffb347' : '#9f9');
     const last = game.stuckLog[game.stuckLog.length - 1];
-    ctx.fillText(`stuck rescues ${game.stuckCount}${last ? `  last: ${last.type} at tile ${last.tx},${last.ty}` : ''}`, 12, 90);
-    ctx.fillText(`theme ${debugInfo.blend.toFixed(2)} (level ${debugInfo.level})  frame ${debugInfo.ms.toFixed(1)} ms`, 12, 108);
-    ctx.fillStyle = '#fff';
+    txt(`stuck rescues ${game.stuckCount}${last ? `  last: ${last.type} at tile ${last.tx},${last.ty}` : ''}`, 12, 90);
+    txt(`theme ${debugInfo.blend.toFixed(2)} (level ${debugInfo.level})  frame ${debugInfo.ms.toFixed(1)} ms`, 12, 108);
+    fill('#fff');
   }
   if (clockTime() > DIFFICULTY.softCap) {
     // Pulse so the player notices the exponential phase has begun.
-    ctx.fillStyle = Math.floor(game.time * 2) % 2 === 0 ? '#ff5a5a' : '#ffb0b0';
-    ctx.fillText('OVERTIME: the dark is closing in', 12, 68);
+    fill(Math.floor(game.time * 2) % 2 === 0 ? '#ff5a5a' : '#ffb0b0');
+    txt('OVERTIME: the dark is closing in', 12, 68);
   }
 }
 
@@ -622,12 +671,13 @@ export function render(paused) {
     getArt().vignette('hurt');
   }
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+  textCount = 0;
   T = game.time;
   const blend = currentBlend(clockTime(), game.floor);
   const level = levelOf(blend);
   debugInfo.blend = blend;
   debugInfo.level = level;
-  ctx.fillStyle = '#000';
+  fill('#000');
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   const off = shakeOffset(); // the world shakes; the HUD, the arrow and the aim never read this
   ctx.save();
@@ -657,14 +707,14 @@ export function render(paused) {
   drawCrosshair();
 
   if (game.state === 'dead') {
-    ctx.fillStyle = 'rgba(80,0,0,0.65)';
+    fill('rgba(80,0,0,0.65)');
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     const r = runSummary();
-    ctx.fillStyle = '#fff';
-    ctx.textAlign = 'center';
-    ctx.font = '40px monospace';
-    ctx.fillText('YOU DIED', VIEW_W / 2, VIEW_H / 2 - 70);
-    ctx.font = '16px monospace';
+    fill('#fff');
+    TXT.align = 'center';
+    TXT.size = 40;
+    txt('YOU DIED', VIEW_W / 2, VIEW_H / 2 - 70);
+    TXT.size = 16;
     const rows = [
       ['Survived', clock(r.time)],
       ['Kills', String(r.kills)],
@@ -674,25 +724,25 @@ export function render(paused) {
     if (r.reachedOvertime) rows.push(['Overtime', clock(r.overtime)]);
     rows.forEach(([k, v], i) => {
       const y = VIEW_H / 2 - 28 + i * 24;
-      ctx.textAlign = 'right';
-      ctx.fillText(k, VIEW_W / 2 - 10, y);
-      ctx.textAlign = 'left';
-      ctx.fillText(v, VIEW_W / 2 + 10, y);
+      TXT.align = 'right';
+      txt(k, VIEW_W / 2 - 10, y);
+      TXT.align = 'left';
+      txt(v, VIEW_W / 2 + 10, y);
     });
-    ctx.textAlign = 'center';
-    ctx.fillText('Press R or Enter to restart', VIEW_W / 2, VIEW_H / 2 + 96);
+    TXT.align = 'center';
+    txt('Press R or Enter to restart', VIEW_W / 2, VIEW_H / 2 + 96);
     drawCrosshair();
   }
 
   if (paused) {
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    fill('rgba(0,0,0,0.6)');
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.fillStyle = '#fff';
-    ctx.font = '32px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('PAUSED', VIEW_W / 2, VIEW_H / 2);
-    ctx.font = '16px monospace';
-    ctx.fillText('Press Esc to resume', VIEW_W / 2, VIEW_H / 2 + 32);
+    fill('#fff');
+    TXT.size = 32;
+    TXT.align = 'center';
+    txt('PAUSED', VIEW_W / 2, VIEW_H / 2);
+    TXT.size = 16;
+    txt('Press Esc to resume', VIEW_W / 2, VIEW_H / 2 + 32);
   }
   if (typeof performance !== 'undefined') debugInfo.ms = debugInfo.ms * 0.9 + (performance.now() - t0) * 0.1;
 }

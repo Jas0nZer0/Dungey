@@ -57,7 +57,7 @@ const CREATURE_CHARS = {
   k: 'skin1', l: 'skin2', m: 'skin3', u: 'bone1', v: 'bone2', y: 'bone3',
   i: 'iron1', I: 'iron2', j: 'iron3', q: 'gold1', Q: 'gold2', Y: 'gold3',
   z: 'magic1', Z: 'magic2', X: 'magic3', H: 'blood2', W: 'web',
-  s: 'sclera1', S: 'sclera2', r: 'iris1', R: 'iris2',
+  s: 'sclera1', S: 'sclera2', r: 'iris1', R: 'iris2', f: 'hair1', g: 'hair2', t: 'hair3',
 };
 export const creatureLegend = (ramp) => ({
   ...CREATURE_CHARS,
@@ -65,8 +65,9 @@ export const creatureLegend = (ramp) => ({
 });
 
 export const CREATURES = {
-  // The wanderer: a hooded mage in a green cloak with a gem-topped staff.
-  player: {
+  // The hooded mage in a green cloak with a gem-topped staff. The first player sprite; kept in the
+  // atlas (keys `mage:*`) for a future character select, but nothing draws it yet.
+  mage: {
     ramp: 'player',
     parts: {
       top: [
@@ -101,6 +102,45 @@ export const CREATURES = {
       idle: [
         [['legsIdle', 0, 13], ['top', 0, 1]],
         [['legsIdle', 0, 13], ['top', 0, 1], ['gemDim', 0, 1]],
+      ],
+    },
+  },
+  // The player: a young human adventurer, brown-haired, in a green tunic, trousers and boots.
+  player: {
+    ramp: 'player',
+    parts: {
+      top: [
+        '....ooooo.....',
+        '...offggto....',
+        '..offgggtto...',
+        '..offgftttgo..',
+        '..offgfflmmo..',
+        '..offklmmomk..',
+        '..offglmmmko..',
+        '...offkllko...',
+        '....o21kk1o...',
+        '..o3o44433o2o.',
+        '..o3o44332o2o.',
+        '..olo2axa2olo.',
+        '...oo32221oo..',
+      ],
+      blink: ['', '', '', '', '', '.........m'],
+      legs0: ['...obo...oco..', '..oaao...oaao.', '..ooo....oooo.'],
+      legs1: ['.....obbo.....', '.....oaaao....', '.....oooo.....'],
+      legs2: ['...oco...obo..', '..oaao...oaao.', '..ooo....oooo.'],
+      legs3: ['.....ocbo.....', '.....oaaao....', '.....oooo.....'],
+      legsIdle: ['....obooco....', '....oaaoaao...', '....ooooooo...'],
+    },
+    anims: {
+      walk: [
+        [['legs0', 0, 13], ['top', 0, 1]],
+        [['legs1', 0, 13], ['top', 0, 0]],
+        [['legs2', 0, 13], ['top', 0, 1]],
+        [['legs3', 0, 13], ['top', 0, 0]],
+      ],
+      idle: [
+        [['legsIdle', 0, 13], ['top', 0, 1]],
+        [['legsIdle', 0, 13], ['top', 0, 1], ['blink', 0, 1]],
       ],
     },
   },
@@ -156,7 +196,7 @@ export const CREATURES = {
         '.o33oaaaao1o',
         '..oo2211oo..',
       ],
-      flare: ['', '', '', '', '.....SSSS', '.....RRRR', '.....RRwR', '.....RRRR'],
+      flare: ['', '', '', '', '......SS.', '.....RRRR', '.....RRwR', '.....sRRs'],
       tent0: ['..obooboobo.', '..oao.ob.oao', '...o..o...o.'],
       tent1: ['..obooboobo.', '.oao..ob..ao', '.o....o...o.'],
       tent2: ['..obooboobo.', '..ao..bo.oa.', '..o...o..o..'],
@@ -182,23 +222,23 @@ export const CREATURES = {
         '..........',
         '..........',
         '.......o.o',
-        '..ooo.ooo.',
-        '.o5a53o45o',
-        'oa4a42o3eo',
-        'o3a3ao.o1o',
-        '.oooo.o.o.',
-        '.....o..o.',
+        '.......oo.',
+        '.ooo..ooo.',
+        'o5a55o45eo',
+        'o4a44o34ao',
+        'ooooo.ooo.',
+        '..o..o.o..',
       ],
-      wingUp: ['..obbo....', '.obccbo...', '..obcco...', '....oo....'],
-      wingMid: ['..........', '.obbbo....', 'obcccco...', '.ooooo....'],
-      wingDown: ['..........', '..........', '..........', '.obbcco...', '..oooo....'],
+      wingUp: ['.obbo.', 'obccbo', 'obccco', '.oooo.'],
+      wingMid: ['.oooo..', 'obcccbo', '.obbbo.'],
+      wingDown: ['.obbo.', '..oo..'],
     },
     anims: {
       walk: [
-        [['body', 0, 0], ['wingUp', 1, 0]],
-        [['body', 0, 1], ['wingMid', 1, 1]],
-        [['body', 0, 1], ['wingDown', 1, 1]],
-        [['body', 0, 1], ['wingMid', 1, 1]],
+        [['body', 0, 1], ['wingUp', 2, 0]],
+        [['body', 0, 1], ['wingMid', 0, 3]],
+        [['body', 0, 0], ['wingDown', 2, 4]],
+        [['body', 0, 1], ['wingMid', 0, 3]],
       ],
     },
   },
@@ -219,8 +259,8 @@ export const CREATURES = {
         'ojIIIo4555432oIio.',
         'oIIiio3444332oiio.',
       ],
-      armsA: ['o44o.........o21o.', 'o343o.......o321o.', '.o3o.........oo1o.'],
-      armsB: ['.o44o.......o21o..', '.o343o.....o321o..', '..oo.........o1o..'],
+      armsA: ['o44o.........o21o.', 'o343o.......o3211o', 'o433o........o321o', 'ojIIo........oIiio', '.ooo..........ooo.'],
+      armsB: ['.o44o.......o21o..', 'o4343o.....o3221o.', 'o4333o.....o3321o.', 'ojjIIo.....oIIiio.', '.oooo.......oooo..'],
       belly: ['....o334433221o...', '....oiijjIIiiio...', '....o333322211o...'],
       legs0: ['...o3321o.o3211o..', '...oiiio...oiiio..'],
       legs1: ['....o3321o3211o...', '....oiiio.oiiio...'],

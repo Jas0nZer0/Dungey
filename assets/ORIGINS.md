@@ -34,8 +34,9 @@ Set at the start of M7 and tightened in the art pass; the same text heads `src/a
 - Themes: fantasy and gothic share every grid. Tokens with alpha 0 in one theme carry theme-only
   detail: fantasy has irregular flagstones, small bricks, moss, grass and ivy; gothic has large
   slabs, ashlar blocks, cracks, blood, cobwebs, skulls and engraved crosses. These one-theme tokens
-  cross over between blend 0.35 and 0.65 (`src/art/sheet.js`), so the two sets of stonework overlap
-  for about a minute of play.
+  change over in sequence (`SWAP` in `src/art/sheet.js`): fantasy-only tokens fade out between blend
+  0.35 and 0.5, then gothic-only tokens fade in between 0.5 and 0.65, so the two sets of stonework
+  never sit on top of each other.
 - Palette: a small shared base, a fantasy set and a gothic set with the same token names, all in
   `src/art.config.js` (`PALETTE`). Sprite sizes (`SPRITE_SIZE`), creature loops (`CREATURE_ANIM`),
   other frame counts and timings (`ANIM`), the theme rule (`THEME`), shake (`SHAKE`) and audio
@@ -51,7 +52,8 @@ each map cell draws is decided in `src/tiles.js`.
 | Group | Origin | Contents |
 |---|---|---|
 | Palette | `src/art.config.js` (`PALETTE`) | base, fantasy and gothic colour tokens |
-| Player | `src/art/data.js` (`CREATURES.player`) | hooded mage with a gem staff, 14x16 native, 4 walk frames and 2 idle frames, mirrored for left, hurt-flash silhouette, soft ground shadow |
+| Player | `src/art/data.js` (`CREATURES.player`) | a young human adventurer (brown hair, green tunic, trousers, boots), 14x16 native, 4 walk frames and 2 idle frames (a blink), mirrored for left, hurt-flash silhouette, soft ground shadow (`CREATURE_SHADOW` in `src/art.config.js` turns shadows off) |
+| Mage (kept, not drawn) | `src/art/data.js` (`CREATURES.mage`) | the first player sprite, a hooded mage with a gem staff; in the atlas as `mage:*` for a future character select, nothing draws it yet |
 | Enemies | `src/art/data.js` (`CREATURES.chaser`, `shooter`, `swarmer`, `tank`, `summoner`, `CREATURE_DECALS`) | red imp, floating gazer, wasp, horned armoured brute, hooded cultist; each built from parts into 4 walk frames, plus 2 telegraph-pose frames for the gazer (eye opens and flares), brute (head down) and cultist (staff raised); mirrored for facing, white hit-flash silhouettes, gothic-only blood and cobweb decals |
 | Boss | `src/art/data.js` (`CREATURES.boss`) | the Warden: crowned, horned, caped knight with a mace, 18x22 native, 4 walk frames, 2 telegraph frames (mace raised) |
 | Projectiles | `src/art/data.js` (`SMALL.bolt`, `pellet`, `lance`, `blade`, `ebolt`, `arrow`) | player shots, orbit blade (one crescent rotated in code), enemy bolts, the stairs arrow |
@@ -62,6 +64,7 @@ each map cell draws is decided in `src/tiles.js`.
 | Telegraphs | `src/art/data.js` (`TELEGRAPH`) | hatch pattern, chevron, dot and rune glyphs |
 | Effects | `src/art/data.js` (`SMALL.spark`, `puff`) | hit spark (4 frames), death puff (6 frames) |
 | Cursor | `src/art/data.js` (`CURSOR`) | corner brackets around a dot |
+| Font | `src/art/font.js` (`FONT`, `rasterText`) | the pixel font for all on-screen text: proportional glyphs, 7-row capitals with descenders, drawn at 1x, 2x, 4x or 5x with a dark drop shadow and cached per string by `render.js` |
 | Sound effects | `src/audio.js` (`SFX` table) | oscillators and filtered noise with envelopes, synthesised when played |
 | Music | `src/audio.js` (`FANTASY`, `GOTHIC` pattern data and `scheduleStep`) | a step sequencer: fantasy in C major, gothic in A harmonic minor, crossfaded by the theme blend |
 | Theme rule | `src/theme.js` and `src/art.config.js` (`THEME`) | not an asset; documents the shift |
@@ -91,7 +94,7 @@ fantasy, right half gothic), `?theme=0.5` (any blend from 0 to 1), `?shake=0` (n
 
 ## What is flat on purpose
 
-HUD and card panel backgrounds, the XP and boss health bars, the full-screen dim behind the pick,
-pause and death screens, the screen-edge vignette and hit flash (baked images), and all text
-(the browser's monospace font). Every entity body, tile, projectile, pickup, telegraph and effect is a
+HUD backgrounds, the XP and boss health bars, the full-screen dim behind the pick, pause and death
+screens, and the screen-edge vignette and hit flash (baked images). Text is the pixel font in
+`src/art/font.js`. Every entity body, tile, projectile, pickup, telegraph and effect is a
 sprite drawn from the atlas. `tests/art.test.mjs` fails if an entity body is drawn with `fillRect`.

@@ -29,7 +29,8 @@ globalThis.document = {
 };
 globalThis.window = { addEventListener() {}, innerWidth: 960, innerHeight: 540 };
 
-const { render } = await import('../src/render.js');
+const R = await import('../src/render.js');
+const { render } = R;
 const { game, resetGame, spawnEnemy, spawnBoss, unlockExit, updateGame } = await import('../src/game.js');
 const { player } = await import('../src/entities.js');
 const { TILE, STEP, BOSS_SPAWN_TIME } = await import('../src/config.js');
@@ -108,7 +109,7 @@ test('M6: the pick screen, build HUD, blades, shield and big shots draw without 
   updateGame(STEP);
   assert.ok(game.pick, 'pick open');
   frame();
-  assert.ok(log.calls.fillText > 8, 'the cards have text');
+  assert.ok(R.textDrawn() > 8, 'the cards have text (pixel font strings)');
   game.pick = null;
   game.pickQueue.push('level');
   game.hp = 0;
