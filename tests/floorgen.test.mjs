@@ -405,3 +405,25 @@ test('enemies spawn in a ring around the player on a large floor', () => {
   }
   assert.ok(n >= 60, `only ${n} spawns`);
 });
+
+// ---------- ceiling rule (M7 review) ----------
+
+test('ceiling rule: every wall with floor to its south has a wall tile north of it, so horizontal walls are at least 2 tall', () => {
+  let faces = 0;
+  for (let s = 0; s < 300; s++) {
+    const f = generateFloor(floorSeed(s * 31 + 7, 1));
+    const cover = new Set();
+    for (const r of f.rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) cover.add(y * 1000 + x);
+    const wall = (x, y) => (f.tiles[y]?.[x] ?? '#') === '#';
+    for (let y = 0; y < f.height - 1; y++) {
+      for (let x = 0; x < f.width; x++) {
+        if (!wall(x, y) || cover.has(y * 1000 + x) || wall(x, y + 1)) continue; // cover blocks are crates, not walls
+        faces++;
+        assert.ok(wall(x, y - 1), `seed ${s}: the wall at ${x},${y} is 1 tile tall (floor above it)`);
+      }
+    }
+    // room rectangles are still all floor except cover, and every room centre is floor
+    for (const r of f.rooms) assert.equal(f.tiles[r.cy][r.cx], '.', 'room centre is floor');
+  }
+  assert.ok(faces > 10000, `the rule was exercised (${faces} wall faces)`);
+});

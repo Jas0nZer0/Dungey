@@ -109,6 +109,41 @@ export function snagReport(tiles, w = FLOOR_W, h = FLOOR_H) {
   return { deadEnds, narrow, pinches };
 }
 
+// Ceiling rule: every wall tile with floor to its south needs a wall tile directly north of it, so no
+// horizontal wall is a single tile tall (the renderer draws the lower tile as the brick face and the
+// upper one as the ceiling). A violation is a wall with floor on both sides, north and south. Fix it
+// by turning the floor tile next to the wall, on whichever side is deeper, into wall. Only a side
+// with at least 3 floor tiles in a row is used, so a 2-wide corridor is never narrowed to 1.
+// Returns how many violations could not be fixed that way (the attempt is then thrown away).
+export function thickenWalls(grid, w, h, corr = null) {
+  const run = (x, y, dy) => { let n = 0; while (grid[y + dy * n]?.[x] === 1) n++; return n; };
+  let unresolved = 0;
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      if (grid[y][x] === 1 || grid[y - 1][x] !== 1 || grid[y + 1][x] !== 1) continue;
+      const up = run(x, y - 1, -1);
+      const down = run(x, y + 1, 1);
+      if (Math.max(up, down) < 3) { unresolved++; continue; }
+      const fy = up >= down ? y - 1 : y + 1;
+      grid[fy][x] = 0;
+      if (corr) corr[fy][x] = 0;
+    }
+  }
+  return unresolved;
+}
+
+// Rooms are rectangles of floor; if thickening turned tiles in a room's top or bottom row into wall,
+// drop that row from the rectangle, so cover, lanes and spawns only ever see real floor.
+function trimRooms(grid, rooms) {
+  for (const r of rooms) {
+    const rowHasWall = (y) => { for (let x = r.x; x < r.x + r.w; x++) if (grid[y][x] !== 1) return true; return false; };
+    while (r.h > 3 && rowHasWall(r.y)) { r.y++; r.h--; }
+    while (r.h > 3 && rowHasWall(r.y + r.h - 1)) r.h--;
+    r.cx = r.x + (r.w >> 1);
+    r.cy = r.y + (r.h >> 1);
+  }
+}
+
 // ---------- construction ----------
 
 function splitLeaves(rng, rect, out) {
@@ -281,6 +316,8 @@ function buildAttempt(rng, w, h) {
   for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) grid[y][x] = 1;
   const links = linkRooms(rng, rooms);
   for (const [i, j] of links) carveCorridor(grid, corr, rooms[i], rooms[j], rng);
+  if (thickenWalls(grid, w, h, corr) > 0) return null; // a thin wall between two narrow passages: try another layout
+  trimRooms(grid, rooms);
 
   // Spawn and exit sit at the two far ends of the floor: take a random room, find the room
   // farthest from it by walking distance, then the room farthest from that one. Which end is
