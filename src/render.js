@@ -113,11 +113,12 @@ export function initRender() {
 // wall's shadow, wall face (floor to the south), wall top, wall top with a lit edge (floor to the
 // north), and cover (a wall tile inside a room rectangle). The cache holds indices into KIND_KEYS.
 const KIND_KEYS = [
-  'tile:floor0', 'tile:floor1', 'tile:floor2', 'tile:floor3', 'tile:floorShade',
-  'tile:wallFace0', 'tile:wallFace1', 'tile:wallTop', 'tile:wallTopN', 'tile:cover0', 'tile:cover1',
+  'tile:floor0', 'tile:floor1', 'tile:floor2', 'tile:floor3', 'tile:floorShade', 'tile:cover0', 'tile:cover1',
+  ...[0, 1].flatMap((v) => [0, 1, 2, 3].map((m) => `tile:wallFace${v}_${m}`)), // 7..14: variant * 4 + side mask
+  ...[0, 1, 2, 3, 4, 5, 6, 7].map((m) => `tile:wallTop${m}`), // 15..22: side mask
 ];
 const K = {
-  floor: 0, floorShade: 4, face: 5, top: 7, topN: 8, cover: 9,
+  floor: 0, floorShade: 4, cover: 5, face: 7, top: 15,
 };
 let kinds = null;
 let kindsFor = null;
@@ -139,9 +140,8 @@ function buildKinds() {
       let k;
       if (!wall(x, y)) k = wall(x, y - 1) ? K.floorShade : K.floor + (hs % 4);
       else if (cover[y * w + x]) k = K.cover + ((hs >> 3) % 2);
-      else if (!wall(x, y + 1)) k = K.face + ((hs >> 3) % 2);
-      else if (!wall(x, y - 1)) k = K.topN;
-      else k = K.top;
+      else if (!wall(x, y + 1)) k = K.face + ((hs >> 3) % 2) * 4 + (wall(x - 1, y) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2);
+      else k = K.top + (wall(x, y - 1) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2) + (wall(x - 1, y) ? 0 : 4);
       out[y * w + x] = k;
     }
   }

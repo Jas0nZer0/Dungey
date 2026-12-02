@@ -406,6 +406,7 @@ function reapDead() {
 function dropOrb(x, y, xp) {
   if (xp <= 0) return;
   const orb = { x, y, xp, t: XP.orb.life };
+  emit('orbdrop', { x, y, xp });
   game.orbs.push(orb);
   if (game.orbs.length > XP.orb.max) orb.xp += game.orbs.shift().xp;
 }

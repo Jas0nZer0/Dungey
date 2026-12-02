@@ -43,8 +43,8 @@ export const PALETTE = {
     // tiles
     floorA: '#33414c', floorB: '#566876', floorC: '#6b7f8d', floorD: '#485965',
     moss: '#6aa850e6', crack: '#05040800', blood: '#6a102000', bone: '#e8e0d000',
-    wallA: '#4a4038', wallB: '#8a7a68', wallC: '#a8967f', wallD: '#6b5d4f',
-    topA: '#3d3a45', topB: '#4f4b5a', topC: '#2b2833', ivy: '#4f9a46e6',
+    wallA: '#3e342c', wallB: '#b09878', wallC: '#cdb592', wallD: '#8a7658',
+    topA: '#2e2b38', topB: '#5a5568', topC: '#211f29', ivy: '#4f9a46e6',
     crate1: '#4d2f1c', crate2: '#85552f', crate3: '#b47b45', crate4: '#dba66a', band: '#6b7078',
     stair1: '#2a2f38', stair2: '#4b5360', stair3: '#6c7686', stairLock: '#8a8f99', glow1: '#2f9ed0', glow2: '#7fe3ff', glow3: '#e6fbff',
     // ui
@@ -69,10 +69,10 @@ export const PALETTE = {
     blade1: '#5a2a9a', blade2: '#b888f0', blade3: '#f0e4ff',
     ebolt1: '#8a0a20', ebolt2: '#e02a40', ebolt3: '#ffb0a8',
     orb1: '#2a6a6a', orb2: '#58c8b8', orb3: '#c8fff0',
-    floorA: '#0a0810', floorB: '#201c2c', floorC: '#2c2740', floorD: '#161220',
+    floorA: '#120f1a', floorB: '#2c2740', floorC: '#3a3452', floorD: '#211d30',
     moss: '#6aa85000', crack: '#050408e6', blood: '#6a1020d0', bone: '#9a9080a0',
-    wallA: '#08070c', wallB: '#2a2636', wallC: '#3a3548', wallD: '#1a1724',
-    topA: '#0c0a12', topB: '#161220', topC: '#06050a', ivy: '#4f9a4600',
+    wallA: '#0a0810', wallB: '#625b7e', wallC: '#7a7298', wallD: '#3c3752',
+    topA: '#0a0810', topB: '#2e2840', topC: '#050408', ivy: '#4f9a4600',
     crate1: '#0c0a10', crate2: '#27232f', crate3: '#3a3546', crate4: '#585366', band: '#7a2030',
     stair1: '#100e16', stair2: '#262230', stair3: '#3c3848', stairLock: '#5a4048', glow1: '#6a2ab0', glow2: '#b07aff', glow3: '#f0e0ff',
     uiRed: '#c02840', uiRed2: '#f08090', uiBlue: '#5a78c0', uiBlue2: '#a8bce8', uiGold: '#c8b070', uiGold2: '#f0e4b0',
@@ -147,9 +147,9 @@ export const AUDIO = {
   master: 0.8,
   music: 0.5,
   sfx: 0.9,
-  bpm: 92,
+  bpm: 132,
   musicLayerFloor: 0.02, // a music layer below this gain schedules no notes
   pauseDuck: 0, // music gain while paused (0 = silent; the sequencer also stops)
   maxVoices: 28, // sfx voices alive at once; extra sounds are dropped
-  minGap: { shoot: 0.07, hit: 0.035, kill: 0.04, pickup: 0.05, ebolt: 0.08 }, // seconds between repeats
+  minGap: { shoot: 0.07, hit: 0.035, kill: 0.04, pickup: 0.04, orbdrop: 0.04, ebolt: 0.08 }, // seconds between repeats
 };

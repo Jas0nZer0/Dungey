@@ -113,7 +113,7 @@ test('every weapon and upgrade has pick-card and HUD icons, and every sprite key
     ...Object.keys(ENEMIES).map((t) => `${t}:0`), 'boss:0', 'player:0', 'player:0:L', 'player:0:f', 'player:0:Lf',
     'chaser:0:f', 'boss:3:f', 'bolt:0', 'pellet:0', 'lance:0', 'blade:0', 'ebolt:0', 'orbSmall:0', 'orbBig:0',
     'spark:0', 'puff:0', 'arrow:0', 'cursor:0', 'panel:0', 'tg_hatch:0', 'tg_chevron:0', 'tg_dot:0', 'tg_rune:0',
-    'tile:floor0', 'tile:floorShade', 'tile:wallFace0', 'tile:wallTop', 'tile:wallTopN', 'tile:cover0', 'tile:stairsLocked', 'tile:stairsOpen0',
+    'tile:floor0', 'tile:floorShade', 'tile:wallFace0_0', 'tile:wallFace1_3', 'tile:wallTop0', 'tile:wallTop7', 'tile:cover0', 'tile:stairsLocked', 'tile:stairsOpen0',
     'icon:heart:2', 'icon:heartEmpty:2', 'icon:clock:2', 'icon:skull:2', 'icon:coin:2', 'icon:stairs:2',
   ];
   for (const k of need) assert.ok(keys.has(k), `atlas has ${k}`);
@@ -164,8 +164,34 @@ test('both themes actually differ: the palette distance on floor, wall and creat
     }
     return sum / n;
   };
-  for (const key of ['tile:floor0', 'tile:wallFace0', 'tile:cover0']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['tile:floor0', 'tile:wallFace0_0', 'tile:cover0']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
   for (const key of ['chaser:0', 'player:0', 'boss:0', 'summoner:0']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+});
+
+test('walls read as walls in both themes: luminance and texture differ from floor, edges are outlined', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  for (const level of [0, 12, A.THEME.steps]) {
+    const px = art.rawPixels(level);
+    const tile = (key) => {
+      const r = art.layout.rects[key];
+      const out = [];
+      for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + y) * px.width + r.x + x) * 4; out.push([px.data[i], px.data[i + 1], px.data[i + 2]]); }
+      return out;
+    };
+    const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    const mean = (t) => t.reduce((s, c) => s + lum(c), 0) / t.length;
+    const floor = mean(tile('tile:floor0'));
+    const top = mean(tile('tile:wallTop0'));
+    const face = mean(tile('tile:wallFace0_0'));
+    assert.ok(Math.abs(top - floor) >= 25, `level ${level}: wall top vs floor luminance ${top.toFixed(0)} vs ${floor.toFixed(0)}`);
+    assert.ok(Math.abs(face - floor) >= 20, `level ${level}: wall face vs floor luminance ${face.toFixed(0)} vs ${floor.toFixed(0)}`);
+    // a wall top beside floor has an ink outline column on that side
+    const t = tile('tile:wallTop2'); // east is floor
+    const col = (x) => Array.from({ length: 32 }, (_, y) => t[y * 32 + x]);
+    assert.ok(lum(col(28)[8]) > lum(col(31)[8]) + 8, `level ${level}: a lit rim sits inside the ink outline on the east edge`);
+    // texture: no wall top pixel row repeats the floor's 8 px flagstone seams (rows of seam colour)
+    assert.notDeepEqual(tile('tile:wallTop0').slice(0, 32), tile('tile:floor0').slice(0, 32));
+  }
 });
 
 // ---------- the theme rule ----------

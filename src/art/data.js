@@ -367,22 +367,37 @@ function wallFaceBase(seed) {
   }
   return rows;
 }
-const WALL_LEGEND = { A: 'wallA', B: 'wallB', C: 'wallC', D: 'wallD', m: 'ivy', g: 'crack', h: 'blood', n: 'bone', s: 'shadow', E: 'topA', F: 'topB', G: 'topC' };
+const WALL_LEGEND = { o: 'ink', A: 'wallA', B: 'wallB', C: 'wallC', D: 'wallD', m: 'ivy', g: 'crack', h: 'blood', n: 'bone', s: 'shadow', E: 'topA', F: 'topB', G: 'topC' };
 
-function wallTopBase(edgeN) {
-  const rows = [];
+// Wall top: a flat, darker surface with diagonal hatching (the floor is flagstones, so the two never
+// share a texture). `mask` bits say which neighbours are floor: 1 north, 2 east, 4 west. Those sides get
+// an ink outline and a lit rim, so a wall always reads as a solid block against the floor.
+function wallTopTile(mask) {
+  const g = [];
   for (let y = 0; y < 16; y++) {
-    let r = '';
-    for (let x = 0; x < 16; x++) {
-      let c = 'E';
-      if (y === 7 || y === 15 || x === 7 || x === 15) c = 'G';
-      else if (y === 0 || y === 8) c = 'F';
-      if (edgeN && y <= 1) c = 'F';
-      r += c;
-    }
-    rows.push(r);
+    const row = [];
+    for (let x = 0; x < 16; x++) row.push((x + y) % 6 === 0 ? 'G' : (y % 5 === 2 && x % 7 === 3 ? 'F' : 'E'));
+    g.push(row);
   }
-  return rows;
+  const edge = (cells, rim, ink) => {
+    for (const [x, y] of rim) g[y][x] = 'F';
+    for (const [x, y] of ink) g[y][x] = 'o';
+    void cells;
+  };
+  if (mask & 1) edge(0, Array.from({ length: 16 }, (_, x) => [x, 1]).concat(Array.from({ length: 16 }, (_, x) => [x, 2])), Array.from({ length: 16 }, (_, x) => [x, 0]));
+  if (mask & 2) edge(0, Array.from({ length: 16 }, (_, y) => [14, y]), Array.from({ length: 16 }, (_, y) => [15, y]));
+  if (mask & 4) edge(0, Array.from({ length: 16 }, (_, y) => [1, y]), Array.from({ length: 16 }, (_, y) => [0, y]));
+  return g.map((r) => r.join(''));
+}
+
+// Wall face with an ink outline on a side that borders floor (bit 1 west, 2 east).
+function wallFaceTile(seed, mask) {
+  const rows = wallFaceBase(seed).map((r) => r.split(''));
+  for (let y = 0; y < 16; y++) {
+    if (mask & 1) rows[y][0] = 'o';
+    if (mask & 2) rows[y][15] = 'o';
+  }
+  return rows.map((r) => r.join(''));
 }
 
 const COVER_LEGEND = { o: 'ink', 1: 'crate1', 2: 'crate2', 3: 'crate3', 4: 'crate4', b: 'band', g: 'crack', h: 'blood', n: 'bone', s: 'shadow' };
@@ -462,9 +477,10 @@ export function tileEntries() {
     [[2, 2, 'm'], [2, 3, 'm'], [3, 3, 'm'], [3, 4, 'm'], [3, 5, 'm'], [2, 5, 'm'], [11, 1, 'g'], [11, 2, 'g'], [12, 3, 'g'], [12, 4, 'g'], [13, 5, 'g']],
     [[10, 2, 'm'], [11, 2, 'm'], [11, 3, 'm'], [12, 4, 'm'], [4, 6, 'h'], [4, 7, 'h'], [4, 8, 'h'], [4, 9, 'h'], [3, 10, 'h'], [5, 6, 'g'], [6, 7, 'g']],
   ];
-  faceDeco.forEach((d, i) => { out[`wallFace${i}`] = { legend: WALL_LEGEND, layers: [wallFaceBase(40 + i * 9), decoRows(d)] }; });
-  out.wallTop = { legend: WALL_LEGEND, layers: [wallTopBase(false), decoRows([[3, 3, 'g'], [4, 4, 'g'], [11, 10, 'g'], [3, 11, 'm'], [12, 3, 'm']])] };
-  out.wallTopN = { legend: WALL_LEGEND, layers: [wallTopBase(true), decoRows([[9, 4, 'g'], [10, 5, 'g']])] };
+  faceDeco.forEach((d, i) => {
+    for (let mask = 0; mask < 4; mask++) out[`wallFace${i}_${mask}`] = { legend: WALL_LEGEND, layers: [wallFaceTile(40 + i * 9, mask), decoRows(d)] };
+  });
+  for (let mask = 0; mask < 8; mask++) out[`wallTop${mask}`] = { legend: WALL_LEGEND, layers: [wallTopTile(mask)] };
   out.cover0 = { legend: COVER_LEGEND, layers: [COVER, decoRows([[3, 7, 'g'], [4, 8, 'g'], [5, 9, 'g'], [11, 3, 'n'], [12, 3, 'n'], [12, 4, 'n']])] };
   out.cover1 = { legend: COVER_LEGEND, layers: [COVER.map((r, y) => (y >= 1 && y <= 4 ? r.replace(/3/g, '4') : r)), decoRows([[4, 3, 'h'], [5, 3, 'h'], [5, 4, 'h'], [10, 9, 'g'], [11, 10, 'g'], [8, 12, 'n']])] };
   out.stairsLocked = { legend: STAIR_LEGEND, layers: [STAIR_LOCK, decoRows([[2, 2, 'h'], [3, 3, 'h'], [13, 12, 'n']])] };

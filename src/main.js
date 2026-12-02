@@ -82,6 +82,7 @@ on('pickup', () => {
   audio.sfx('pickup', { chain: pickupChain });
 });
 on('levelup', sfx('levelup'));
+on('orbdrop', sfx('orbdrop'));
 on('pickopen', sfx('pickopen'));
 on('pickchoose', sfx('pickchoose'));
 on('ebolt', sfx('ebolt'));

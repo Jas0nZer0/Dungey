@@ -15,16 +15,16 @@ const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
 const STEPS_PER_BAR = 16;
 const BARS = 4;
 const PATTERN_LEN = STEPS_PER_BAR * BARS;
-// Fantasy: C major, I vi IV V, plucked arpeggio over a walking bass, a light hat.
+// Fantasy: D minor, i VII VI VII, a driving dark-fantasy groove: four-on-the-floor kick, snare on 2 and
+// 4, eighth-note saw bass, hats, and short power-chord stabs. No plinky arpeggios.
 const FANTASY = {
-  bass: [48, 45, 41, 43],
-  chord: [[0, 4, 7, 12], [0, 3, 7, 12], [0, 4, 7, 12], [0, 4, 7, 11]], // intervals above the chord root + 24
-  root: [60, 57, 53, 55],
-  arpOrder: [0, 1, 2, 3, 2, 1, 2, 1],
-  melody: { 0: 76, 4: 79, 8: 81, 12: 79, 20: 77, 24: 76, 28: 74, 32: 76, 36: 79, 40: 84, 44: 81, 52: 79, 56: 77, 60: 79 },
+  bass: [38, 36, 34, 36], // D2 C2 Bb1 C2
+  stab: [50, 48, 46, 48], // power chord roots (D3 C3 Bb2 C3), fifth added
+  stabSteps: [0, 3, 6, 10, 12, 14],
+  octaveSteps: [6, 14], // bass jumps an octave here
 };
-// Gothic: A harmonic minor, i VI iv V (E major carries the raised seventh), slow pad, drone,
-// a heartbeat and sparse bells.
+// Gothic: A harmonic minor, i VI iv V (E major carries the raised seventh), slow pad, drone, a heartbeat
+// kick, a heavy bass pulse and sparse bells.
 const GOTHIC = {
   bass: [45, 41, 38, 40],
   chord: [[0, 3, 7], [0, 4, 7], [0, 3, 7], [0, 4, 7]],
@@ -169,8 +169,14 @@ export function createAudio({
     kill: (t) => { tone({ type: 'square', f0: 320, f1: 60, t, dur: 0.18, vol: 0.1 }); noise({ t, dur: 0.15, vol: 0.12, f0: 1000, f1: 200 }); },
     hurt: (t) => { tone({ type: 'sawtooth', f0: 190, f1: 50, t, dur: 0.35, vol: 0.28 }); noise({ t, dur: 0.25, vol: 0.22, f0: 700, f1: 150 }); },
     shield: (t) => { tone({ type: 'triangle', f0: 900, f1: 300, t, dur: 0.25, vol: 0.18 }); noise({ t, dur: 0.12, vol: 0.1, type: 'highpass', f0: 3000 }); },
-    pickup: (t, o) => tone({ type: 'sine', f0: 660 * 1.04 ** Math.min(8, o?.chain ?? 0), f1: 1000 * 1.04 ** Math.min(8, o?.chain ?? 0), t, dur: 0.09, vol: 0.1 }),
-    levelup: (t) => [72, 76, 79, 84].forEach((n, i) => tone({ type: 'triangle', f0: midi(n), t: t + i * 0.07, dur: 0.22, vol: 0.18 })),
+    // XP: the drop is a bright pop, the pickup a two-note chime that climbs with a chain of pickups. Both are loud on purpose.
+    orbdrop: (t) => { tone({ type: 'sine', f0: 1000, f1: 1900, t, dur: 0.09, vol: 0.3 }); tone({ type: 'triangle', f0: 2600, t, dur: 0.06, vol: 0.14 }); },
+    pickup: (t, o) => {
+      const k = 1.05 ** Math.min(10, o?.chain ?? 0);
+      tone({ type: 'sine', f0: 760 * k, f1: 1100 * k, t, dur: 0.12, vol: 0.42 });
+      tone({ type: 'triangle', f0: 1520 * k, f1: 2200 * k, t: t + 0.05, dur: 0.14, vol: 0.28 });
+    },
+    levelup: (t) => [72, 76, 79, 84].forEach((n, i) => tone({ type: 'triangle', f0: midi(n), t: t + i * 0.07, dur: 0.25, vol: 0.34 })),
     pickopen: (t) => { tone({ type: 'sine', f0: midi(67), t, dur: 0.3, vol: 0.14 }); tone({ type: 'sine', f0: midi(74), t: t + 0.08, dur: 0.35, vol: 0.12 }); },
     pickchoose: (t) => { tone({ type: 'triangle', f0: 520, f1: 780, t, dur: 0.12, vol: 0.16 }); tone({ type: 'sine', f0: 1040, t: t + 0.06, dur: 0.2, vol: 0.1 }); },
     ebolt: (t) => tone({ type: 'sawtooth', f0: 520, f1: 260, t, dur: 0.12, vol: 0.06 }),
@@ -192,14 +198,24 @@ export function createAudio({
     const floor = AUDIO.musicLayerFloor;
     if (1 - state.blend > floor) { // fantasy
       const F = FANTASY;
-      if (s === 0 || s === 6 || s === 8 || s === 14) tone({ type: 'triangle', f0: midi(F.bass[bar]), t, dur: stepDur * 3, vol: 0.32, dest: fantasyG });
-      if (s % 2 === 0) {
-        const iv = F.chord[bar][F.arpOrder[(s / 2) % F.arpOrder.length] % F.chord[bar].length];
-        tone({ type: 'square', f0: midi(F.root[bar] + 12 + iv), t, dur: stepDur * 2.2, vol: 0.05, dest: fantasyG });
+      const f = fantasyG;
+      if (s % 4 === 0) { // kick
+        tone({ type: 'sine', f0: 130, f1: 42, t, dur: 0.16, vol: 0.55, dest: f });
+        noise({ t, dur: 0.02, vol: 0.12, type: 'lowpass', f0: 3000, dest: f });
       }
-      const m = F.melody[n];
-      if (m) tone({ type: 'triangle', f0: midi(m), t, dur: stepDur * 3.5, vol: 0.14, attack: 0.01, dest: fantasyG });
-      if (s % 4 === 2) noise({ t, dur: 0.04, vol: 0.05, type: 'highpass', f0: 6000, dest: fantasyG });
+      if (s === 4 || s === 12) { // snare
+        noise({ t, dur: 0.16, vol: 0.3, type: 'bandpass', f0: 1900, q: 0.7, dest: f });
+        tone({ type: 'triangle', f0: 210, f1: 110, t, dur: 0.1, vol: 0.2, dest: f });
+      }
+      noise({ t, dur: 0.03, vol: s % 2 === 0 ? 0.05 : 0.025, type: 'highpass', f0: 7000, dest: f }); // hats on every 16th
+      if (s % 2 === 0) { // eighth-note bass
+        const note = F.bass[bar] + (F.octaveSteps.includes(s) ? 12 : 0);
+        tone({ type: 'sawtooth', f0: midi(note), t, dur: stepDur * 1.7, vol: 0.2, attack: 0.003, dest: f });
+        tone({ type: 'square', f0: midi(note - 12), t, dur: stepDur * 1.7, vol: 0.14, attack: 0.003, dest: f });
+      }
+      if (F.stabSteps.includes(s)) { // power-chord stab
+        for (const iv of [0, 7, 12]) tone({ type: 'sawtooth', f0: midi(F.stab[bar] + iv), t, dur: stepDur * 1.6, vol: 0.055, attack: 0.004, detune: iv === 7 ? 6 : -6, dest: f });
+      }
     }
     if (state.blend > floor) { // gothic
       const G = GOTHIC;
@@ -211,7 +227,10 @@ export function createAudio({
         }
         tone({ type: 'sawtooth', f0: midi(G.bass[bar]), t, dur: bd, vol: 0.16, attack: 0.3, dest: gothicG });
       }
-      if (s === 0 || s === 3) tone({ type: 'sine', f0: 78, f1: 38, t, dur: 0.18, vol: s === 0 ? 0.4 : 0.26, dest: gothicG });
+      if (s === 0 || s === 3 || s === 8 || s === 11) tone({ type: 'sine', f0: 78, f1: 38, t, dur: 0.18, vol: s % 8 === 0 ? 0.45 : 0.3, dest: gothicG });
+      if (s === 4 || s === 12) noise({ t, dur: 0.18, vol: 0.2, type: 'bandpass', f0: 1200, q: 0.7, dest: gothicG });
+      if (s % 2 === 0) tone({ type: 'sawtooth', f0: midi(G.bass[bar]), t, dur: stepDur * 1.5, vol: 0.12, attack: 0.003, dest: gothicG });
+      if (s % 2 === 1) noise({ t, dur: 0.03, vol: 0.03, type: 'highpass', f0: 6500, dest: gothicG });
       const b = G.bells[n];
       if (b) {
         tone({ type: 'sine', f0: midi(b), t, dur: 1.4, vol: 0.12, attack: 0.005, dest: gothicG });

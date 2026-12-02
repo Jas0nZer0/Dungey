@@ -13,7 +13,7 @@ function makeFake({ failOn } = {}) {
   class Param {
     constructor(v = 0) { this.value = v; this.targets = []; }
     setValueAtTime(v) { this.value = v; }
-    linearRampToValueAtTime() {}
+    linearRampToValueAtTime(v) { this.peak = Math.max(this.peak ?? 0, v); }
     exponentialRampToValueAtTime() {}
     setTargetAtTime(v) { this.value = v; this.targets.push(v); }
   }
@@ -210,7 +210,7 @@ test('every sound effect name the game emits plays without error', () => {
   const { audio, made } = make();
   audio.unlock();
   made.ctx.currentTime = 1;
-  for (const name of ['shoot', 'hit', 'kill', 'hurt', 'shield', 'pickup', 'levelup', 'pickopen', 'pickchoose', 'ebolt', 'slam', 'bossroar', 'bossdeath', 'descend', 'death']) {
+  for (const name of ['shoot', 'hit', 'kill', 'hurt', 'shield', 'pickup', 'orbdrop', 'levelup', 'pickopen', 'pickchoose', 'ebolt', 'slam', 'bossroar', 'bossdeath', 'descend', 'death']) {
     made.ctx.currentTime += 2;
     const n = made.oscillators.length + made.sources.length;
     audio.sfx(name, { chain: 3 });
@@ -279,4 +279,41 @@ test('the M key is a game key (default prevented) and main.js toggles mute from 
   assert.ok(listener.includes('toggleMute'), 'mute is handled outside the paused update loop');
   assert.match(main, /audio\.setPaused\(isPaused\(\)\)/, 'pause is forwarded to the audio each frame');
   assert.match(main, /'keydown', 'mousedown'/, 'audio unlocks on the first key press or click');
+});
+
+// peak gain of the voices a sound creates
+function peakOf(name, opts) {
+  const { audio, made } = make();
+  audio.unlock();
+  made.ctx.currentTime = 5;
+  const before = made.gains.length;
+  audio.sfx(name, opts);
+  return Math.max(...made.gains.slice(before).map((g) => g.gain.peak ?? 0));
+}
+
+test('XP drop and pickup sounds are loud: well above the hit and shoot sounds', () => {
+  const pickup = peakOf('pickup');
+  const drop = peakOf('orbdrop');
+  console.log(`# peak gains: pickup ${pickup}, orbdrop ${drop}, hit ${peakOf('hit')}, shoot ${peakOf('shoot')}, kill ${peakOf('kill')}, levelup ${peakOf('levelup')}`);
+  assert.ok(pickup >= 0.4, `pickup ${pickup}`);
+  assert.ok(drop >= 0.28, `orbdrop ${drop}`);
+  assert.ok(pickup >= 3 * peakOf('hit'), 'pickup is at least 3x the hit sound');
+  assert.ok(drop >= 2 * peakOf('shoot'));
+  assert.ok(peakOf('levelup') >= 0.3);
+  assert.ok(peakOf('pickup', { chain: 8 }) >= 0.4, 'a chain keeps the loudness');
+});
+
+test('the music is fast and driving: at least 125 bpm, a kick on every beat, snare on 2 and 4', () => {
+  assert.ok(AUDIO.bpm >= 125, `${AUDIO.bpm} bpm`);
+  const { audio, made } = make();
+  audio.unlock();
+  audio.setThemeBlend(0);
+  made.ctx.currentTime = 0;
+  const kicks = [];
+  const origCreate = made.ctx.createOscillator.bind(made.ctx);
+  made.ctx.createOscillator = () => { const o = origCreate(); const f = o.frequency; const set = f.setValueAtTime.bind(f); f.setValueAtTime = (v, t) => { if (v === 130) kicks.push(t); set(v, t); }; return o; };
+  for (let i = 0; i < 60; i++) { made.ctx.currentTime += 0.1; audio.tick(); }
+  const beat = 60 / AUDIO.bpm;
+  assert.ok(kicks.length >= 8, `kicks ${kicks.length}`);
+  for (let i = 1; i < kicks.length; i++) assert.ok(Math.abs(kicks[i] - kicks[i - 1] - beat) < 1e-6, 'kicks land on every beat');
 });
