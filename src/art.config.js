@@ -49,6 +49,10 @@ export const PALETTE = {
     // room obstacles: stone, books, candle flames
     stone1: '#4a5260', stone2: '#6b7584', stone3: '#8e99a8', stone4: '#b5bfcc',
     book1: '#b83a3a', book2: '#3a62b8', book3: '#3f9a4a', flame1: '#ff9a30', flame2: '#ffe070',
+    // organic and metal clutter: bone, mushroom cap, slime, leaves, iron
+    bone1: '#8a8070', bone2: '#c9c0a8', bone3: '#efe8d4', cap1: '#a82e2e', cap2: '#e0503e',
+    ooze1: '#2f7a3a', ooze2: '#58b84a', ooze3: '#b4f0a0', leaf1: '#2a5e34', leaf2: '#4a9444', leaf3: '#8fd066',
+    iron1: '#2e323c', iron2: '#5a6270', iron3: '#9aa4b4',
     stair1: '#2a2f38', stair2: '#4b5360', stair3: '#6c7686', stairLock: '#8a8f99', glow1: '#2f9ed0', glow2: '#7fe3ff', glow3: '#e6fbff',
     // ui
     uiRed: '#e04848', uiRed2: '#ff9a8a', uiBlue: '#4f9bf0', uiBlue2: '#a8d4ff', uiGold: '#f4c542', uiGold2: '#fff0a8',
@@ -79,6 +83,9 @@ export const PALETTE = {
     crate1: '#0c0a10', crate2: '#27232f', crate3: '#3a3546', crate4: '#585366', band: '#7a2030',
     stone1: '#1c1828', stone2: '#403a58', stone3: '#5a5378', stone4: '#7a7298',
     book1: '#7a1f2e', book2: '#2e3f78', book3: '#2e6a58', flame1: '#b060f0', flame2: '#f0d0ff',
+    bone1: '#6a6458', bone2: '#a8a090', bone3: '#d0c8b8', cap1: '#5a2a8a', cap2: '#9a5ae0',
+    ooze1: '#2a4a52', ooze2: '#4a8a82', ooze3: '#a0e0d0', leaf1: '#2a2630', leaf2: '#4a3e3a', leaf3: '#7a6a58',
+    iron1: '#1c1e28', iron2: '#40465a', iron3: '#7a8298',
     stair1: '#100e16', stair2: '#262230', stair3: '#3c3848', stairLock: '#5a4048', glow1: '#6a2ab0', glow2: '#b07aff', glow3: '#f0e0ff',
     uiRed: '#c02840', uiRed2: '#f08090', uiBlue: '#5a78c0', uiBlue2: '#a8bce8', uiGold: '#c8b070', uiGold2: '#f0e4b0',
     uiGreen: '#4a9a7a', uiGreen2: '#a8e0c8', uiPurple: '#8a50c0', uiPurple2: '#d0b0f0',

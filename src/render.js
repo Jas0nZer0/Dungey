@@ -22,7 +22,7 @@ import {
   SCALE, SPRITE_SIZE, ANIM, THEME, FLASH,
 } from './art.config.js';
 import { createArt, levelOf } from './art/sheet.js';
-import { OBSTACLE_NAMES } from './art/data.js';
+import { OBSTACLE_NAMES, FREE_OBSTACLES } from './art/data.js';
 import { currentBlend, themeSplit } from './theme.js';
 import { shakeOffset } from './shake.js';
 
@@ -119,7 +119,6 @@ export const KIND_KEYS = [
   ...[0, 1].flatMap((v) => [0, 1, 2, 3].map((m) => `tile:wallFace${v}_${m}`)), // 11..18: variant * 4 + side mask
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((m) => `tile:wallTop${m}`), // 19..26: side mask
 ];
-const RUBBLE = OBSTACLE_NAMES.indexOf('rubble');
 const K = {
   floor: 0, floorShade: 4, cover: 5, face: 5 + OBSTACLE_NAMES.length, top: 13 + OBSTACLE_NAMES.length,
 };
@@ -161,8 +160,9 @@ export function computeKinds(wall, w, h, rooms, prop) {
           stack.push(nx, ny);
         }
       }
-      // Free-standing clutter is rubble; clutter against a wall is any of the kinds.
-      const kind = touchesWall ? (hash2(x0, y0) >>> 5) % OBSTACLE_NAMES.length : RUBBLE;
+      // Clutter against a wall is any kind; a free-standing piece is small organic mess, rubble or an urn.
+      const hk = hash2(x0, y0) >>> 5;
+      const kind = touchesWall ? hk % OBSTACLE_NAMES.length : FREE_OBSTACLES[hk % FREE_OBSTACLES.length];
       for (const c of cells) kindOf[c] = kind;
     }
   }

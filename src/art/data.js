@@ -461,6 +461,7 @@ const stairOpen = (k) => STAIR_BASE.map((r, y) => r.split('').map((c, x) => {
 const mirror = (r) => r + [...r].reverse().join('');
 const OBJ_LEGEND = {
   ...FLOOR_LEGEND, o: 'ink', 1: 'stone1', 2: 'stone2', 3: 'stone3', 4: 'stone4', q: 'crate2', r: 'crate3', t: 'crate4', x: 'band', R: 'book1', B: 'book2', G: 'book3', f: 'flame1', F: 'flame2', W: 'white',
+  u: 'bone1', v: 'bone2', V: 'bone3', k: 'cap1', K: 'cap2', z: 'ooze1', Z: 'ooze2', y: 'ooze3', l: 'leaf1', L: 'leaf2', e: 'leaf3', i: 'iron1', I: 'iron2', j: 'iron3',
 };
 const OBSTACLES = [
   { // a block of masonry
@@ -474,7 +475,7 @@ const OBSTACLES = [
     deco: [[4, 6, 'g'], [4, 7, 'g'], [10, 8, 'h'], [10, 9, 'h'], [6, 3, 'm'], [11, 11, 'n']],
   },
   { // a heap of rubble
-    name: 'rubble',
+    name: 'rubble', free: true,
     rows: ['........', '....oooo', '..oo4433', '.o444333', '.o433322', 'oo333222', 'o3333222', 'o3322221', 'o2222111', 'oo222111', '.o111111', '.oo11111', '..oooooo', '........', '........', '........'],
     deco: [[3, 4, 'm'], [4, 4, 'm'], [3, 5, 'm'], [4, 7, 'g'], [11, 6, 'g'], [10, 8, 'n'], [9, 9, 'n'], [12, 7, 'h']],
   },
@@ -493,7 +494,67 @@ const OBSTACLES = [
     rows: ['........', '.ooooooo', '.o333334', '.o333334', '.o222224', '.o222444', '.o222224', '.o222224', '.o222224', '.o111114', '.o111114', '.o111111', '.ooooooo', '.o111111', '.ooooooo', '........'],
     deco: [[3, 3, 'm'], [4, 3, 'm'], [3, 4, 'm'], [11, 8, 'g'], [12, 9, 'g'], [4, 9, 'h'], [5, 10, 'h'], [10, 6, 'n']],
   },
+  // ----- organic mess (`free: true` pieces may also stand in the middle of a room) -----
+  {
+    name: 'bones', free: true,
+    rows: ['........', '........', '...ooooo', '..ovVVVV', '.ovVVVVV', '.ovVooVV', '.ovVooVV', '.ovVVVVV', '..oovVoV', '.ouvoovV', 'ouVVuoVV', 'ovVVVVoV', 'oVuovVVV', '.ooooooo', '........', '........'],
+    deco: [[4, 11, 'h'], [5, 12, 'h'], [11, 3, 'g'], [2, 2, 'm']],
+  },
+  {
+    name: 'mushrooms', free: true,
+    rows: ['........', '..oooo..', '.okkKKko', 'okKWKKkk', 'okkKKKkk', '.oooooo.', '...ovVo.', '...ovVo.', '...ovVoo', '....oo..', '........', '........', '........', '........', '........', '........'],
+    deco: [[3, 6, 'g'], [4, 10, 'm']],
+  },
+  {
+    name: 'thorns', free: true,
+    rows: ['........', '...o..o.', '..oLooLo', '.oLLLLLL', 'oLllLLeL', 'oLlLLLll', 'oLLllLLL', '.oLLLLll', '..oLLllL', '..ooLLLL', '....oooo', '........', '........', '........', '........', '........'],
+    deco: [[3, 5, 'h'], [4, 6, 'h'], [6, 8, 'n']],
+  },
+  {
+    name: 'ooze', free: true,
+    rows: ['........', '........', '....oooo', '..ooyZZZ', '.oyZZZZZ', '.oZZZZyZ', 'oZZZzZZZ', 'oZZZZZZZ', 'oZzZZZZZ', 'oozzzzzz', '.ooooooo', '........', '........', '........', '........', '........'],
+    deco: [[5, 7, 'n'], [10, 8, 'n']],
+  },
+  // ----- furniture -----
+  {
+    name: 'table',
+    rows: ['........', '.ooooooo', '.otttttt', '.otrrrrr', '.otrrrWW', '.otrrrWW', '.oqqqqqq', '.oqo....', '.oqo....', '.ooo....', '........', '........', '........', '........', '........', '........'],
+    deco: [[3, 3, 'g'], [4, 4, 'h'], [10, 3, 'n']],
+  },
+  {
+    name: 'wardrobe',
+    rows: ['........', '.ooooooo', '.oqqqqqq', '.oqrrrro', '.oqrttro', '.oqrttro', '.oqrrrro', '.oqrrxro', '.oqrrrro', '.oqrttro', '.oqrttro', '.oqrrrro', '.oqqqqqq', '.ooooooo', '........', '........'],
+    deco: [[3, 5, 'g'], [4, 6, 'g'], [5, 10, 'h'], [4, 11, 'h'], [3, 3, 'm']],
+  },
+  {
+    name: 'weaponrack',
+    rows: ['........', '.ooooooo', '.oqqqqqq', '.oqjI.Ij', '.oqiI.Ii', '.oqiI.Ii', '.oqiI.Ii', '.oqiI.Ii', '.oqqqqqq', '.oqiI.Ii', '.oqiI.Ii', '.oqiI.Ii', '.oqqqqqq', '.ooooooo', '........', '........'],
+    deco: [[4, 5, 'h'], [4, 6, 'h'], [4, 9, 'g'], [5, 3, 'm']],
+  },
+  // ----- items -----
+  {
+    name: 'cauldron',
+    rows: ['........', '........', '...ooooo', '..oiiiII', '.oiZZZZZ', '.oiZZyZZ', '.oiiiiII', 'oiiiIIII', 'oiiIIIjI', 'oiiIIIII', 'oiiiiIII', '.oiiiiII', '..oi.ffF', '..oiooff', '...ooooo', '........'],
+    deco: [[3, 8, 'g'], [4, 9, 'g'], [5, 4, 'n'], [6, 5, 'h']],
+  },
+  {
+    name: 'urn', free: true,
+    rows: ['........', '....oooo', '...oqrrt', '....oqrr', '..ooqrrr', '.oqrrrtt', '.oqrrttt', 'oqrrrttt', 'oqrrrrtt', 'oqxxxxxx', 'oqrrrrrt', '.oqrrrrr', '..ooqqrr', '....oooo', '........', '........'],
+    deco: [[4, 6, 'g'], [5, 7, 'g'], [3, 11, 'm'], [5, 10, 'h']],
+  },
+  {
+    name: 'statue',
+    rows: ['........', '....oooo', '...o3333', '...o3o33', '...o3333', '.ooo4333', '.o433333', '.o432222', '..o32222', '..o32222', '.ooooooo', '.o444444', '.o222222', '.o111111', '.ooooooo', '........'],
+    deco: [[3, 3, 'm'], [4, 6, 'm'], [3, 7, 'm'], [10, 11, 'g'], [11, 12, 'g'], [4, 8, 'h'], [10, 4, 'n']],
+  },
+  {
+    name: 'brazier',
+    rows: ['........', '......Ff', '.....fFF', '....fFFF', '...offfF', '..oiIIII', '..oiiiII', '...oiiiI', '....oiii', '....oiI.', '....oii.', '...oiiii', '..oiiiII', '..oooooo', '........', '........'],
+    deco: [[4, 10, 'g'], [3, 12, 'h']],
+  },
 ];
+// Pieces that may also stand free in the middle of a room (small organic mess and rubble).
+export const FREE_OBSTACLES = OBSTACLES.map((o, i) => (o.free ? i : -1)).filter((i) => i >= 0);
 export const OBSTACLE_NAMES = OBSTACLES.map((o) => o.name);
 
 // Tile entries: key -> { legend, layers: [rows, rows...] } (layers are composited in order).
