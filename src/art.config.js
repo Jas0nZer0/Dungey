@@ -46,6 +46,9 @@ export const PALETTE = {
     wallA: '#3e342c', wallB: '#b09878', wallC: '#cdb592', wallD: '#8a7658',
     topA: '#2e2b38', topB: '#5a5568', topC: '#211f29', ivy: '#4f9a46e6',
     crate1: '#4d2f1c', crate2: '#85552f', crate3: '#b47b45', crate4: '#dba66a', band: '#6b7078',
+    // room obstacles: stone, books, candle flames
+    stone1: '#4a5260', stone2: '#6b7584', stone3: '#8e99a8', stone4: '#b5bfcc',
+    book1: '#b83a3a', book2: '#3a62b8', book3: '#3f9a4a', flame1: '#ff9a30', flame2: '#ffe070',
     stair1: '#2a2f38', stair2: '#4b5360', stair3: '#6c7686', stairLock: '#8a8f99', glow1: '#2f9ed0', glow2: '#7fe3ff', glow3: '#e6fbff',
     // ui
     uiRed: '#e04848', uiRed2: '#ff9a8a', uiBlue: '#4f9bf0', uiBlue2: '#a8d4ff', uiGold: '#f4c542', uiGold2: '#fff0a8',
@@ -74,6 +77,8 @@ export const PALETTE = {
     wallA: '#0a0810', wallB: '#625b7e', wallC: '#7a7298', wallD: '#3c3752',
     topA: '#0a0810', topB: '#2e2840', topC: '#050408', ivy: '#4f9a4600',
     crate1: '#0c0a10', crate2: '#27232f', crate3: '#3a3546', crate4: '#585366', band: '#7a2030',
+    stone1: '#1c1828', stone2: '#403a58', stone3: '#5a5378', stone4: '#7a7298',
+    book1: '#7a1f2e', book2: '#2e3f78', book3: '#2e6a58', flame1: '#b060f0', flame2: '#f0d0ff',
     stair1: '#100e16', stair2: '#262230', stair3: '#3c3848', stairLock: '#5a4048', glow1: '#6a2ab0', glow2: '#b07aff', glow3: '#f0e0ff',
     uiRed: '#c02840', uiRed2: '#f08090', uiBlue: '#5a78c0', uiBlue2: '#a8bce8', uiGold: '#c8b070', uiGold2: '#f0e4b0',
     uiGreen: '#4a9a7a', uiGreen2: '#a8e0c8', uiPurple: '#8a50c0', uiPurple2: '#d0b0f0',

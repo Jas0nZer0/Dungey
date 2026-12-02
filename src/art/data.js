@@ -454,6 +454,48 @@ const stairOpen = (k) => STAIR_BASE.map((r, y) => r.split('').map((c, x) => {
   return c === '3' ? 'a' : c;
 }).join(''));
 
+// ---------- room obstacles ----------
+// Each is a left half (8 columns) mirrored to 16. Legend: o ink, 1..4 stone, q r t wood (dark to
+// light), x iron band, R B G book colours, f F candle flame, W wax, and the floor decals m g h n
+// (moss in fantasy; cracks, blood and bone in gothic).
+const mirror = (r) => r + [...r].reverse().join('');
+const OBJ_LEGEND = {
+  ...FLOOR_LEGEND, o: 'ink', 1: 'stone1', 2: 'stone2', 3: 'stone3', 4: 'stone4', q: 'crate2', r: 'crate3', t: 'crate4', x: 'band', R: 'book1', B: 'book2', G: 'book3', f: 'flame1', F: 'flame2', W: 'white',
+};
+const OBSTACLES = [
+  { // a block of masonry
+    name: 'block',
+    rows: ['........', '.ooooooo', '.o444444', '.o433333', '.o433333', '.o433333', '.oo22222', '.o222221', '.o222221', '.o111111', '.o222212', '.o222212', '.o111111', '.o111111', '.ooooooo', '.sssssss'],
+    deco: [[3, 3, 'm'], [4, 3, 'm'], [3, 4, 'm'], [10, 10, 'g'], [11, 11, 'g'], [12, 12, 'g'], [11, 3, 'n'], [12, 4, 'h'], [6, 9, 'h']],
+  },
+  { // a barrel with iron hoops
+    name: 'barrel',
+    rows: ['........', '....oooo', '..ooqrtt', '.oqrrrtt', '.oxxxxxx', 'oqrrrrtt', 'oqrrrrtt', 'oqrrrrtt', 'oqrrrrtt', 'oxxxxxxx', '.oqrrrtt', '.oqrrrtt', '.oxxxxxx', '..ooqrtt', '....oooo', '.sssssss'],
+    deco: [[4, 6, 'g'], [4, 7, 'g'], [10, 8, 'h'], [10, 9, 'h'], [6, 3, 'm'], [11, 11, 'n']],
+  },
+  { // a heap of rubble
+    name: 'rubble',
+    rows: ['........', '....oooo', '..oo4433', '.o444333', '.o433322', 'oo333222', 'o3333222', 'o3322221', 'o2222111', 'oo222111', '.o111111', '.oo11111', '..oooooo', '........', '........', '.sssssss'],
+    deco: [[3, 4, 'm'], [4, 4, 'm'], [3, 5, 'm'], [4, 7, 'g'], [11, 6, 'g'], [10, 8, 'n'], [9, 9, 'n'], [12, 7, 'h']],
+  },
+  { // a bookshelf
+    name: 'books',
+    rows: ['........', '.ooooooo', '.oqqqqqq', '.oRRBGRR', '.oRRBGBR', '.oRRBGBR', '.oqqqqqq', '.oGGRBBG', '.oGRRBBG', '.oGRRBBG', '.oqqqqqq', '.oBBGRRB', '.oBGGRRB', '.oqqqqqq', '.ooooooo', '.sssssss'],
+    deco: [[3, 3, 'm'], [4, 11, 'g'], [5, 12, 'g'], [12, 4, 'n'], [11, 8, 'h'], [10, 9, 'h']],
+  },
+  { // an altar with two candles
+    name: 'altar',
+    rows: ['........', '.....F..', '.....f..', '.....W..', '.ooooooo', '.o444444', '.o433333', '.o433333', '.oo22222', '.o222222', '.o211111', '.o211111', '.o111111', '.ooooooo', '........', '.sssssss'],
+    deco: [[3, 6, 'm'], [4, 6, 'm'], [11, 7, 'g'], [12, 8, 'g'], [8, 6, 'h'], [9, 7, 'h'], [8, 7, 'h'], [4, 11, 'n']],
+  },
+  { // a stone tomb with a carved cross
+    name: 'tomb',
+    rows: ['........', '.ooooooo', '.o333334', '.o333334', '.o222224', '.o222444', '.o222224', '.o222224', '.o222224', '.o111114', '.o111114', '.o111111', '.ooooooo', '.o111111', '.ooooooo', '.sssssss'],
+    deco: [[3, 3, 'm'], [4, 3, 'm'], [3, 4, 'm'], [11, 8, 'g'], [12, 9, 'g'], [4, 9, 'h'], [5, 10, 'h'], [10, 6, 'n']],
+  },
+];
+export const OBSTACLE_NAMES = OBSTACLES.map((o) => o.name);
+
 // Tile entries: key -> { legend, layers: [rows, rows...] } (layers are composited in order).
 export function tileEntries() {
   const out = {};
@@ -481,8 +523,13 @@ export function tileEntries() {
     for (let mask = 0; mask < 4; mask++) out[`wallFace${i}_${mask}`] = { legend: WALL_LEGEND, layers: [wallFaceTile(40 + i * 9, mask), decoRows(d)] };
   });
   for (let mask = 0; mask < 8; mask++) out[`wallTop${mask}`] = { legend: WALL_LEGEND, layers: [wallTopTile(mask)] };
-  out.cover0 = { legend: COVER_LEGEND, layers: [COVER, decoRows([[3, 7, 'g'], [4, 8, 'g'], [5, 9, 'g'], [11, 3, 'n'], [12, 3, 'n'], [12, 4, 'n']])] };
-  out.cover1 = { legend: COVER_LEGEND, layers: [COVER.map((r, y) => (y >= 1 && y <= 4 ? r.replace(/3/g, '4') : r)), decoRows([[4, 3, 'h'], [5, 3, 'h'], [5, 4, 'h'], [10, 9, 'g'], [11, 10, 'g'], [8, 12, 'n']])] };
+  // The crate (the old cover block) is kept here for other uses but no room obstacle draws it.
+  out.crate0 = { legend: COVER_LEGEND, layers: [COVER, decoRows([[3, 7, 'g'], [4, 8, 'g'], [5, 9, 'g'], [11, 3, 'n'], [12, 3, 'n'], [12, 4, 'n']])] };
+  out.crate1 = { legend: COVER_LEGEND, layers: [COVER.map((r, y) => (y >= 1 && y <= 4 ? r.replace(/3/g, '4') : r)), decoRows([[4, 3, 'h'], [5, 3, 'h'], [5, 4, 'h'], [10, 9, 'g'], [11, 10, 'g'], [8, 12, 'n']])] };
+  // Room obstacles: each sits on a floor backdrop with a shadow along its foot.
+  OBSTACLES.forEach((o, i) => {
+    out[`cover_${o.name}`] = { legend: OBJ_LEGEND, layers: [speckle(floorBase(), 70 + i * 5, 7), o.rows.map(mirror), decoRows(o.deco)] };
+  });
   out.stairsLocked = { legend: STAIR_LEGEND, layers: [STAIR_LOCK, decoRows([[2, 2, 'h'], [3, 3, 'h'], [13, 12, 'n']])] };
   for (let k = 0; k < ANIM.stairsOpen.frames; k++) out[`stairsOpen${k}`] = { legend: STAIR_LEGEND, layers: [stairOpen(k), decoRows([[2, 2, 'h'], [13, 12, 'n']])] };
   return out;

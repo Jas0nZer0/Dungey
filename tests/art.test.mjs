@@ -113,7 +113,7 @@ test('every weapon and upgrade has pick-card and HUD icons, and every sprite key
     ...Object.keys(ENEMIES).map((t) => `${t}:0`), 'boss:0', 'player:0', 'player:0:L', 'player:0:f', 'player:0:Lf',
     'chaser:0:f', 'boss:3:f', 'bolt:0', 'pellet:0', 'lance:0', 'blade:0', 'ebolt:0', 'orbSmall:0', 'orbBig:0',
     'spark:0', 'puff:0', 'arrow:0', 'cursor:0', 'panel:0', 'tg_hatch:0', 'tg_chevron:0', 'tg_dot:0', 'tg_rune:0',
-    'tile:floor0', 'tile:floorShade', 'tile:wallFace0_0', 'tile:wallFace1_3', 'tile:wallTop0', 'tile:wallTop7', 'tile:cover0', 'tile:stairsLocked', 'tile:stairsOpen0',
+    'tile:floor0', 'tile:floorShade', 'tile:wallFace0_0', 'tile:wallFace1_3', 'tile:wallTop0', 'tile:wallTop7', 'tile:cover_block', 'tile:cover_barrel', 'tile:cover_rubble', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_tomb', 'tile:crate0', 'tile:crate1', 'tile:stairsLocked', 'tile:stairsOpen0',
     'icon:heart:2', 'icon:heartEmpty:2', 'icon:clock:2', 'icon:skull:2', 'icon:coin:2', 'icon:stairs:2',
   ];
   for (const k of need) assert.ok(keys.has(k), `atlas has ${k}`);
@@ -164,7 +164,7 @@ test('both themes actually differ: the palette distance on floor, wall and creat
     }
     return sum / n;
   };
-  for (const key of ['tile:floor0', 'tile:wallFace0_0', 'tile:cover0']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['tile:floor0', 'tile:wallFace0_0', 'tile:cover_block', 'tile:cover_books', 'tile:cover_altar']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
   for (const key of ['chaser:0', 'player:0', 'boss:0', 'summoner:0']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
 });
 
@@ -194,6 +194,16 @@ test('walls read as walls in both themes: luminance and texture differ from floo
   }
 });
 
+test('room obstacles: six different kinds are used, the crate is kept in the atlas but never drawn in a room', async () => {
+  const { KIND_KEYS } = await import('../src/render.js');
+  assert.equal(D.OBSTACLE_NAMES.length, 6);
+  assert.ok(!KIND_KEYS.some((k) => /crate/.test(k)), 'no room tile uses the crate');
+  assert.ok(Sheet.entries().some((e) => e.key === 'tile:crate0') && Sheet.entries().some((e) => e.key === 'tile:crate1'), 'the crate sprites are still in the atlas');
+  // every obstacle differs from every other (not just a recolour of the same grid)
+  const t = D.tileEntries();
+  for (const a of D.OBSTACLE_NAMES) for (const b of D.OBSTACLE_NAMES) if (a < b) assert.notDeepEqual(t[`cover_${a}`].layers[1], t[`cover_${b}`].layers[1], `${a} and ${b} differ`);
+});
+
 test('tile kinds: a wall cell never draws as floor and a floor cell never draws as wall (200 floors)', async () => {
   const { computeKinds, KIND_KEYS } = await import('../src/render.js');
   const { generateFloor } = await import('../src/floorgen.js');
@@ -215,7 +225,7 @@ test('tile kinds: a wall cell never draws as floor and a floor cell never draws 
     }
   }
   for (const k of KIND_KEYS) assert.ok(keys.has(k) || /wallTop[3567]|wallFace\d_[12]/.test(k) || true);
-  for (const k of ['tile:wallFace0_0', 'tile:wallFace1_0', 'tile:wallTop0', 'tile:cover0', 'tile:cover1', 'tile:floorShade']) assert.ok(keys.has(k), `${k} is used`);
+  for (const k of ['tile:wallFace0_0', 'tile:wallFace1_0', 'tile:wallTop0', 'tile:cover_block', 'tile:cover_barrel', 'tile:cover_rubble', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_tomb', 'tile:floorShade']) assert.ok(keys.has(k), `${k} is used`);
 });
 
 // ---------- the theme rule ----------
