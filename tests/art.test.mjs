@@ -189,6 +189,42 @@ test('both themes actually differ: the palette distance on floor, wall and creat
   for (const key of ['chaser:walk0', 'player:walk0', 'boss:walk0', 'summoner:walk0']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
 });
 
+test('the five enemies keep distinct hues and stay readable on the gothic floor', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  for (const level of [0, 12, A.THEME.steps]) {
+    const px = art.rawPixels(level);
+    const pixels = (key) => {
+      const r = art.layout.rects[key];
+      const out = [];
+      for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + y) * px.width + r.x + x) * 4; if (px.data[i + 3] === 255) out.push([px.data[i], px.data[i + 1], px.data[i + 2]]); }
+      return out;
+    };
+    const fp = pixels('tile:floor5');
+    const floor = fp.reduce((s, c) => s + lum(c), 0) / fp.length;
+    const floorRgb = [0, 1, 2].map((k) => fp.reduce((s, c) => s + c[k], 0) / fp.length);
+    const types = Object.keys(ENEMIES);
+    // the body colour of each enemy: mean of its ramp steps 3 and 4 as stored in the palette at this level
+    const pal = Sheet.paletteAt(level / A.THEME.steps);
+    const body = Object.fromEntries(types.map((t) => [t, [0, 1, 2].map((k) => (pal[`${t}3`][k] + pal[`${t}4`][k]) / 2)]));
+    for (const a of types) {
+      for (const b of types) {
+        if (a >= b) continue;
+        const d = Math.hypot(...[0, 1, 2].map((k) => body[a][k] - body[b][k]));
+        assert.ok(d >= 40, `level ${level}: ${a} and ${b} body colours are ${d.toFixed(0)} apart (need 40)`);
+      }
+      // most of each sprite's fill contrasts in colour with the floor under it,
+      // and part of it is clearly lighter than the floor, so it never sinks into a dark floor
+      const ink = pal.ink;
+      const p = pixels(`${a}:walk0`).filter((c) => !(c[0] === ink[0] && c[1] === ink[1] && c[2] === ink[2])); // fills only: on the gothic floor the ink outline barely shows
+      const contrast = p.filter((c) => Math.hypot(c[0] - floorRgb[0], c[1] - floorRgb[1], c[2] - floorRgb[2]) >= 45).length / p.length;
+      const bright = p.filter((c) => lum(c) >= floor + 25).length / p.length;
+      assert.ok(contrast >= 0.5, `level ${level}: ${a} has ${(contrast * 100).toFixed(0)}% of its pixels 45+ RGB away from the floor colour`);
+      assert.ok(bright >= 0.2, `level ${level}: ${a} has ${(bright * 100).toFixed(0)}% of its pixels lighter than the floor`);
+    }
+  }
+});
+
 test('walls read as walls in both themes: luminance and texture differ from floor, edges are outlined', () => {
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   for (const level of [0, 12, A.THEME.steps]) {

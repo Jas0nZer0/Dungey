@@ -8,7 +8,7 @@ import {
 import { VIEW_W, VIEW_H } from '../config.js';
 import {
   CREATURES, SMALL, TELEGRAPH, CURSOR, ICONS, ICON_LEGEND, PANEL, SOCKET,
-  creatureLegend, creatureFrames, tileEntries,
+  creatureLegend, creatureFrames, creatureDecals, tileEntries,
 } from './data.js';
 
 export function parseColor(hex) {
@@ -69,9 +69,11 @@ function creatureEntries() {
     const legend = creatureLegend(CREATURES[name].ramp);
     const shadow = { rows: shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
     const flash = name === 'player' ? 'flashHurt' : 'white';
+    const decals = creatureDecals(name);
     for (const [anim, frames] of Object.entries(creatureFrames(name))) {
       frames.forEach((rows, i) => {
-        const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers: [shadow, { rows, legend }] };
+        const layers = [shadow, { rows, legend }, { rows: decals[anim][i], legend }];
+        const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers };
         const key = `${name}:${anim}${i}`;
         out.push({ key, ...base });
         out.push({ key: `${key}:f`, ...base, silhouette: flash });

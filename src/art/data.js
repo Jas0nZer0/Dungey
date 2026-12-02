@@ -335,21 +335,40 @@ export const CREATURES = {
   },
 };
 
-// Frames for creature `name`: { walk: [rows...], idle?: [...], tell?: [...] }, each a full grid of
-// SPRITE_SIZE[name] (w x h), built by painting the listed parts in order.
-export function creatureFrames(name) {
+// Gothic-only detail drawn over a creature: [x, y, char] in the coordinates of one part, so it
+// moves with that part. 'H' is blood, 'W' cobweb; both have alpha 0 in the fantasy palette, which
+// is why they sit in a layer of their own over the sprite instead of replacing its pixels.
+const CREATURE_DECALS = {
+  chaser: { top: [[4, 9, 'H'], [8, 9, 'H'], [8, 8, 'H']], armsA: [[1, 1, 'H'], [10, 1, 'H']], armsB: [[2, 1, 'H'], [9, 1, 'H']] },
+  shooter: { body: [[6, 9, 'H'], [6, 10, 'H'], [8, 10, 'H']] },
+  tank: { belly: [[6, 0, 'H'], [7, 0, 'H'], [8, 2, 'H']], armsA: [[1, 1, 'H']] },
+  summoner: { top: [[1, 9, 'W'], [1, 10, 'W'], [2, 10, 'W'], [9, 13, 'H']] },
+  boss: { mace: [[1, 3, 'H'], [2, 4, 'H'], [3, 3, 'H']], maceUp: [[1, 1, 'H'], [2, 2, 'H']], top: [[1, 14, 'W'], [1, 15, 'W'], [2, 15, 'W'], [1, 16, 'W']] },
+};
+
+function buildFrames(name, decals) {
   const c = CREATURES[name];
   const { w, h } = SPRITE_SIZE[name];
+  const deco = CREATURE_DECALS[name] ?? {};
   const out = {};
   for (const [anim, frames] of Object.entries(c.anims)) {
     out[anim] = frames.map((layers) => {
       const g = blank(w, h);
-      for (const [part, dx, dy] of layers) paint(g, c.parts[part], dx, dy);
+      for (const [part, dx, dy] of layers) {
+        if (!decals) paint(g, c.parts[part], dx, dy);
+        else for (const [x, y, ch] of deco[part] ?? []) if (g[y + dy]?.[x + dx] !== undefined) g[y + dy][x + dx] = ch;
+      }
       return toRows(g);
     });
   }
   return out;
 }
+
+// Frames for creature `name`: { walk: [rows...], idle?: [...], tell?: [...] }, each a full grid of
+// SPRITE_SIZE[name] (w x h), built by painting the listed parts in order.
+export const creatureFrames = (name) => buildFrames(name, false);
+// The matching decal layer for every frame (same shape; mostly transparent).
+export const creatureDecals = (name) => buildFrames(name, true);
 
 // ---------- projectiles, pickups, effects ----------
 // Each entry: legend (char -> token) plus frames (arrays of rows). Native size = rows. Player shots
@@ -475,13 +494,13 @@ export const ICONS = {
   heart: ['.oo.oo..', 'oRRorro.', 'oRrrrdo.', 'orrrrdo.', '.orrdo..', '..odo...', '...o....', '........'],
   heartEmpty: ['.oo.oo..', 'o11o11o.', 'o1kkk1o.', 'o1kkk1o.', '.o1k1o..', '..o1o...', '...o....', '........'],
   clock: ['..oooo..', '.o3333o.', 'o33o332o', 'o33oo32o', 'o333332o', '.o2222o.', '..oooo..', '........'],
-  skull: ['..oooo..', '.o3333o.', 'o3oo3oo2', 'o3oo2oo2', '.o3322o.', '..o2o2o.', '..ooooo.', '........'],
+  skull: ['..oooo..', '.o3333o.', 'o333332o', 'o3kk3kko', 'o3kk3kko', '.o3332o.', '.o2o2oo.', '..oooo..'],
   coin: ['..oooo..', '.oYYyyo.', 'oYyzyyzo', 'oYyzyyzo', 'oyyzyyzo', '.oyyzzo.', '..oooo..', '........'],
-  stairs: ['oooooooo', 'o333333o', 'okkk222o', 'okkkkk2o', 'okkkkkko', 'okkkkkko', 'oooooooo', '........'],
+  stairs: ['ooo.....', 'o3ooo...', 'o233ooo.', 'o22233oo', 'o222223o', 'o111111o', 'oooooooo', '........'],
   w_bolt: ['............', '........ooo.', '.......oYwYo', '......oyYYYo', '.....oyyYyo.', '....ozyyoo..', '...ozyo.....', '..ozzo......', '.ozo........', '.oo.........', '............', '............'],
-  w_scatter: ['.........oo.', '..y.....oYwo', '...y....oyyo', '....y....oo.', '.........oo.', 'zyyyyy..oYwo', '........oyyo', '....y....oo.', '...y.....oo.', '..y.....oYwo', '........oyyo', '.........oo.'],
+  w_scatter: ['........ooo.', '......zoYwYo', '....zz.oyyyo', '..zz....ooo.', '.z......ooo.', 'zzzzzzzoYwYo', '.z.....oyyyo', '..zz....ooo.', '....zz..ooo.', '......zoYwYo', '.......oyyyo', '........ooo.'],
   w_lance: ['.........ooo', '........oBwo', '.......oBBBo', '......oBbBo.', '.....oBbbo..', '....oBbbo...', '...oBbbo....', '..oBbeo.....', '.oyeeo......', 'oyyoo.......', 'ooo.........', '............'],
-  w_orbit: ['...oooo.....', '..oPPPPo....', '.oPphooo....', 'oPho........', 'oPo..oo.....', 'oPo.oPwo.oo.', 'oho.ophoohPo', '.o...oo..oPo', '.........oPo', '....ooooohPo', '....ohhhhPo.', '.....ooooo..'],
+  w_orbit: ['............', '...oooo.....', '..oPPPPo....', '.oPhoooo....', '.oPo..oo....', '.oho.oPwo...', '.oo..ohpo...', '......oo.oo.', '.........oPo', '....ooooohPo', '....ohhhhPo.', '.....ooooo..'],
   u_power: ['.....oo.....', '....o32o....', '....o32o....', '....o32o....', '....o32o....', '....o32o....', '..oooooooo..', '..oRrrrrdo..', '..oooRdooo..', '....oRdo....', '....oRdo....', '.....oo.....'],
   u_haste: ['......ooooo.', '.....oYYYyo.', '....oYYyyo..', '...oYYyyo...', '..oYYYyyooo.', '..ooooYYyyo.', '.....oYyyo..', '....oYyyo...', '...oYyzo....', '..oYzo......', '..ozo.......', '..oo........'],
   u_multishot: ['............', '............', '.oo..oo..oo.', 'oYwooYwooYwo', 'oyyooyyooyyo', '.oo..oo..oo.', '..z...z...z.', '..z...z...z.', '..z...z...z.', '............', '............', '............'],
@@ -1174,20 +1193,20 @@ const PROPS = [
   { // a rack of a sword, a spear and an axe (hangs over the tile behind)
     name: 'weaponrack',
     rows: [
-      '......o.........',
-      '.....ojo........',
-      '.ooo.oIo...oo...',
-      '.ojo.ojo..ojIo..',
-      '.ojo.ojo.ojIIo..',
-      '.ojo.ojo..ojIo..',
-      'oojooojooooqoooo',
-      'oTjTTTjTTTTtTTTo',
-      'ortrrrtrrrrtrrqo',
-      '.ojo.ojo...t..o.',
-      'oGYGooqo...t....',
-      '.oqo.oqo...t....',
-      '.oqo.oqo...q....',
-      'ooooooooooooooo.',
+      '.......oo.......',
+      '......ojIo......',
+      '......ojIo......',
+      '..o....oo..oooo.',
+      '.ojo...to.ojjIo.',
+      '.ojo...to.ojIIio',
+      '.ojo...to.ojIio.',
+      '.ojo...to..oto..',
+      'oooooooooooooooo',
+      'oTTTTTTTTTTTTTto',
+      'orrrrrrrrrrrrrqo',
+      'oGYGo..to..oto..',
+      '.oqo...to..oto..',
+      'oooooooooooooooo',
       'oTTTTTTTTTTTTTto',
       'orrrrrrrrrrrrrqo',
       'oqo..........oqo',
@@ -1221,20 +1240,20 @@ const PROPS = [
     name: 'urn', free: true,
     rows: [
       '................',
-      '................',
-      '.....oooo.......',
-      '....orTTto......',
-      '.....otto.......',
-      '....ottTTo..ooo.',
-      '...otTTTTto.ott.',
-      '..otTTTTttrooTto',
-      '..otTTTttttrtTTo',
-      '..oGYGGGGGgotTTo',
-      '..otTttttrrrtttr',
-      '..ottttttrrroGGo',
-      '...ottttrrroottr',
-      '....orrrrqo.orro',
-      '.....ooooo...ooo',
+      '.....oooooo.....',
+      '....oTTttrro....',
+      '.....oTtrro.....',
+      '.....oTtrro.....',
+      '...ooTTttrrqoo..',
+      '..oTTTtttrrrqqo.',
+      '.oTTwTttttrrrqqo',
+      '.oGGYGGGGGGgggqo',
+      '.oTTTttttrrrrqqo',
+      '.otTttttrrrrrqqo',
+      '..otttttrrrrqqo.',
+      '...ottttrrrqqo..',
+      '....ootrrrqoo...',
+      '......oooooo....',
       '................',
     ],
     decals: ['................', '................', '................', '................', '................', '................', '................', '.........c......', '..........c.....', '................', '................', '................', '................', '................', '................', '................'],
@@ -1242,18 +1261,18 @@ const PROPS = [
   { // a knight statue on a plinth (hangs over the tile behind)
     name: 'statue',
     rows: [
-      '.....oooo.......',
-      '....o4443o......',
-      '....o4oo3o..o...',
-      '....o4333o.o4o..',
-      '...oo4332ooo3o..',
-      '..o4o44332o32o..',
-      '..o43o4332o32o..',
-      '..o43o3322o2o...',
-      '...oo433222oo...',
-      '....o43o322o....',
-      '....o43o32o.....',
-      '...oo32o22oo....',
+      '......oooo......',
+      '.....o4433o.....',
+      '.....o4oo3o.....',
+      '.....o4332o.....',
+      '...ooo4322ooo...',
+      '..o44333332222o.',
+      '..o43o3444o321o.',
+      '..o43o33433o21o.',
+      '..oo4o32422o1oo.',
+      '....o432421o....',
+      '....o432421o....',
+      '...oo32o4o21o...',
       '.oooooooooooooo.',
       '.o444444444443o.',
       '.o333333333332o.',

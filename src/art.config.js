@@ -26,13 +26,13 @@ export const TILE_PX = TILE; // 32; a tile is 16x16 native pixels at SCALE 2
 //   decals that live in one theme only: moss, grass, pebble (fantasy); crack, blood, web, skull (gothic)
 export const PALETTE = {
   base: {
-    ink: '#140f1c', // outline of every sprite
     white: '#f6f1e4',
     black: '#07060a',
     shadow: '#05030a66', // soft shadow: under creatures and in the lee of walls
     shadow2: '#05030a38', // the fading edge of a shadow
   },
   fantasy: {
+    ink: '#140f1c', // outline of every sprite (blacker in gothic, so outlines hold on the dark floor)
     // ----- creature extras -----
     eyeW: '#f6f1e4', eyeP: '#1e1630', // eye white and pupil (gothic: a red glow with a hot core)
     sclera1: '#c8bca8', sclera2: '#fff6e4', iris1: '#1a6a74', iris2: '#46c4b4', // the gazer's great eye
@@ -49,7 +49,7 @@ export const PALETTE = {
     swarmerB1: '#2a1a28', swarmerB2: '#88b8dc', swarmerB3: '#d8f0ffa8', // stripes, wing edge, wing
     tank1: '#28101c', tank2: '#521a28', tank3: '#823030', tank4: '#b0503c', tank5: '#da8a60',
     tankB1: '#2a2d3e', tankB2: '#555c74', tankB3: '#9aa4bc', // armour plates
-    summoner1: '#180c30', summoner2: '#30185a', summoner3: '#52288c', summoner4: '#7c42c2', summoner5: '#b884f4',
+    summoner1: '#1c0e38', summoner2: '#401c7c', summoner3: '#6034a6', summoner4: '#8e58dc', summoner5: '#c49aff',
     summonerB1: '#1a3a3a', summonerB2: '#2e9a6a', summonerB3: '#9cf0b0', // the hood's shade and the green witchfire
     boss1: '#1a1834', boss2: '#333866', boss3: '#55629a', boss4: '#889ccc', boss5: '#d4e2ff',
     bossB1: '#360c28', bossB2: '#781a3a', bossB3: '#b8344a', // cape
@@ -99,21 +99,22 @@ export const PALETTE = {
     flashHurt: '#ff6a6a', hudText: '#ffffff',
   },
   gothic: {
+    ink: '#040208',
     eyeW: '#ff2e3a', eyeP: '#ffe0b0',
     sclera1: '#9a9068', sclera2: '#d8cc98', iris1: '#9a0c1c', iris2: '#ff3a44',
     accent: '#c8d0dc',
     skin1: '#4e4252', skin2: '#8e8090', skin3: '#cac0c4',
-    player1: '#0c1820', player2: '#16303a', player3: '#28525a', player4: '#468486', player5: '#9ad0c6',
+    player1: '#0e1c26', player2: '#1e4048', player3: '#306c70', player4: '#56a29e', player5: '#a8e0d2',
     playerB1: '#1a1418', playerB2: '#3a2c2c', playerB3: '#62504a',
-    chaser1: '#16060e', chaser2: '#420e1c', chaser3: '#78182a', chaser4: '#b02838', chaser5: '#ec6470',
+    chaser1: '#1c0716', chaser2: '#561232', chaser3: '#8c1e48', chaser4: '#c0345e', chaser5: '#ee7092',
     chaserB1: '#3e3a3a', chaserB2: '#8a8480', chaserB3: '#d4ccc0',
-    shooter1: '#1e1016', shooter2: '#4a281e', shooter3: '#7e4628', shooter4: '#b4703a', shooter5: '#e6ae6c',
+    shooter1: '#221218', shooter2: '#5e3222', shooter3: '#9a5a30', shooter4: '#c88a48', shooter5: '#eec27e',
     shooterB1: '#24101e', shooterB2: '#542642', shooterB3: '#8c4e70',
     swarmer1: '#1a180a', swarmer2: '#46421a', swarmer3: '#7c782a', swarmer4: '#aca644', swarmer5: '#dcd884',
     swarmerB1: '#100c12', swarmerB2: '#6a6480', swarmerB3: '#b0a8c070',
-    tank1: '#12060c', tank2: '#2e0e18', tank3: '#501a26', tank4: '#7c2e36', tank5: '#ae5c58',
-    tankB1: '#121218', tankB2: '#34364a', tankB3: '#6e7286',
-    summoner1: '#0c0818', summoner2: '#1e1238', summoner3: '#3a2266', summoner4: '#623c9e', summoner5: '#a27ce0',
+    tank1: '#14060e', tank2: '#3e1220', tank3: '#682234', tank4: '#9a3a42', tank5: '#c46a62',
+    tankB1: '#1a1a26', tankB2: '#4c4e68', tankB3: '#9094ae',
+    summoner1: '#0e0a1e', summoner2: '#2e1a58', summoner3: '#4e2e8a', summoner4: '#7a50c0', summoner5: '#b290f0',
     summonerB1: '#0e1a22', summonerB2: '#2aa894', summonerB3: '#b0fff0',
     boss1: '#120e16', boss2: '#2c2632', boss3: '#4e4656', boss4: '#827888', boss5: '#d0c8d4',
     bossB1: '#16060e', bossB2: '#3a0e1e', bossB3: '#66182e',
