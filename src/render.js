@@ -119,6 +119,7 @@ export const KIND_KEYS = [
   ...[0, 1].flatMap((v) => [0, 1, 2, 3].map((m) => `tile:wallFace${v}_${m}`)), // 11..18: variant * 4 + side mask
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((m) => `tile:wallTop${m}`), // 19..26: side mask
 ];
+const RUBBLE = OBSTACLE_NAMES.indexOf('rubble');
 const K = {
   floor: 0, floorShade: 4, cover: 5, face: 5 + OBSTACLE_NAMES.length, top: 13 + OBSTACLE_NAMES.length,
 };
@@ -130,8 +131,11 @@ const hash2 = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
 // Tile kind (an index into KIND_KEYS) for every cell of a w x h map. `wall(x, y)` must count out of bounds as wall.
 export function computeKinds(wall, w, h, rooms) {
   const cover = new Uint8Array(w * h);
+  const inRoom = new Uint8Array(w * h);
   for (const r of rooms ?? []) {
-    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (wall(x, y)) cover[y * w + x] = 1;
+    for (let y = r.y; y < r.y + r.h; y++) {
+      for (let x = r.x; x < r.x + r.w; x++) { inRoom[y * w + x] = 1; if (wall(x, y)) cover[y * w + x] = 1; }
+    }
   }
   // Each connected block of cover is one kind of obstacle (stone, barrel, rubble, books, altar, tomb),
   // chosen by a hash of its first cell, so a row of tiles reads as one long bookshelf or a stack of barrels.
@@ -140,20 +144,27 @@ export function computeKinds(wall, w, h, rooms) {
   for (let y0 = 0; y0 < h; y0++) {
     for (let x0 = 0; x0 < w; x0++) {
       if (!cover[y0 * w + x0] || kindOf[y0 * w + x0] >= 0) continue;
-      const kind = (hash2(x0, y0) >>> 5) % OBSTACLE_NAMES.length;
-      kindOf[y0 * w + x0] = kind;
+      const cells = [];
+      let touchesWall = false; // standing against a wall, as opposed to free in the room
+      kindOf[y0 * w + x0] = 0;
       stack.push(x0, y0);
       while (stack.length) {
         const cy = stack.pop();
         const cx = stack.pop();
+        cells.push(cy * w + cx);
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = cx + dx;
           const ny = cy + dy;
+          // against a wall, or on the room's edge (where a doorway may open instead of wall)
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || !inRoom[ny * w + nx]) touchesWall = true;
           if (nx < 0 || ny < 0 || nx >= w || ny >= h || !cover[ny * w + nx] || kindOf[ny * w + nx] >= 0) continue;
-          kindOf[ny * w + nx] = kind;
+          kindOf[ny * w + nx] = 0;
           stack.push(nx, ny);
         }
       }
+      // Free-standing clutter is rubble; clutter against a wall is any of the kinds.
+      const kind = touchesWall ? (hash2(x0, y0) >>> 5) % OBSTACLE_NAMES.length : RUBBLE;
+      for (const c of cells) kindOf[c] = kind;
     }
   }
   const out = new Uint8Array(w * h);
@@ -161,7 +172,7 @@ export function computeKinds(wall, w, h, rooms) {
     for (let x = 0; x < w; x++) {
       const hs = hash2(x, y);
       let k;
-      if (!wall(x, y)) k = wall(x, y - 1) ? K.floorShade : K.floor + (hs % 4);
+      if (!wall(x, y)) k = wall(x, y - 1) && !cover[(y - 1) * w + x] ? K.floorShade : K.floor + (hs % 4); // clutter casts no shadow
       else if (cover[y * w + x]) k = K.cover + kindOf[y * w + x];
       else if (!wall(x, y + 1)) k = K.face + ((hs >>> 3) % 2) * 4 + (wall(x - 1, y) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2);
       else k = K.top + (wall(x, y - 1) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2) + (wall(x - 1, y) ? 0 : 4);

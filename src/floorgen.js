@@ -256,9 +256,9 @@ function pickStyle(rng) {
   return FLOOR.styles[FLOOR.styles.length - 1];
 }
 
-// Scatter cover blocks in a room. A block is either flush against a room wall or at least two
-// tiles from it (a 1-tile gap would make a slot enemies snag in), keeps two tiles from other
-// blocks, and stays off the corridor lanes and the spawn and exit tiles.
+// Scatter clutter in a room. Most pieces sit flush against a room wall; a few (FLOOR.middleChance)
+// stand free, at least two tiles from every wall (a 1-tile gap would make a slot enemies snag in).
+// Pieces keep two tiles from each other and stay off the corridor lanes and the spawn and exit tiles.
 function placeCover(rng, grid, room, reserved, ob) {
   const style = pickStyle(rng);
   room.style = style.name;
@@ -267,11 +267,20 @@ function placeCover(rng, grid, room, reserved, ob) {
   const budget = Math.floor(room.w * room.h * FLOOR.maxClutter * 0.8); // stay under the clutter gate
   const gapOk = (g) => g === 0 || g >= 2;
   let placed = 0;
-  for (let tries = 0; tries < 80 && placed < target; tries++) {
-    const [sw, sh] = rng.pick(FLOOR.shapes);
+  for (let tries = 0; tries < 120 && placed < target; tries++) {
+    const free = rng.chance(FLOOR.middleChance);
+    const [sw, sh] = rng.pick(free ? FLOOR.middleShapes : FLOOR.wallShapes);
     if (sw > room.w - 4 || sh > room.h - 4 || placed + sw * sh > budget) continue;
-    const x = rng.range(room.x, room.x + room.w - sw);
-    const y = rng.range(room.y, room.y + room.h - sh);
+    let x;
+    let y;
+    if (free) {
+      x = rng.range(room.x + 2, room.x + room.w - sw - 2);
+      y = rng.range(room.y + 2, room.y + room.h - sh - 2);
+    } else { // flush against one side, anywhere along it
+      const side = rng.int(4);
+      x = side === 2 ? room.x : (side === 3 ? room.x + room.w - sw : rng.range(room.x, room.x + room.w - sw));
+      y = side === 0 ? room.y : (side === 1 ? room.y + room.h - sh : rng.range(room.y, room.y + room.h - sh));
+    }
     if (!gapOk(x - room.x) || !gapOk(room.x + room.w - (x + sw))) continue;
     if (!gapOk(y - room.y) || !gapOk(room.y + room.h - (y + sh))) continue;
     let ok = true;

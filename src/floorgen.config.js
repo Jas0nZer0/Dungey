@@ -18,12 +18,17 @@ export const FLOOR = {
   // Cover. Obstacles keep a 2-tile margin from room walls and from each other, so cover never
   // creates a 1-wide slot or an alcove. Density is the share of room area covered.
   styles: [
-    { name: 'open', weight: 0.08, density: 0 },
-    { name: 'sparse', weight: 0.3, density: 0.08 },
-    { name: 'normal', weight: 0.36, density: 0.14 },
-    { name: 'dense', weight: 0.2, density: 0.2 },
+    { name: 'open', weight: 0.1, density: 0 },
+    { name: 'sparse', weight: 0.4, density: 0.035 },
+    { name: 'normal', weight: 0.35, density: 0.06 },
+    { name: 'dense', weight: 0.15, density: 0.09 },
   ],
-  shapes: [[1, 1], [2, 2], [3, 1], [1, 3], [4, 1], [1, 4], [3, 2], [2, 3], [3, 3], [4, 2], [2, 4], [5, 1], [1, 5], [4, 3], [3, 4]],
+  // Clutter is small and mostly against the walls. Pieces against a wall come from wallShapes;
+  // `middleChance` of the pieces stand free in the room (at least 2 tiles from every wall) and use
+  // the smaller middleShapes. The renderer draws every free-standing piece as rubble.
+  wallShapes: [[1, 1], [2, 1], [1, 2], [2, 2], [3, 1], [1, 3]],
+  middleShapes: [[1, 1], [2, 1], [1, 2]],
+  middleChance: 0.2,
   // Quality gate (the measurable proxy for "cover and open fire lanes"). A generated layout
   // that misses it is thrown away and regenerated from the next attempt seed.
   laneMin: 7, // a "fire lane" is this many floor tiles in a straight row or column inside a room

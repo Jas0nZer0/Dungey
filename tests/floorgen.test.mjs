@@ -427,3 +427,53 @@ test('ceiling rule: every wall with floor to its south has a wall tile north of 
   }
   assert.ok(faces > 10000, `the rule was exercised (${faces} wall faces)`);
 });
+
+// ---------- clutter layout (M7 review): small, mostly against walls ----------
+
+test('clutter is small, sparse and mostly against walls; free-standing pieces keep 2 tiles from every wall', () => {
+  let area = 0; let cov = 0; let pieces = 0; let flush = 0; let free = 0; let biggest = 0;
+  for (let s = 0; s < 150; s++) {
+    const f = generateFloor(floorSeed(s * 17 + 3, 1));
+    const wall = (x, y) => (f.tiles[y]?.[x] ?? '#') === '#';
+    const cover = new Set();
+    const inRect = new Set();
+    for (const r of f.rooms) {
+      area += r.w * r.h;
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { inRect.add(y * 1000 + x); if (wall(x, y)) { cover.add(y * 1000 + x); cov++; } }
+    }
+    const seen = new Set();
+    for (const k of cover) {
+      if (seen.has(k)) continue;
+      const stack = [k];
+      seen.add(k);
+      const cells = [];
+      let touches = false;
+      while (stack.length) {
+        const c = stack.pop();
+        cells.push(c);
+        const x = c % 1000; const y = (c - x) / 1000;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nk = (y + dy) * 1000 + x + dx;
+          if (cover.has(nk)) { if (!seen.has(nk)) { seen.add(nk); stack.push(nk); } } else if (!inRect.has(nk)) touches = true; // a wall, or the room edge at a doorway
+        }
+      }
+      pieces++;
+      biggest = Math.max(biggest, cells.length);
+      if (touches) flush++;
+      else {
+        free++;
+        assert.ok(cells.length <= 2, `a free-standing piece has at most 2 tiles (${cells.length})`);
+        // every tile of a free piece is at least 2 tiles from any real wall
+        for (const c of cells) {
+          const x = c % 1000; const y = (c - x) / 1000;
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (wall(x + dx, y + dy) && !cover.has((y + dy) * 1000 + x + dx)) assert.fail(`free piece at ${x},${y} is within 2 tiles of a wall`);
+        }
+      }
+    }
+  }
+  console.log(`# clutter: ${(100 * cov / area).toFixed(1)}% of room floor, ${pieces} pieces, ${(100 * flush / pieces).toFixed(0)}% against walls, largest piece ${biggest} tiles`);
+  assert.ok(cov / area <= 0.07, `clutter share ${cov / area}`);
+  assert.ok(flush / pieces >= 0.75, `against-wall share ${flush / pieces}`);
+  assert.ok(free > 0, 'some clutter stands free in the room');
+  assert.ok(biggest <= 6, `largest piece ${biggest}`);
+});

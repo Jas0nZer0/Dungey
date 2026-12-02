@@ -417,7 +417,7 @@ const COVER = [
   'o11111111111111o',
   'o11111111111111o',
   'oooooooooooooooo',
-  '.ssssssssssssss.',
+  '................',
 ];
 
 const STAIR_LEGEND = { o: 'ink', 1: 'stair1', 2: 'stair2', 3: 'stair3', l: 'stairLock', a: 'glow1', b: 'glow2', c: 'glow3', g: 'crack', h: 'blood', n: 'bone' };
@@ -465,32 +465,32 @@ const OBJ_LEGEND = {
 const OBSTACLES = [
   { // a block of masonry
     name: 'block',
-    rows: ['........', '.ooooooo', '.o444444', '.o433333', '.o433333', '.o433333', '.oo22222', '.o222221', '.o222221', '.o111111', '.o222212', '.o222212', '.o111111', '.o111111', '.ooooooo', '.sssssss'],
+    rows: ['........', '.ooooooo', '.o444444', '.o433333', '.o433333', '.o433333', '.oo22222', '.o222221', '.o222221', '.o111111', '.o222212', '.o222212', '.o111111', '.o111111', '.ooooooo', '........'],
     deco: [[3, 3, 'm'], [4, 3, 'm'], [3, 4, 'm'], [10, 10, 'g'], [11, 11, 'g'], [12, 12, 'g'], [11, 3, 'n'], [12, 4, 'h'], [6, 9, 'h']],
   },
   { // a barrel with iron hoops
     name: 'barrel',
-    rows: ['........', '....oooo', '..ooqrtt', '.oqrrrtt', '.oxxxxxx', 'oqrrrrtt', 'oqrrrrtt', 'oqrrrrtt', 'oqrrrrtt', 'oxxxxxxx', '.oqrrrtt', '.oqrrrtt', '.oxxxxxx', '..ooqrtt', '....oooo', '.sssssss'],
+    rows: ['........', '....oooo', '..ooqrtt', '.oqrrrtt', '.oxxxxxx', 'oqrrrrtt', 'oqrrrrtt', 'oqrrrrtt', 'oqrrrrtt', 'oxxxxxxx', '.oqrrrtt', '.oqrrrtt', '.oxxxxxx', '..ooqrtt', '....oooo', '........'],
     deco: [[4, 6, 'g'], [4, 7, 'g'], [10, 8, 'h'], [10, 9, 'h'], [6, 3, 'm'], [11, 11, 'n']],
   },
   { // a heap of rubble
     name: 'rubble',
-    rows: ['........', '....oooo', '..oo4433', '.o444333', '.o433322', 'oo333222', 'o3333222', 'o3322221', 'o2222111', 'oo222111', '.o111111', '.oo11111', '..oooooo', '........', '........', '.sssssss'],
+    rows: ['........', '....oooo', '..oo4433', '.o444333', '.o433322', 'oo333222', 'o3333222', 'o3322221', 'o2222111', 'oo222111', '.o111111', '.oo11111', '..oooooo', '........', '........', '........'],
     deco: [[3, 4, 'm'], [4, 4, 'm'], [3, 5, 'm'], [4, 7, 'g'], [11, 6, 'g'], [10, 8, 'n'], [9, 9, 'n'], [12, 7, 'h']],
   },
   { // a bookshelf
     name: 'books',
-    rows: ['........', '.ooooooo', '.oqqqqqq', '.oRRBGRR', '.oRRBGBR', '.oRRBGBR', '.oqqqqqq', '.oGGRBBG', '.oGRRBBG', '.oGRRBBG', '.oqqqqqq', '.oBBGRRB', '.oBGGRRB', '.oqqqqqq', '.ooooooo', '.sssssss'],
+    rows: ['........', '.ooooooo', '.oqqqqqq', '.oRRBGRR', '.oRRBGBR', '.oRRBGBR', '.oqqqqqq', '.oGGRBBG', '.oGRRBBG', '.oGRRBBG', '.oqqqqqq', '.oBBGRRB', '.oBGGRRB', '.oqqqqqq', '.ooooooo', '........'],
     deco: [[3, 3, 'm'], [4, 11, 'g'], [5, 12, 'g'], [12, 4, 'n'], [11, 8, 'h'], [10, 9, 'h']],
   },
   { // an altar with two candles
     name: 'altar',
-    rows: ['........', '.....F..', '.....f..', '.....W..', '.ooooooo', '.o444444', '.o433333', '.o433333', '.oo22222', '.o222222', '.o211111', '.o211111', '.o111111', '.ooooooo', '........', '.sssssss'],
+    rows: ['........', '.....F..', '.....f..', '.....W..', '.ooooooo', '.o444444', '.o433333', '.o433333', '.oo22222', '.o222222', '.o211111', '.o211111', '.o111111', '.ooooooo', '........', '........'],
     deco: [[3, 6, 'm'], [4, 6, 'm'], [11, 7, 'g'], [12, 8, 'g'], [8, 6, 'h'], [9, 7, 'h'], [8, 7, 'h'], [4, 11, 'n']],
   },
   { // a stone tomb with a carved cross
     name: 'tomb',
-    rows: ['........', '.ooooooo', '.o333334', '.o333334', '.o222224', '.o222444', '.o222224', '.o222224', '.o222224', '.o111114', '.o111114', '.o111111', '.ooooooo', '.o111111', '.ooooooo', '.sssssss'],
+    rows: ['........', '.ooooooo', '.o333334', '.o333334', '.o222224', '.o222444', '.o222224', '.o222224', '.o222224', '.o111114', '.o111114', '.o111111', '.ooooooo', '.o111111', '.ooooooo', '........'],
     deco: [[3, 3, 'm'], [4, 3, 'm'], [3, 4, 'm'], [11, 8, 'g'], [12, 9, 'g'], [4, 9, 'h'], [5, 10, 'h'], [10, 6, 'n']],
   },
 ];
