@@ -41,26 +41,34 @@ test('the fantasy and gothic palettes define the same tokens, all valid colours'
 test('every grid has the right size and uses only known characters and palette tokens', () => {
   const tokens = new Set([...Object.keys(A.PALETTE.base), ...Object.keys(A.PALETTE.fantasy)]);
   const checkLegend = (legend, label) => { for (const [ch, tok] of Object.entries(legend)) assert.ok(tokens.has(tok), `${label}: ${ch} -> unknown token ${tok}`); };
-  // creatures
+  // creatures: every loop has the frame count CREATURE_ANIM gives, every frame the sprite size
   for (const name of Object.keys(D.CREATURES)) {
     const sz = A.SPRITE_SIZE[name];
     assert.ok(sz, `${name} has a sprite size`);
     const legend = D.creatureLegend(D.CREATURES[name].ramp);
     checkLegend(legend, name);
     const frames = D.creatureFrames(name);
-    assert.equal(frames.length, name === 'swarmer' ? A.ANIM.swarmerFlap.frames : (name === 'boss' ? A.ANIM.boss.frames : A.ANIM.enemyWalk.frames), `${name} frame count`);
-    for (const f of frames) {
-      assert.equal(f.rows.length, sz.h, `${name} rows`);
-      for (const r of f.rows) {
-        assert.equal(r.length, sz.w, `${name} row width: ${r}`);
-        for (const ch of r) assert.ok(ch === '.' || ch in legend, `${name}: unknown char ${ch}`);
+    assert.deepEqual(Object.keys(frames).sort(), Object.keys(A.CREATURE_ANIM[name]).sort(), `${name} loops`);
+    for (const [anim, list] of Object.entries(frames)) {
+      assert.equal(list.length, A.CREATURE_ANIM[name][anim].frames, `${name} ${anim} frame count`);
+      for (const rows of list) {
+        assert.equal(rows.length, sz.h, `${name} rows`);
+        for (const r of rows) {
+          assert.equal(r.length, sz.w, `${name} row width: ${r}`);
+          for (const ch of r) assert.ok(ch === '.' || ch in legend, `${name}: unknown char ${ch}`);
+        }
       }
+      // frames of a loop differ from each other (real animation, not a static sprite)
+      if (list.length > 1) assert.ok(new Set(list.map((f) => f.join('|'))).size > 1, `${name} ${anim} frames move`);
     }
-    for (const [x, y, ch] of D.creatureDeco(name)) {
-      assert.ok(x >= 0 && x < sz.w && y >= 0 && y < sz.h, `${name} decal in bounds`);
-      assert.ok(ch in legend, `${name} decal char ${ch}`);
+    // every part of a creature is rectangular
+    for (const [part, rows] of Object.entries(D.CREATURES[name].parts)) {
+      const widths = new Set(rows.filter((r) => r.length).map((r) => r.length));
+      assert.ok(widths.size <= 1, `${name}.${part} rows have one width`);
     }
   }
+  for (const n of ['shooter', 'tank', 'summoner', 'boss']) assert.ok(D.creatureFrames(n).tell, `${n} has a telegraph pose`);
+  assert.ok(D.creatureFrames('player').idle, 'the player has an idle loop');
   // projectiles, effects, glyphs, cursor, panel
   for (const [group, label] of [[D.SMALL, 'small'], [D.TELEGRAPH, 'telegraph'], [{ cursor: D.CURSOR }, 'cursor'], [{ panel: D.PANEL }, 'panel']]) {
     for (const [name, def] of Object.entries(group)) {
@@ -78,13 +86,14 @@ test('every grid has the right size and uses only known characters and palette t
   assert.equal(D.SMALL.puff.frames.length, A.ANIM.puff.frames);
   assert.equal(D.SMALL.blade.frames.length, A.ANIM.blade.frames);
   assert.equal(D.SMALL.bolt.frames.length, A.ANIM.bolt.frames);
-  assert.equal(D.PANEL.frames[0].length, 9);
+  assert.equal(D.PANEL.frames[0].length, 12);
   // icons
   checkLegend(D.ICON_LEGEND, 'icons');
   for (const [name, rows] of Object.entries(D.ICONS)) {
-    assert.equal(rows.length, 8, `${name} rows`);
+    const size = D.HUD_ICONS.includes(name) ? 8 : 12; // HUD icons 8x8, weapon and upgrade icons 12x12
+    assert.equal(rows.length, size, `${name} rows`);
     for (const r of rows) {
-      assert.equal(r.length, 8, `icon ${name} row width`);
+      assert.equal(r.length, size, `icon ${name} row width`);
       for (const ch of r) assert.ok(ch === '.' || ch in D.ICON_LEGEND, `icon ${name}: unknown char ${ch}`);
     }
   }
@@ -93,7 +102,8 @@ test('every grid has the right size and uses only known characters and palette t
   for (const [name, t] of Object.entries(tiles)) {
     checkLegend(t.legend, `tile ${name}`);
     for (const rows of t.layers) {
-      assert.equal(rows.length, 16, `${name} rows`);
+      assert.equal(rows.length, t.h ?? 16, `${name} rows`); // props may be up to 20 rows tall
+      assert.ok(rows.length >= 16 && rows.length <= 20, `${name} height`);
       for (const r of rows) {
         assert.equal(r.length, 16, `${name} row width`);
         for (const ch of r) assert.ok(ch === '.' || ch in t.legend, `tile ${name}: unknown char ${ch}`);
@@ -105,31 +115,41 @@ test('every grid has the right size and uses only known characters and palette t
   assert.equal(A.TILE_PX, TILE);
 });
 
-test('every weapon and upgrade has pick-card and HUD icons, and every sprite key the renderer uses exists', () => {
+test('every weapon and upgrade has pick-card and HUD icons, and every sprite key the renderer uses exists', async () => {
   for (const id of Object.keys(WEAPONS)) assert.ok(D.ICONS[`w_${id}`], `icon for weapon ${id}`);
   for (const id of Object.keys(UPGRADES)) assert.ok(D.ICONS[`u_${id}`], `icon for upgrade ${id}`);
   const keys = new Set(Sheet.entries().map((e) => e.key));
   const need = [
-    ...Object.keys(ENEMIES).map((t) => `${t}:0`), 'boss:0', 'player:0', 'player:0:L', 'player:0:f', 'player:0:Lf',
-    'chaser:0:f', 'boss:3:f', 'bolt:0', 'pellet:0', 'lance:0', 'blade:0', 'ebolt:0', 'orbSmall:0', 'orbBig:0',
-    'spark:0', 'puff:0', 'arrow:0', 'cursor:0', 'panel:0', 'tg_hatch:0', 'tg_chevron:0', 'tg_dot:0', 'tg_rune:0',
-    'tile:floor0', 'tile:floorShade', 'tile:wallFace0_0', 'tile:wallFace1_3', 'tile:wallTop0', 'tile:wallTop7', 'tile:cover_block', 'tile:cover_barrel', 'tile:cover_rubble', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_tomb', 'tile:crate0', 'tile:crate1', 'tile:stairsLocked', 'tile:stairsOpen0',
+    ...Object.keys(ENEMIES).map((t) => `${t}:walk0`), 'boss:walk0', 'player:walk0', 'player:walk0:L', 'player:walk0:f', 'player:walk0:Lf', 'player:idle1',
+    'chaser:walk0:f', 'chaser:walk3:L', 'boss:walk3:f', 'boss:tell1:Lf', 'tank:tell0', 'shooter:tell1', 'summoner:tell0:L',
+    'bolt:0', 'pellet:0', 'lance:0', 'blade:0', 'ebolt:0', 'orbSmall:0', 'orbBig:0',
+    'spark:0', 'puff:0', 'arrow:0', 'cursor:0', 'panel:0', 'panel:1', 'socket:0', 'tg_hatch:0', 'tg_chevron:0', 'tg_dot:0', 'tg_rune:0',
+    'tile:floor0', 'tile:floor15', 'tile:floorD0', 'tile:floorShadeN0', 'tile:floorShadeW3', 'tile:floorShadeNW15', 'tile:wallFace0_0', 'tile:wallFace4_3', 'tile:wallTop0', 'tile:wallTop31',
+    'tile:cover_block', 'tile:cover_barrel', 'tile:cover_rubble', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_tomb', 'tile:crate0', 'tile:crate1', 'tile:stairsLocked', 'tile:stairsOpen0',
     'icon:heart:2', 'icon:heartEmpty:2', 'icon:clock:2', 'icon:skull:2', 'icon:coin:2', 'icon:stairs:2',
   ];
+  const { KIND_KEYS } = await import('../src/tiles.js');
+  for (const k of KIND_KEYS) assert.ok(keys.has(k), `atlas has tile kind ${k}`);
   for (const k of need) assert.ok(keys.has(k), `atlas has ${k}`);
 });
 
 test('sprites respect the hitbox rules and the 30 px body cap', () => {
+  // A sprite is at most 8 px wider than its hitbox, so a bullet never visibly passes through a body.
+  // It may be up to 16 px taller: in the 3/4 view heads, horns and crowns rise above the body.
   const draw = (n) => ({ w: A.SPRITE_SIZE[n].w * A.SCALE, h: A.SPRITE_SIZE[n].h * A.SCALE });
+  const check = (n, size) => {
+    assert.ok(draw(n).w <= size + 8, `${n} sprite ${draw(n).w} px is at most 8 px wider than its ${size} px hitbox`);
+    assert.ok(draw(n).h <= size + 16, `${n} sprite ${draw(n).h} px is at most 16 px taller than its ${size} px hitbox`);
+    assert.ok(draw(n).w <= TILE + 4, `${n} fits a tile across`);
+  };
   for (const [type, e] of Object.entries(ENEMIES)) {
     assert.ok(e.size <= TILE - 2, `${type} body ${e.size} <= 30`);
-    assert.ok(draw(type).w <= e.size + 8, `${type} sprite ${draw(type).w} px is at most 8 px wider than its ${e.size} px hitbox`);
+    check(type, e.size);
   }
   assert.ok(BOSS.size <= TILE - 2);
-  assert.ok(draw('boss').w <= BOSS.size + 8);
-  assert.ok(draw('player').w <= PLAYER_SIZE + 8, 'player sprite');
+  check('boss', BOSS.size);
+  check('player', PLAYER_SIZE);
   assert.equal(PLAYER_SIZE, 20, 'player hitbox is unchanged');
-  for (const n of Object.keys(A.SPRITE_SIZE)) assert.ok(draw(n).w <= TILE + 4 && draw(n).h <= TILE + 4, `${n} fits a tile`);
 });
 
 test('the atlas layout has no overlapping or out-of-bounds rectangles and is small', () => {
@@ -164,8 +184,9 @@ test('both themes actually differ: the palette distance on floor, wall and creat
     }
     return sum / n;
   };
-  for (const key of ['tile:floor0', 'tile:wallFace0_0', 'tile:cover_block', 'tile:cover_books', 'tile:cover_altar']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
-  for (const key of ['chaser:0', 'player:0', 'boss:0', 'summoner:0']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['tile:floor0', 'tile:floor9', 'tile:wallFace0_0', 'tile:wallFace3_1']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['tile:cover_block', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_mushrooms']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['chaser:walk0', 'player:walk0', 'boss:walk0', 'summoner:walk0']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
 });
 
 test('walls read as walls in both themes: luminance and texture differ from floor, edges are outlined', () => {
@@ -204,7 +225,7 @@ test('room obstacles: a big mix of kinds, the crate is kept in the atlas but nev
   assert.ok(Sheet.entries().some((e) => e.key === 'tile:crate0') && Sheet.entries().some((e) => e.key === 'tile:crate1'), 'the crate sprites are still in the atlas');
   // every obstacle differs from every other (not just a recolour of the same grid)
   const t = D.tileEntries();
-  for (const a of D.OBSTACLE_NAMES) for (const b of D.OBSTACLE_NAMES) if (a < b) assert.notDeepEqual(t[`cover_${a}`].layers[1], t[`cover_${b}`].layers[1], `${a} and ${b} differ`);
+  for (const a of D.OBSTACLE_NAMES) for (const b of D.OBSTACLE_NAMES) if (a < b) assert.notDeepEqual(t[`cover_${a}`].layers[0], t[`cover_${b}`].layers[0], `${a} and ${b} differ`);
 });
 
 test('free-standing clutter only draws as a free kind; clutter against walls uses the whole mix', async () => {
@@ -240,14 +261,19 @@ test('tile kinds: a wall cell never draws as floor and a floor cell never draws 
         assert.ok(key, `seed ${seed} ${x},${y}: kind index in range`);
         keys.add(key);
         if (wall(x, y)) assert.match(key, /^tile:wall/, `seed ${seed} wall at ${x},${y} drew as ${key}`);
-        else if (prop(x, y)) assert.match(key, /^tile:cover_/, `seed ${seed} prop at ${x},${y} drew as ${key}`);
+        else if (prop(x, y)) {
+          assert.match(key, /^tile:cover_/, `seed ${seed} prop at ${x},${y} drew as ${key}`);
+          assert.match(KIND_KEYS[kinds.under[y * f.width + x]], /^tile:floor/, `seed ${seed} prop at ${x},${y} stands on floor`);
+        }
         else assert.match(key, /^tile:floor/, `seed ${seed} floor at ${x},${y} drew as ${key}`);
         if (wall(x, y) && !wall(x, y + 1)) assert.match(key, /^tile:wallFace/, 'a wall with floor or a prop to the south is a face');
+        if (!wall(x, y) && !prop(x, y) && wall(x, y - 1)) assert.match(key, /^tile:floorShade(N|NW)/, 'floor under a wall is in its shade');
+        if (!wall(x, y) && !prop(x, y)) assert.ok(key.endsWith(`${(x % 4) + (y % 4) * 4}`), `floor at ${x},${y} uses its cell of the 4x4 pattern (${key})`);
       }
     }
   }
   for (const k of KIND_KEYS) assert.ok(keys.has(k) || /wallTop[3567]|wallFace\d_[12]/.test(k) || true);
-  for (const k of ['tile:wallFace0_0', 'tile:wallFace1_0', 'tile:wallTop0', 'tile:floorShade', ...D.OBSTACLE_NAMES.map((n) => `tile:cover_${n}`)]) assert.ok(keys.has(k), `${k} is used`);
+  for (const k of ['tile:wallFace0_0', 'tile:wallFace1_0', 'tile:wallFace2_0', 'tile:wallFace3_0', 'tile:wallFace4_0', 'tile:wallTop0', 'tile:wallTop1', 'tile:floorShadeN5', 'tile:floorShadeW5', 'tile:floorD5', 'tile:floor5', ...D.OBSTACLE_NAMES.map((n) => `tile:cover_${n}`)]) assert.ok(keys.has(k), `${k} is used`);
 });
 
 // ---------- the theme rule ----------

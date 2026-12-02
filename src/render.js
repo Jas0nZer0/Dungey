@@ -3,7 +3,7 @@
 // purpose: HUD and card panel backgrounds, the XP and boss bars, full-screen dim and tint
 // overlays, the pause and death screens, and text (monospace). tests/art.test.mjs enforces that no
 // entity body is drawn with fillRect.
-import { TILE, VIEW_W, VIEW_H } from './config.js';
+import { TILE, VIEW_W, VIEW_H, PLAYER_SIZE } from './config.js';
 import { map, mapWidth, mapHeight } from './map.js';
 import { player } from './entities.js';
 import { camera } from './camera.js';
@@ -19,10 +19,10 @@ import { SYNERGIES } from './synergies.config.js';
 import { PICK } from './build.config.js';
 import { pickCardRects, cardAt } from './pickLayout.js';
 import {
-  SCALE, SPRITE_SIZE, ANIM, THEME, FLASH,
+  SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, THEME, FLASH,
 } from './art.config.js';
 import { createArt, levelOf } from './art/sheet.js';
-import { OBSTACLE_NAMES, FREE_OBSTACLES } from './art/data.js';
+import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
 import { currentBlend, themeSplit } from './theme.js';
 import { shakeOffset } from './shake.js';
 
@@ -80,11 +80,13 @@ function blitRot(key, cx, cy, angle, k = 1) {
 }
 const frameAt = (anim, offset = 0) => Math.floor(T * anim.fps + offset) % anim.frames;
 
-// A creature sprite. The atlas rect has one spare native row on top (for the bob), so the sprite
-// at rest is centred on (sx, sy) shifted up 2 px: feet land near the bottom of the hitbox.
+// A creature sprite, centred on sx with its feet 2 px below the bottom of the hitbox (the atlas rect
+// has one more native row under the feet for the ground shadow). Heads rise above the hitbox, as
+// the view is 3/4 from above.
+const BODY = { player: PLAYER_SIZE, boss: BOSS.size, ...Object.fromEntries(Object.entries(ENEMIES).map(([k, v]) => [k, v.size])) };
 function blitCreature(key, name, sx, sy) {
   const sz = SPRITE_SIZE[name];
-  blit(key, sx - (sz.w * SCALE) / 2, sy - (sz.h * SCALE) / 2 - SCALE - 2);
+  blit(key, sx - (sz.w * SCALE) / 2, sy + BODY[name] / 2 + 2 - sz.h * SCALE);
 }
 
 // Fit the canvas to the window, keeping 16:9. Use whole-number scale at 1x and above.
@@ -110,76 +112,13 @@ export function initRender() {
 }
 
 // ---------- tiles ----------
-// Each map cell gets a tile kind once per loaded map: floor variants (hash of position), floor in a
-// wall's shadow, wall face (floor to the south), wall top, wall top with a lit edge (floor to the
-// north), and cover (a wall tile inside a room rectangle). The cache holds indices into KIND_KEYS.
-export const KIND_KEYS = [
-  'tile:floor0', 'tile:floor1', 'tile:floor2', 'tile:floor3', 'tile:floorShade',
-  ...OBSTACLE_NAMES.map((n) => `tile:cover_${n}`), // 5..10: one kind of room obstacle each
-  ...[0, 1].flatMap((v) => [0, 1, 2, 3].map((m) => `tile:wallFace${v}_${m}`)), // 11..18: variant * 4 + side mask
-  ...[0, 1, 2, 3, 4, 5, 6, 7].map((m) => `tile:wallTop${m}`), // 19..26: side mask
-];
-const K = {
-  floor: 0, floorShade: 4, cover: 5, face: 5 + OBSTACLE_NAMES.length, top: 13 + OBSTACLE_NAMES.length,
-};
+// Tile kinds come from src/tiles.js (computed once per loaded map). Each cell is one drawImage; a
+// clutter cell draws its floor and then its prop, after the whole floor, so a tall prop can rise
+// over the tile behind it.
+export { KIND_KEYS, computeKinds };
 let kinds = null;
 let kindsFor = null;
-
-const hash2 = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0; // unsigned, so shifts of it must be >>> too
-
-// Tile kind (an index into KIND_KEYS) for every cell of a w x h map. `wall(x, y)` is true for '#' and out of
-// bounds; `prop(x, y)` is true for a clutter 'o'. Props are never walls, so walls, faces and ceilings are
-// computed from walls alone.
-export function computeKinds(wall, w, h, rooms, prop) {
-  const cover = new Uint8Array(w * h); // clutter props ('o'), separate from walls
-  const inRoom = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (prop(x, y)) cover[y * w + x] = 1;
-  for (const r of rooms ?? []) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) inRoom[y * w + x] = 1;
-  // Each connected block of cover is one kind of obstacle (stone, barrel, rubble, books, altar, tomb),
-  // chosen by a hash of its first cell, so a row of tiles reads as one long bookshelf or a stack of barrels.
-  const kindOf = new Int8Array(w * h).fill(-1);
-  const stack = [];
-  for (let y0 = 0; y0 < h; y0++) {
-    for (let x0 = 0; x0 < w; x0++) {
-      if (!cover[y0 * w + x0] || kindOf[y0 * w + x0] >= 0) continue;
-      const cells = [];
-      let touchesWall = false; // standing against a wall, as opposed to free in the room
-      kindOf[y0 * w + x0] = 0;
-      stack.push(x0, y0);
-      while (stack.length) {
-        const cy = stack.pop();
-        const cx = stack.pop();
-        cells.push(cy * w + cx);
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const nx = cx + dx;
-          const ny = cy + dy;
-          // against a wall, or on the room's edge (where a doorway may open instead of wall)
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h || !inRoom[ny * w + nx]) touchesWall = true;
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h || !cover[ny * w + nx] || kindOf[ny * w + nx] >= 0) continue;
-          kindOf[ny * w + nx] = 0;
-          stack.push(nx, ny);
-        }
-      }
-      // Clutter against a wall is any kind; a free-standing piece is small organic mess, rubble or an urn.
-      const hk = hash2(x0, y0) >>> 5;
-      const kind = touchesWall ? hk % OBSTACLE_NAMES.length : FREE_OBSTACLES[hk % FREE_OBSTACLES.length];
-      for (const c of cells) kindOf[c] = kind;
-    }
-  }
-  const out = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const hs = hash2(x, y);
-      let k;
-      if (prop(x, y)) k = K.cover + kindOf[y * w + x];
-      else if (!wall(x, y)) k = wall(x, y - 1) ? K.floorShade : K.floor + (hs % 4); // only real walls shade the floor
-      else if (!wall(x, y + 1)) k = K.face + ((hs >>> 3) % 2) * 4 + (wall(x - 1, y) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2);
-      else k = K.top + (wall(x, y - 1) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2) + (wall(x - 1, y) ? 0 : 4);
-      out[y * w + x] = k;
-    }
-  }
-  return out;
-}
+const propCells = [];
 
 function buildKinds() {
   return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#', mapWidth, mapHeight, game.layout.rooms, (x, y) => map[y]?.[x] === 'o');
@@ -197,13 +136,26 @@ function drawMap() {
   const x1 = Math.min(mapWidth - 1, Math.floor((camera.x + VIEW_W - 1) / TILE));
   const y1 = Math.min(mapHeight - 1, Math.floor((camera.y + VIEW_H - 1) / TILE));
   const img = S.canvas;
+  const under = kinds.under;
+  propCells.length = 0;
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
-      const r = R[KIND_KEYS[kinds[y * mapWidth + x]]];
+      const i = y * mapWidth + x;
+      let k = kinds[i];
+      if (isPropKind(k)) { propCells.push(i); k = under[i]; }
+      const r = R[KIND_KEYS[k]];
       ctx.drawImage(img, r.x, r.y, TILE, TILE, x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
     }
   }
   drawExit();
+  // props one row below the view can rise into it
+  if (y1 + 1 < mapHeight) for (let x = x0; x <= x1; x++) if (isPropKind(kinds[(y1 + 1) * mapWidth + x])) propCells.push((y1 + 1) * mapWidth + x);
+  for (const i of propCells) {
+    const r = R[KIND_KEYS[kinds[i]]];
+    const x = i % mapWidth;
+    const y = (i - x) / mapWidth;
+    ctx.drawImage(img, r.x, r.y, r.w, r.h, x * TILE - camera.x, (y + 1) * TILE - camera.y - r.h, r.w, r.h);
+  }
 }
 
 // The stairs down: iron-grilled while the boss lives, glowing once it is dead.
@@ -221,20 +173,21 @@ function drawPlayer() {
   const sx = Math.round(player.x - camera.x);
   const sy = Math.round(player.y - camera.y);
   const moving = Math.hypot(player.vx, player.vy) > 20;
-  const f = moving ? frameAt(ANIM.playerWalk) : frameAt(ANIM.playerIdle) * 2; // idle bobs between frames 0 and 2
+  const anim = moving ? 'walk' : 'idle';
+  const f = frameAt(CREATURE_ANIM.player[anim]);
   const blink = game.iframes > 0 && Math.floor(game.iframes * 20) % 2 === 0;
   const left = Math.cos(player.angle) < 0;
   const suffix = (left ? 'L' : '') + (blink ? 'f' : ''); // mirrored, hurt-blink
-  blitCreature(suffix ? `player:${f}:${suffix}` : `player:${f}`, 'player', sx, sy);
+  blitCreature(`player:${anim}${f}${suffix ? `:${suffix}` : ''}`, 'player', sx, sy);
   if (game.shield) { // Barrier ready: runes circle the player
     for (let i = 0; i < 8; i++) {
       const a = T * 2 + (i * Math.PI) / 4;
-      blitC(`tg_rune:${i % 2}`, sx + Math.cos(a) * 18, sy + Math.sin(a) * 18, 0.7);
+      blitC(`tg_rune:${i % 2}`, sx + Math.cos(a) * 18, sy + Math.sin(a) * 18);
     }
   }
   // Aim marker: a small spark where the shots leave.
   ctx.globalAlpha = 0.85;
-  blitC('tg_dot:0', sx + Math.cos(player.angle) * 24, sy + Math.sin(player.angle) * 24, 0.75);
+  blitC('tg_dot:0', sx + Math.cos(player.angle) * 24, sy + Math.sin(player.angle) * 24);
   ctx.globalAlpha = 1;
 }
 
@@ -248,7 +201,7 @@ function hatchPattern() {
 
 function dotLine(x, y, angle, len, alpha) {
   ctx.globalAlpha = alpha;
-  for (let d = 18; d <= len; d += 14) blitC('tg_dot:0', x + Math.cos(angle) * d, y + Math.sin(angle) * d, 0.75);
+  for (let d = 18; d <= len; d += 14) blitC('tg_dot:0', x + Math.cos(angle) * d, y + Math.sin(angle) * d);
   ctx.globalAlpha = 1;
 }
 
@@ -256,7 +209,7 @@ function runeRing(x, y, radius, n, alpha, spin = 0) {
   ctx.globalAlpha = alpha;
   for (let i = 0; i < n; i++) {
     const a = spin + (i * Math.PI * 2) / n;
-    blitC(`tg_rune:${i % 2}`, x + Math.cos(a) * radius, y + Math.sin(a) * radius, 0.8);
+    blitC(`tg_rune:${i % 2}`, x + Math.cos(a) * radius, y + Math.sin(a) * radius);
   }
   ctx.globalAlpha = 1;
 }
@@ -303,7 +256,7 @@ function drawTell(e) {
       ctx.fillStyle = hatchPattern();
       ctx.fillRect(0, -e.w / 2, len, e.w);
       ctx.globalAlpha = 0.4 + 0.5 * p;
-      for (let d = 20; d < len; d += 28) blitC('tg_chevron:0', d, 0, 1.5);
+      for (let d = 20; d < len; d += 28) blitC('tg_chevron:0', d, 0, 2);
       ctx.restore();
       break;
     }
@@ -316,6 +269,18 @@ function drawTell(e) {
 }
 
 // ---------- enemies and effects ----------
+// Enemies face the player, with a few pixels of dead zone so one standing right above or below the
+// player does not flicker. Render-only state, kept out of the entity.
+const facing = new WeakMap();
+function facesLeft(e) {
+  const dx = player.x - e.x;
+  let left = facing.get(e) ?? dx < 0;
+  if (dx < -4) left = true;
+  else if (dx > 4) left = false;
+  facing.set(e, left);
+  return left;
+}
+
 function drawEnemies() {
   for (const e of game.enemies) {
     const sx = Math.round(e.x - camera.x);
@@ -327,14 +292,17 @@ function drawEnemies() {
     const sx = Math.round(e.x - camera.x);
     const sy = Math.round(e.y - camera.y);
     if (sx < -40 || sx > VIEW_W + 40 || sy < -40 || sy > VIEW_H + 40) continue;
-    const anim = e.type === 'boss' ? ANIM.boss : (e.type === 'swarmer' ? ANIM.swarmerFlap : ANIM.enemyWalk);
-    const f = frameAt(anim, e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anim.frames);
+    const anims = CREATURE_ANIM[e.type];
+    const name = e.tell && anims.tell ? 'tell' : 'walk'; // the telegraph pose while an attack winds up
+    const f = frameAt(anims[name], e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anims[name].frames);
     const white = e.flash > 0 || e.invuln || (e.tell && Math.floor(e.stateT * 16) % 2 === 0); // blink while telegraphing
-    blitCreature(`${e.type}:${f}${white ? ':f' : ''}`, e.type, sx, sy);
+    const left = facesLeft(e);
+    const suffix = (left ? 'L' : '') + (white ? 'f' : '');
+    blitCreature(`${e.type}:${name}${f}${suffix ? `:${suffix}` : ''}`, e.type, sx, sy);
     if (e.type === 'boss' && e.phase === 2) { // enraged: embers circle the boss
       for (let i = 0; i < 6; i++) {
         const a = T * 3 + (i * Math.PI) / 3;
-        blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * 28, sy + Math.sin(a) * 28, 0.7);
+        blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * 28, sy + Math.sin(a) * 28);
       }
     }
   }
@@ -376,7 +344,7 @@ function drawEnemyProjectiles() {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
     if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20) continue;
-    blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, ((b.r + 2) * 2) / 12);
+    blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale((b.r + 2) * 2, 12));
   }
 }
 
@@ -426,6 +394,8 @@ function drawOrbs() {
   }
 }
 
+const wholeScale = (want, have) => Math.max(1, Math.round(want / have));
+
 // Weapon sprites by weapon colour (a projectile carries its weapon's colour).
 const SHOT_KEY = new Map(Object.entries(WEAPONS).map(([id, w]) => [w.color, id === 'scatter' ? 'pellet' : id]));
 
@@ -436,12 +406,14 @@ function drawProjectiles() {
     if (x < -30 || x > VIEW_W + 30 || y < -30 || y > VIEW_H + 30) continue;
     const r = b.r ?? 3;
     const kind = SHOT_KEY.get(b.color) ?? 'bolt';
-    if (kind === 'lance') blitRot(`lance:${frameAt(ANIM.bolt)}`, x, y, Math.atan2(b.vy, b.vx), (r * 2 + 2) / 10);
-    else if (kind === 'pellet') blitC(`pellet:${frameAt(ANIM.bolt)}`, x, y, (r * 2 + 2) / 8);
-    else blitC(`bolt:${frameAt(ANIM.bolt)}`, x, y, (r * 2 + 3) / 12);
+    // whole-number scales only, so pixels stay square: the default radius draws at x1 and a shot
+    // grown by the Heavy upgrade steps up to x2 or x3 near the size of its hitbox
+    if (kind === 'lance') blitRot(`lance:${frameAt(ANIM.bolt)}`, x, y, Math.atan2(b.vy, b.vx), wholeScale(r * 2 + 6, 20));
+    else if (kind === 'pellet') blitC(`pellet:${frameAt(ANIM.bolt)}`, x, y, wholeScale(r * 2 + 2, 8));
+    else blitC(`bolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale(r * 2 + 6, 12));
   }
   for (const bl of game.blades) { // orbit weapon
-    blitC(`blade:${frameAt(ANIM.blade)}`, Math.round(bl.x - camera.x), Math.round(bl.y - camera.y), (bl.r * 2) / 12);
+    blitC(`blade:${frameAt(ANIM.blade)}`, Math.round(bl.x - camera.x), Math.round(bl.y - camera.y), wholeScale(bl.r * 2, 14));
   }
 }
 
@@ -465,16 +437,16 @@ function drawBuildHud() {
   ctx.font = '12px monospace';
   ctx.fillText(`Lv ${build.level}`, 12 + w + 8, VIEW_H - 14);
   let x = 12;
-  let y = VIEW_H - 46;
-  const icon = (key, count) => {
-    if (x > 520) { x = 12; y -= 20; }
+  let y = VIEW_H - 52;
+  const icon = (key, count) => { // 12x12 icons drawn at x2 (24 px)
+    if (x > 520) { x = 12; y -= 28; }
     blit(`icon:${key}:2`, x, y);
-    x += 18;
+    x += 26;
     if (count > 1) {
       ctx.font = '11px monospace';
       ctx.fillStyle = '#fff';
-      ctx.fillText(`x${count}`, x - 2, y + 14);
-      x += 22;
+      ctx.fillText(`x${count}`, x - 3, y + 22);
+      x += 20;
     }
   };
   for (const id of build.weapons) icon(`w_${id}`, 1);
@@ -499,9 +471,9 @@ function wrapText(text, max) {
 }
 
 // 9-slice panel from the atlas: 3 native px corners, stretched edges and centre.
-function drawPanel(x, y, w, h) {
-  const r = R['panel:0'];
-  const cs = 3 * SCALE; // corner size, in the atlas and on screen
+function drawPanel(x, y, w, h, key = 'panel:0') {
+  const r = R[key];
+  const cs = 4 * SCALE; // corner size, in the atlas and on screen
   const c = cs;
   const sw = r.w;
   const sh = r.h;
@@ -534,16 +506,17 @@ function drawPick() {
   p.options.forEach((c, i) => {
     const { x, w: cw } = rects[i];
     const { y, h: ch } = rects[i];
-    drawPanel(x, y, cw, ch);
-    ctx.strokeStyle = c.kind === 'weapon' ? '#ffd86b' : '#8fa0ff';
-    ctx.lineWidth = i === hover ? 4 : 2;
-    ctx.strokeRect(x + 4, y + 4, cw - 8, ch - 8);
+    drawPanel(x, y, cw, ch, c.kind === 'weapon' ? 'panel:1' : 'panel:0'); // weapons get the gold trim
     if (i === hover) {
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      ctx.fillRect(x + 6, y + 6, cw - 12, ch - 12);
+      ctx.strokeStyle = c.kind === 'weapon' ? '#ffd86b' : '#a8b4ff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 3, y - 3, cw + 6, ch + 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(x + 8, y + 8, cw - 16, ch - 16);
     }
     const key = c.kind === 'weapon' ? `w_${c.id}` : `u_${c.id}`;
-    blitC(`icon:${key}:4`, x + cw / 2, y + 48, 1.5);
+    blitC('socket:0', x + cw / 2, y + 52, 2); // 56 px
+    blitC(`icon:${key}:4`, x + cw / 2, y + 52); // 12x12 at x4: 48 px
     ctx.fillStyle = '#fff';
     ctx.font = '16px monospace';
     ctx.textAlign = 'left';

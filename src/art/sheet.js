@@ -7,8 +7,8 @@ import {
 } from '../art.config.js';
 import { VIEW_W, VIEW_H } from '../config.js';
 import {
-  CREATURES, SMALL, TELEGRAPH, CURSOR, ICONS, ICON_LEGEND, PANEL,
-  creatureLegend, creatureFrames, creatureDeco, tileEntries,
+  CREATURES, SMALL, TELEGRAPH, CURSOR, ICONS, ICON_LEGEND, PANEL, SOCKET,
+  creatureLegend, creatureFrames, tileEntries,
 } from './data.js';
 
 export function parseColor(hex) {
@@ -24,13 +24,22 @@ const gothicColors = {};
 for (const [k, v] of Object.entries(PALETTE.fantasy)) fantasyColors[k] = parseColor(v);
 for (const [k, v] of Object.entries(PALETTE.gothic)) gothicColors[k] = parseColor(v);
 
+// Tokens that exist in one theme only (alpha 0 in the other) carry theme-only stonework and
+// decals. They cross over in the middle of the shift (blend 0.35 to 0.65) instead of across all of
+// it, so the two sets of stonework overlap for about a minute of the run, not five.
+const ONE_THEME = new Set(Object.keys(fantasyColors).filter((k) => (fantasyColors[k][3] === 0) !== (gothicColors[k][3] === 0)));
+const SWAP = { from: 0.35, to: 0.65 };
+const smooth = (t) => { const u = Math.max(0, Math.min(1, (t - SWAP.from) / (SWAP.to - SWAP.from))); return u * u * (3 - 2 * u); };
+
 // Every token of the palette at blend t (0 fantasy, 1 gothic). Alpha lerps too.
 export function paletteAt(t) {
   const out = { ...baseColors };
+  const ts = smooth(t);
   for (const k of Object.keys(fantasyColors)) {
     const a = fantasyColors[k];
     const b = gothicColors[k];
-    out[k] = [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
+    const u = ONE_THEME.has(k) ? ts : t;
+    out[k] = [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * u));
   }
   return out;
 }
@@ -38,29 +47,38 @@ export function paletteAt(t) {
 export const levelOf = (blend) => Math.max(0, Math.min(THEME.steps, Math.round(blend * THEME.steps)));
 
 // ---------- entries ----------
-// An entry is one rectangle of the atlas: { key, pw, ph, layers: [{ rows, legend }], flip, silhouette }.
+// An entry is one rectangle of the atlas: { key, pw, ph, layers: [{ rows, legend, noSil }], flip, silhouette }.
+// A layer marked noSil (a ground shadow) is left out of the flash silhouette.
+const SHADOW_LEGEND = { s: 'shadow', y: 'shadow2' };
+// A soft ellipse under the feet, in the extra bottom row of a creature rect.
+function shadowRows(w, h) {
+  const rows = Array.from({ length: h + 1 }, () => '.'.repeat(w));
+  const sw = Math.max(4, Math.round(w * 0.64));
+  const x0 = Math.floor((w - sw) / 2);
+  const line = (len, edge) => '.'.repeat(x0 + edge) + 'y' + 's'.repeat(len - 2 - 2 * edge) + 'y' + '.'.repeat(w - x0 - len + edge);
+  rows[h - 1] = line(sw, 0);
+  rows[h] = line(sw, 1);
+  return rows;
+}
+
+// Creature keys: `${name}:${anim}${i}` plus `:f` (flash silhouette), `:L` (facing left), `:Lf`.
 function creatureEntries() {
   const out = [];
   for (const name of Object.keys(CREATURES)) {
     const sz = SPRITE_SIZE[name];
     const legend = creatureLegend(CREATURES[name].ramp);
-    const deco = creatureDeco(name);
-    const decoRows = Array.from({ length: sz.h }, () => Array(sz.w).fill('.'));
-    for (const [x, y, c] of deco) decoRows[y][x] = c;
-    const decoLayer = { rows: decoRows.map((r) => r.join('')), legend };
+    const shadow = { rows: shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
     const flash = name === 'player' ? 'flashHurt' : 'white';
-    creatureFrames(name).forEach((f, i) => {
-      const layers = [{ rows: f.rows, legend }, decoLayer];
-      // One transparent native row sits above every creature so a bob frame (dy -1) loses nothing:
-      // a frame at rest is drawn one row down, a bobbed frame at the top.
-      const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers, dy: (1 + f.dy) * SCALE };
-      out.push({ key: `${name}:${i}`, ...base });
-      out.push({ key: `${name}:${i}:f`, ...base, silhouette: flash });
-      if (name === 'player') {
-        out.push({ key: `${name}:${i}:L`, ...base, flip: true });
-        out.push({ key: `${name}:${i}:Lf`, ...base, flip: true, silhouette: flash });
-      }
-    });
+    for (const [anim, frames] of Object.entries(creatureFrames(name))) {
+      frames.forEach((rows, i) => {
+        const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers: [shadow, { rows, legend }] };
+        const key = `${name}:${anim}${i}`;
+        out.push({ key, ...base });
+        out.push({ key: `${key}:f`, ...base, silhouette: flash });
+        out.push({ key: `${key}:L`, ...base, flip: true });
+        out.push({ key: `${key}:Lf`, ...base, flip: true, silhouette: flash });
+      });
+    }
   }
   return out;
 }
@@ -90,7 +108,7 @@ function iconEntries() {
 function tiles() {
   const out = [];
   for (const [key, t] of Object.entries(tileEntries())) {
-    out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: 16 * SCALE, layers: t.layers.map((rows) => ({ rows, legend: t.legend })) });
+    out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: (t.h ?? 16) * SCALE, layers: t.layers.map((rows) => ({ rows, legend: t.legend })) });
   }
   return out;
 }
@@ -104,14 +122,14 @@ export function entries() {
     ...groupEntries(SMALL),
     ...groupEntries(TELEGRAPH, 'tg_'),
     ...groupEntries({ cursor: CURSOR }),
-    ...groupEntries({ panel: PANEL }),
+    ...groupEntries({ panel: PANEL, socket: SOCKET }),
     ...iconEntries(),
   ];
   return entryCache;
 }
 
 // ---------- layout ----------
-const ATLAS_W = 512;
+const ATLAS_W = 1024;
 let layoutCache = null;
 export function layout() {
   if (layoutCache) return layoutCache;
@@ -119,7 +137,9 @@ export function layout() {
   let x = 0;
   let y = 0;
   let rowH = 0;
-  for (const e of entries()) {
+  // shelf packing, tallest first, so rows of mixed heights waste little space
+  const order = [...entries()].sort((a, b) => b.ph - a.ph);
+  for (const e of order) {
     if (x + e.pw > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
     rects[e.key] = { x, y, w: e.pw, h: e.ph };
     x += e.pw;
@@ -149,7 +169,7 @@ function stamp(buf, W, e, ox, oy, colors) {
   const scale = e.scale ?? SCALE;
   const cols = e.layers[0].rows[0].length;
   const sil = e.silhouette ? colors[e.silhouette] : null;
-  e.layers.forEach((layer, li) => {
+  e.layers.forEach((layer) => {
     layer.rows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
         const ch = row[x];
@@ -157,7 +177,7 @@ function stamp(buf, W, e, ox, oy, colors) {
         const token = layer.legend[ch];
         if (token === undefined) continue;
         let col = colors[token];
-        if (sil) { if (li > 0 || col[3] === 0) continue; col = sil; }
+        if (sil) { if (layer.noSil || col[3] === 0) continue; col = sil; }
         const sx = e.flip ? cols - 1 - x : x;
         const dy = (e.dy ?? 0) + y * scale;
         for (let yy = 0; yy < scale; yy++) {

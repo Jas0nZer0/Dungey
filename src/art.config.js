@@ -13,109 +13,181 @@ export const TILE_PX = TILE; // 32; a tile is 16x16 native pixels at SCALE 2
 // ---------- palette ----------
 // Colours are '#rrggbb' or '#rrggbbaa'. BASE is shared by both themes and never shifts. FANTASY and
 // GOTHIC define the same token names; the game draws with a blend of the two (see THEME), which
-// lerps every token, alpha included. A decal that exists only in one theme has alpha 00 in the
-// other, so it fades in and out instead of popping.
+// lerps every token, alpha included. A decal or pattern that exists only in one theme has alpha 00
+// in the other, so it fades in and out instead of popping.
+//
+// Ramps run 1 (darkest) to 5 (highlight) and shift hue as they go: shadows lean toward blue and
+// purple, lights toward yellow (fantasy, warm torchlight) or toward pale lavender (gothic, cold
+// moonlight). Token families:
+//   creature ramps `<name>1..5` plus a second material `<name>B1..3`
+//   shared materials: skin, bone, iron, gold, leather, wood, stone, cloth, magic, flame
+//   tiles: fl* floor fill, f* fantasy-only floor pattern, g* gothic-only floor pattern,
+//          wl* wall face fill, fw* / gw* theme-only brickwork, top* and rim* wall tops
+//   decals that live in one theme only: moss, grass, pebble (fantasy); crack, blood, web, skull (gothic)
 export const PALETTE = {
   base: {
-    ink: '#16111f', // outline of every sprite
+    ink: '#140f1c', // outline of every sprite
     white: '#f6f1e4',
     black: '#07060a',
-    shadow: '#00000059', // tile shadow under walls
+    shadow: '#05030a66', // soft shadow: under creatures and in the lee of walls
+    shadow2: '#05030a38', // the fading edge of a shadow
   },
   fantasy: {
-    // sprite extras shared by every creature
-    eye: '#fff4a8', accent: '#f4c542', skin: '#f0c9a0',
-    // creature ramps: 1 dark, 2 body, 3 light, 4 highlight
-    player1: '#2b5f47', player2: '#3f8f66', player3: '#6cc48c', player4: '#b5ecc0',
-    chaser1: '#7a1f2b', chaser2: '#b83a3a', chaser3: '#e8604f', chaser4: '#ff9d7d',
-    shooter1: '#8a4a12', shooter2: '#d9892b', shooter3: '#f2b24d', shooter4: '#ffdc8f',
-    swarmer1: '#8a7a12', swarmer2: '#d8d34a', swarmer3: '#f2ee7a', swarmer4: '#fffbb8',
-    tank1: '#4a1414', tank2: '#7b2323', tank3: '#a83a3a', tank4: '#d9d4c8',
-    summoner1: '#4a2a7a', summoner2: '#7a4ac0', summoner3: '#9a5be0', summoner4: '#d6b4ff',
-    boss1: '#5a5f96', boss2: '#8e94cc', boss3: '#cfd3ff', boss4: '#ffffff',
-    // projectiles and pickups
-    bolt1: '#c98a1c', bolt2: '#ffd24d', bolt3: '#fff6c0',
-    pellet1: '#c9621c', pellet2: '#ffa24d', pellet3: '#ffe0b0',
-    lance1: '#3f86c9', lance2: '#9fd8ff', lance3: '#f0fbff',
-    blade1: '#7a3fc9', blade2: '#d7a8ff', blade3: '#f6ecff',
-    ebolt1: '#b02a10', ebolt2: '#ff7a3a', ebolt3: '#ffe0a0',
-    orb1: '#2f8f3a', orb2: '#7fd36b', orb3: '#d4ffb8',
-    // tiles
-    floorA: '#33414c', floorB: '#566876', floorC: '#6b7f8d', floorD: '#485965',
-    moss: '#6aa850e6', crack: '#05040800', blood: '#6a102000', bone: '#e8e0d000',
-    wallA: '#3e342c', wallB: '#b09878', wallC: '#cdb592', wallD: '#8a7658',
-    topA: '#2e2b38', topB: '#5a5568', topC: '#211f29', ivy: '#4f9a46e6',
-    crate1: '#4d2f1c', crate2: '#85552f', crate3: '#b47b45', crate4: '#dba66a', band: '#6b7078',
-    // room obstacles: stone, books, candle flames
-    stone1: '#4a5260', stone2: '#6b7584', stone3: '#8e99a8', stone4: '#b5bfcc',
-    book1: '#b83a3a', book2: '#3a62b8', book3: '#3f9a4a', flame1: '#ff9a30', flame2: '#ffe070',
-    // organic and metal clutter: bone, mushroom cap, slime, leaves, iron
-    bone1: '#8a8070', bone2: '#c9c0a8', bone3: '#efe8d4', cap1: '#a82e2e', cap2: '#e0503e',
-    ooze1: '#2f7a3a', ooze2: '#58b84a', ooze3: '#b4f0a0', leaf1: '#2a5e34', leaf2: '#4a9444', leaf3: '#8fd066',
-    iron1: '#2e323c', iron2: '#5a6270', iron3: '#9aa4b4',
-    stair1: '#2a2f38', stair2: '#4b5360', stair3: '#6c7686', stairLock: '#8a8f99', glow1: '#2f9ed0', glow2: '#7fe3ff', glow3: '#e6fbff',
-    // ui
-    uiRed: '#e04848', uiRed2: '#ff9a8a', uiBlue: '#4f9bf0', uiBlue2: '#a8d4ff', uiGold: '#f4c542', uiGold2: '#fff0a8',
-    uiGreen: '#58b84a', uiGreen2: '#b4f0a0', uiPurple: '#9a5be0', uiPurple2: '#dcc0ff',
-    uiGrey1: '#2a2a36', uiGrey2: '#5a5a70', uiGrey3: '#9a9ab0', uiGrey4: '#d8d8e8',
-    panel: '#1a1a28', panelEdge: '#8fa0ff', cursor: '#ff5a5a', hazard: '#ff4646', hazard2: '#ff9a50', rune: '#c490ff',
+    // ----- creature extras -----
+    eyeW: '#f6f1e4', eyeP: '#1e1630', // eye white and pupil (gothic: a red glow with a hot core)
+    sclera1: '#c8bca8', sclera2: '#fff6e4', iris1: '#1a6a74', iris2: '#46c4b4', // the gazer's great eye
+    accent: '#f4c542',
+    skin1: '#9a5848', skin2: '#d89474', skin3: '#ffd0a4',
+    // ----- creatures: ramps 1..5 and a second material B1..3 -----
+    player1: '#15303a', player2: '#1d5444', player3: '#2c824c', player4: '#5cb456', player5: '#b0e07a',
+    playerB1: '#3a2224', playerB2: '#6c4032', playerB3: '#a26a44', // leather: boots, belt, staff
+    chaser1: '#2c0e2a', chaser2: '#661630', chaser3: '#a62834', chaser4: '#de4e38', chaser5: '#ff985a',
+    chaserB1: '#6e5248', chaserB2: '#bea482', chaserB3: '#f2e4c0', // horns and claws
+    shooter1: '#3c1822', shooter2: '#823822', shooter3: '#c66224', shooter4: '#f09a32', shooter5: '#ffd478',
+    shooterB1: '#481a3c', shooterB2: '#8a3058', shooterB3: '#d26c7c', // tentacles and mouth
+    swarmer1: '#3a2410', swarmer2: '#8a6210', swarmer3: '#d2aa18', swarmer4: '#f6dc40', swarmer5: '#fff7a8',
+    swarmerB1: '#2a1a28', swarmerB2: '#88b8dc', swarmerB3: '#d8f0ffa8', // stripes, wing edge, wing
+    tank1: '#28101c', tank2: '#521a28', tank3: '#823030', tank4: '#b0503c', tank5: '#da8a60',
+    tankB1: '#2a2d3e', tankB2: '#555c74', tankB3: '#9aa4bc', // armour plates
+    summoner1: '#180c30', summoner2: '#30185a', summoner3: '#52288c', summoner4: '#7c42c2', summoner5: '#b884f4',
+    summonerB1: '#1a3a3a', summonerB2: '#2e9a6a', summonerB3: '#9cf0b0', // the hood's shade and the green witchfire
+    boss1: '#1a1834', boss2: '#333866', boss3: '#55629a', boss4: '#889ccc', boss5: '#d4e2ff',
+    bossB1: '#360c28', bossB2: '#781a3a', bossB3: '#b8344a', // cape
+    // ----- shared materials -----
+    bone1: '#7e6a58', bone2: '#c4ae8c', bone3: '#f2e6c4',
+    iron1: '#2a2d3e', iron2: '#555c74', iron3: '#9aa4bc',
+    gold1: '#7a4418', gold2: '#d29028', gold3: '#ffe27a',
+    wood1: '#2e1a1c', wood2: '#5a3424', wood3: '#8a5634', wood4: '#b8804a',
+    stone1: '#2c2f40', stone2: '#4c5266', stone3: '#717a90', stone4: '#a2acc0',
+    cloth1: '#3a0e2a', cloth2: '#7e1c34', cloth3: '#c03a44',
+    magic1: '#1e5a8a', magic2: '#4ab4e8', magic3: '#d2f6ff',
+    flame1: '#c8401c', flame2: '#ff9a30', flame3: '#ffe878',
+    book1: '#a83434', book2: '#345aa8', book3: '#3a8a46',
+    cap1: '#6a1426', cap2: '#b82e30', cap3: '#ec6a4a', // mushroom caps
+    ooze1: '#1e5a3a', ooze2: '#3e9a48', ooze3: '#9ce880',
+    leaf1: '#1a3a30', leaf2: '#2e6a3a', leaf3: '#5aa44a',
+    // ----- projectiles and pickups -----
+    bolt1: '#c06818', bolt2: '#ffc23d', bolt3: '#fff6c8',
+    pellet1: '#b8501a', pellet2: '#ff9a40', pellet3: '#ffe2b4',
+    lance1: '#2e70b8', lance2: '#8ad0ff', lance3: '#f0fbff',
+    blade1: '#6a32b8', blade2: '#c49af8', blade3: '#f6ecff',
+    ebolt1: '#a0200e', ebolt2: '#ff6a2e', ebolt3: '#ffe09a',
+    orb1: '#1e7a46', orb2: '#5ed06a', orb3: '#d4ffb8',
+    // ----- floor -----
+    fl1: '#262b3c', fl2: '#323a4e', fl3: '#3c4559', fl4: '#465168', fl5: '#58657e',
+    fSeam: '#272d3e', fDark: '#363e52', fLite: '#465068', fHi: '#5a6682', // fantasy flagstones
+    gSeam: '#0a080e00', gDark: '#16131e00', gLite: '#2a253a00', gHi: '#3c354e00', // gothic slabs
+    moss: '#4e8a3ae0', moss2: '#7ab84ad8', grass: '#5aa244e8', pebble: '#6c7890', // fantasy decals
+    crack: '#05040800', blood: '#5a0e1e00', blood2: '#8a1a2a00', web: '#d8d4e800', skull: '#cfc6b400', // gothic decals
+    // ----- walls -----
+    wl1: '#2e1e26', wl2: '#6e4a3e', wl3: '#9c704c', wl4: '#c49464', wl5: '#e6c08a', // face fill
+    fw1: '#3a2628', fw2: '#7e563e', fw3: '#c8996a', // fantasy bricks: mortar, shade, light
+    gw1: '#0c0a1200', gw2: '#24203400', gw3: '#7a74a000', // gothic ashlar: joint, shade, light
+    top1: '#16121a', top2: '#1e1a24', top3: '#2a2430', // the dark cap of a wall
+    rim1: '#5e4232', rim2: '#a8784e', rim3: '#dcac72', // the lit edge where the cap meets the floor
+    ivy: '#3e8a3ae8', ivy2: '#6ab450e0', torch: '#ffb040', torch2: '#fff0a0',
+    // ----- stairs -----
+    stair1: '#0a0910', stair2: '#1c1f2c', stair3: '#30364a', stair4: '#4a5470', stairLock: '#8a90a4',
+    glow1: '#2a8ed0', glow2: '#78e0ff', glow3: '#e6fbff',
+    // ----- ui -----
+    uiRed0: '#7a1a2e', uiBlue0: '#1e3a8a', uiGold0: '#8a4a14', uiGreen0: '#1e5a32', uiPurple0: '#3e1e7a',
+    uiRed: '#d83c44', uiRed2: '#ff8a7a', uiBlue: '#3e8ae8', uiBlue2: '#a0d0ff', uiGold: '#e8a830', uiGold2: '#fff0a0',
+    uiGreen: '#4aae46', uiGreen2: '#b0f09a', uiPurple: '#8a4ad8', uiPurple2: '#dcc0ff',
+    uiGrey1: '#262634', uiGrey2: '#545468', uiGrey3: '#9494ac', uiGrey4: '#dcdcec',
+    panel: '#1a1828', panel2: '#24223a', panelEdge: '#8a6a4a', panelEdge2: '#d8b078',
+    cursor: '#ff5a5a', hazard: '#ff4646', hazard2: '#ffa050', rune: '#c490ff',
     flashHurt: '#ff6a6a', hudText: '#ffffff',
   },
   gothic: {
-    eye: '#ff3a3a', accent: '#c8d0dc', skin: '#b5a090',
-    player1: '#1f3340', player2: '#31505f', player3: '#58808f', player4: '#9ec0cc',
-    chaser1: '#4a0e16', chaser2: '#80182a', chaser3: '#b02a40', chaser4: '#e0566a',
-    shooter1: '#43240e', shooter2: '#8a4a1e', shooter3: '#b86a2c', shooter4: '#e0924a',
-    swarmer1: '#3e3a10', swarmer2: '#807c26', swarmer3: '#aaa640', swarmer4: '#d8d476',
-    tank1: '#240a0e', tank2: '#44121a', tank3: '#6a2432', tank4: '#a89ea8',
-    summoner1: '#241440', summoner2: '#472878', summoner3: '#7648a8', summoner4: '#b88ae8',
-    boss1: '#3c3850', boss2: '#6c6682', boss3: '#aaa2ba', boss4: '#e8e0ec',
-    bolt1: '#7a8a6a', bolt2: '#c8e0b0', bolt3: '#f4ffe8',
-    pellet1: '#8a4a3a', pellet2: '#d8805a', pellet3: '#ffd8c0',
-    lance1: '#4a6a9a', lance2: '#a8c8f0', lance3: '#eef6ff',
-    blade1: '#5a2a9a', blade2: '#b888f0', blade3: '#f0e4ff',
-    ebolt1: '#8a0a20', ebolt2: '#e02a40', ebolt3: '#ffb0a8',
-    orb1: '#2a6a6a', orb2: '#58c8b8', orb3: '#c8fff0',
-    floorA: '#120f1a', floorB: '#2c2740', floorC: '#3a3452', floorD: '#211d30',
-    moss: '#6aa85000', crack: '#050408e6', blood: '#6a1020d0', bone: '#9a9080a0',
-    wallA: '#0a0810', wallB: '#625b7e', wallC: '#7a7298', wallD: '#3c3752',
-    topA: '#0a0810', topB: '#2e2840', topC: '#050408', ivy: '#4f9a4600',
-    crate1: '#0c0a10', crate2: '#27232f', crate3: '#3a3546', crate4: '#585366', band: '#7a2030',
-    stone1: '#1c1828', stone2: '#403a58', stone3: '#5a5378', stone4: '#7a7298',
-    book1: '#7a1f2e', book2: '#2e3f78', book3: '#2e6a58', flame1: '#b060f0', flame2: '#f0d0ff',
-    bone1: '#6a6458', bone2: '#a8a090', bone3: '#d0c8b8', cap1: '#5a2a8a', cap2: '#9a5ae0',
-    ooze1: '#2a4a52', ooze2: '#4a8a82', ooze3: '#a0e0d0', leaf1: '#2a2630', leaf2: '#4a3e3a', leaf3: '#7a6a58',
-    iron1: '#1c1e28', iron2: '#40465a', iron3: '#7a8298',
-    stair1: '#100e16', stair2: '#262230', stair3: '#3c3848', stairLock: '#5a4048', glow1: '#6a2ab0', glow2: '#b07aff', glow3: '#f0e0ff',
-    uiRed: '#c02840', uiRed2: '#f08090', uiBlue: '#5a78c0', uiBlue2: '#a8bce8', uiGold: '#c8b070', uiGold2: '#f0e4b0',
-    uiGreen: '#4a9a7a', uiGreen2: '#a8e0c8', uiPurple: '#8a50c0', uiPurple2: '#d0b0f0',
-    uiGrey1: '#16141e', uiGrey2: '#464256', uiGrey3: '#8a869a', uiGrey4: '#cac6da',
-    panel: '#0e0c16', panelEdge: '#8a4a5a', cursor: '#e83a50', hazard: '#d02040', hazard2: '#ff6a50', rune: '#e05a8a',
+    eyeW: '#ff2e3a', eyeP: '#ffe0b0',
+    sclera1: '#9a9068', sclera2: '#d8cc98', iris1: '#9a0c1c', iris2: '#ff3a44',
+    accent: '#c8d0dc',
+    skin1: '#4e4252', skin2: '#8e8090', skin3: '#cac0c4',
+    player1: '#0c1820', player2: '#16303a', player3: '#28525a', player4: '#468486', player5: '#9ad0c6',
+    playerB1: '#1a1418', playerB2: '#3a2c2c', playerB3: '#62504a',
+    chaser1: '#16060e', chaser2: '#420e1c', chaser3: '#78182a', chaser4: '#b02838', chaser5: '#ec6470',
+    chaserB1: '#3e3a3a', chaserB2: '#8a8480', chaserB3: '#d4ccc0',
+    shooter1: '#1e1016', shooter2: '#4a281e', shooter3: '#7e4628', shooter4: '#b4703a', shooter5: '#e6ae6c',
+    shooterB1: '#24101e', shooterB2: '#542642', shooterB3: '#8c4e70',
+    swarmer1: '#1a180a', swarmer2: '#46421a', swarmer3: '#7c782a', swarmer4: '#aca644', swarmer5: '#dcd884',
+    swarmerB1: '#100c12', swarmerB2: '#6a6480', swarmerB3: '#b0a8c070',
+    tank1: '#12060c', tank2: '#2e0e18', tank3: '#501a26', tank4: '#7c2e36', tank5: '#ae5c58',
+    tankB1: '#121218', tankB2: '#34364a', tankB3: '#6e7286',
+    summoner1: '#0c0818', summoner2: '#1e1238', summoner3: '#3a2266', summoner4: '#623c9e', summoner5: '#a27ce0',
+    summonerB1: '#0e1a22', summonerB2: '#2aa894', summonerB3: '#b0fff0',
+    boss1: '#120e16', boss2: '#2c2632', boss3: '#4e4656', boss4: '#827888', boss5: '#d0c8d4',
+    bossB1: '#16060e', bossB2: '#3a0e1e', bossB3: '#66182e',
+    bone1: '#504a48', bone2: '#9a9288', bone3: '#d8d0c0',
+    iron1: '#141420', iron2: '#383a4c', iron3: '#767a90',
+    gold1: '#3a2c20', gold2: '#7e6a48', gold3: '#c4b080',
+    wood1: '#160e12', wood2: '#36262a', wood3: '#564038', wood4: '#806456',
+    stone1: '#1a1626', stone2: '#3a344e', stone3: '#5c5476', stone4: '#8e86ac',
+    cloth1: '#16060e', cloth2: '#3e0c1c', cloth3: '#6a1428',
+    magic1: '#3a1a7a', magic2: '#9a5ae8', magic3: '#f0dcff',
+    flame1: '#5a2aa8', flame2: '#a86af0', flame3: '#f0d8ff',
+    book1: '#5e1626', book2: '#222e5e', book3: '#1e4a40',
+    cap1: '#2a1446', cap2: '#5a2a8a', cap3: '#9a62d8',
+    ooze1: '#1a3238', ooze2: '#2e6262', ooze3: '#8ad0bc',
+    leaf1: '#16121a', leaf2: '#30262a', leaf3: '#584a40',
+    bolt1: '#4e7a52', bolt2: '#b4ecaa', bolt3: '#f2fff0',
+    pellet1: '#7a3a34', pellet2: '#d87c5a', pellet3: '#ffdcc4',
+    lance1: '#3a5a92', lance2: '#a0c4f0', lance3: '#eef6ff',
+    blade1: '#4e2490', blade2: '#b084f0', blade3: '#f0e4ff',
+    ebolt1: '#7a0a1e', ebolt2: '#e02a40', ebolt3: '#ffb0a8',
+    orb1: '#1e5a5e', orb2: '#4ec4b4', orb3: '#c8fff0',
+    fl1: '#14111e', fl2: '#1e1a2a', fl3: '#28223a', fl4: '#322b46', fl5: '#423a5a',
+    fSeam: '#272d3e00', fDark: '#363e5200', fLite: '#46506800', fHi: '#5a668200',
+    gSeam: '#0c0a12ff', gDark: '#1e1a2aff', gLite: '#332d46ff', gHi: '#473f5eff',
+    moss: '#4e8a3a00', moss2: '#7ab84a00', grass: '#5aa24400', pebble: '#2e2a3c',
+    crack: '#050408f0', blood: '#4a0a18d0', blood2: '#7a1424c8', web: '#c8c4dc60', skull: '#aaa290',
+    wl1: '#0a0810', wl2: '#2a2642', wl3: '#443e60', wl4: '#5e5882', wl5: '#857ea6',
+    fw1: '#3a262800', fw2: '#7e563e00', fw3: '#c8996a00',
+    gw1: '#0c0a14ff', gw2: '#2c2844ff', gw3: '#7a74a2ff',
+    top1: '#07060b', top2: '#0e0c14', top3: '#16131e',
+    rim1: '#2a2640', rim2: '#4e486a', rim3: '#787198',
+    ivy: '#3e8a3a00', ivy2: '#6ab45000', torch: '#a060ff', torch2: '#f0d8ff',
+    stair1: '#040307', stair2: '#100e18', stair3: '#1e1a2c', stair4: '#2e2942', stairLock: '#5e4a56',
+    glow1: '#6a2ab0', glow2: '#b07aff', glow3: '#f0e0ff',
+    uiRed0: '#5a0e20', uiBlue0: '#1e2a5a', uiGold0: '#5a4628', uiGreen0: '#1a4a3a', uiPurple0: '#2e1650',
+    uiRed: '#b8243c', uiRed2: '#f0808e', uiBlue: '#5272b8', uiBlue2: '#a8bce8', uiGold: '#b89a5c', uiGold2: '#f0e4b0',
+    uiGreen: '#4a9a7a', uiGreen2: '#a8e0c8', uiPurple: '#7e48b8', uiPurple2: '#d0b0f0',
+    uiGrey1: '#14121c', uiGrey2: '#423e52', uiGrey3: '#86829a', uiGrey4: '#cac6da',
+    panel: '#0e0c16', panel2: '#171422', panelEdge: '#4e3a4a', panelEdge2: '#9a7088',
+    cursor: '#e83a50', hazard: '#d02040', hazard2: '#ff6a50', rune: '#e05a8a',
     flashHurt: '#ff4a5a', hudText: '#ece4ea',
   },
 };
 
 // ---------- sprite sizes (native pixels; drawn size is size x SCALE) ----------
-// Hitboxes are in config.js and enemies.config.js and are never changed by art. Enemy sprites are
-// at most (hitbox + 8) px wide so a bullet never visibly passes through a body.
+// Hitboxes are in config.js and enemies.config.js and are never changed by art. A sprite is at most
+// (hitbox + 8) px wide so a bullet never visibly passes through a body; it may be up to (hitbox + 16)
+// px tall, because in the 3/4 view heads, horns and crowns rise above the body. Every creature rect
+// in the atlas has one extra native row at the bottom for its soft ground shadow.
 export const SPRITE_SIZE = {
-  player: { w: 12, h: 14 }, // 24x28 px, hitbox 20
-  chaser: { w: 12, h: 12 }, // 24x24, hitbox 20
-  shooter: { w: 12, h: 12 }, // 24x24, hitbox 18
-  swarmer: { w: 8, h: 8 }, // 16x16, hitbox 12
-  tank: { w: 14, h: 14 }, // 28x28, hitbox 28
-  summoner: { w: 12, h: 14 }, // 24x28, hitbox 22
-  boss: { w: 18, h: 18 }, // 36x36, hitbox 30
+  player: { w: 14, h: 16 }, // 28x32 px, hitbox 20
+  chaser: { w: 14, h: 16 }, // 28x32, hitbox 20
+  shooter: { w: 12, h: 15 }, // 24x30, hitbox 18
+  swarmer: { w: 10, h: 10 }, // 20x20, hitbox 12
+  tank: { w: 18, h: 17 }, // 36x34, hitbox 28
+  summoner: { w: 14, h: 18 }, // 28x36, hitbox 22
+  boss: { w: 18, h: 22 }, // 36x44, hitbox 30
 };
 
 // ---------- animation ----------
 // frames: frames per loop; fps: frames per second. Time comes from game.time, so a pause freezes it.
+// CREATURE_ANIM lists each creature's loops: `walk` while moving, `idle` while standing (player),
+// `tell` while an attack winds up (the telegraph pose). The frame counts match the grids in
+// src/art/data.js (a test checks it).
+export const CREATURE_ANIM = {
+  player: { walk: { frames: 4, fps: 9 }, idle: { frames: 2, fps: 2 } },
+  chaser: { walk: { frames: 4, fps: 10 } },
+  shooter: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 10 } },
+  swarmer: { walk: { frames: 4, fps: 18 } },
+  tank: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 12 } },
+  summoner: { walk: { frames: 4, fps: 4 }, tell: { frames: 2, fps: 8 } },
+  boss: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 6 } },
+};
 export const ANIM = {
-  playerWalk: { frames: 4, fps: 9 },
-  playerIdle: { frames: 2, fps: 2 },
-  enemyWalk: { frames: 4, fps: 6 },
-  swarmerFlap: { frames: 2, fps: 12 },
-  boss: { frames: 4, fps: 5 },
   orb: { frames: 4, fps: 8 },
   bolt: { frames: 2, fps: 10 },
   blade: { frames: 4, fps: 16 },
