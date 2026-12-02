@@ -22,7 +22,7 @@ import {
   SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, THEME, FLASH,
 } from './art.config.js';
 import { createArt, levelOf } from './art/sheet.js';
-import { rasterText, fontScale, FONT_ASCENT } from './art/font.js';
+import { rasterText, fontScale, measureText, FONT_ASCENT } from './art/font.js';
 import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
 import { currentBlend, themeSplit } from './theme.js';
 import { shakeOffset } from './shake.js';
@@ -508,12 +508,13 @@ function drawBuildHud() {
   TXT.size = 16;
 }
 
-// Break `text` into lines of at most `max` characters, at spaces.
-function wrapText(text, max) {
+// Break `text` into lines no wider than `maxPx` in the pixel font at scale k, at spaces.
+function wrapPx(text, maxPx, k) {
   const lines = [];
   let line = '';
   for (const word of text.split(' ')) {
-    if (line && line.length + 1 + word.length > max) { lines.push(line); line = word; } else line = line ? `${line} ${word}` : word;
+    const next = line ? `${line} ${word}` : word;
+    if (line && measureText(next, k) > maxPx) { lines.push(line); line = word; } else line = next;
   }
   if (line) lines.push(line);
   return lines;
@@ -567,21 +568,25 @@ function drawPick() {
     blitC('socket:0', x + cw / 2, y + 52, 2); // 56 px
     blitC(`icon:${key}:4`, x + cw / 2, y + 52); // 12x12 at x4: 48 px
     fill('#fff');
-    TXT.size = 16;
-    TXT.align = 'left';
-    txt(`[${i + 1}]`, x + 14, y + 28);
     TXT.align = 'center';
     TXT.size = 18;
-    txt(cardName(c), x + cw / 2, y + 108);
+    txt(cardName(c), x + cw / 2, y + 104);
     TXT.size = 13;
     fill('#ccc');
-    txt(c.kind === 'weapon' ? 'NEW WEAPON' : `Level ${(build.upgrades[c.id] ?? 0) + 1} of ${UPGRADES[c.id].max}`, x + cw / 2, y + 130);
-    fill('#fff');
-    wrapText(cardDesc(c), 29).forEach((l, n) => txt(l, x + cw / 2, y + 160 + n * 16));
+    txt(c.kind === 'weapon' ? 'NEW WEAPON' : `Level ${(build.upgrades[c.id] ?? 0) + 1} of ${UPGRADES[c.id].max}`, x + cw / 2, y + 122);
+    // effect text at 2x, wrapped to the card's width; the synergy line follows it
+    const desc = wrapPx(cardDesc(c), cw - 24, 2);
     const syn = synergiesGained(c);
-    if (syn.length) {
+    const synLines = syn.length ? wrapPx(`Synergy: ${syn.join(', ')}`, cw - 24, 2) : [];
+    const big = desc.length + synLines.length <= 4; // drop the synergy line to 1x if it would not fit
+    TXT.size = 16;
+    fill('#fff');
+    desc.forEach((l, n) => txt(l, x + cw / 2, y + 150 + n * 19));
+    if (synLines.length) {
       fill('#7fd36b');
-      wrapText(`Synergy: ${syn.join(', ')}`, 29).forEach((l, n) => txt(l, x + cw / 2, y + 204 + n * 16));
+      TXT.size = big ? 16 : 13;
+      const lines = big ? synLines : wrapPx(`Synergy: ${syn.join(', ')}`, cw - 24, 1);
+      lines.forEach((l, n) => txt(l, x + cw / 2, y + 154 + desc.length * 19 + n * (big ? 19 : 12)));
     }
   });
   fill('rgba(255,255,255,0.25)');
