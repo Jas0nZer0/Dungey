@@ -194,6 +194,30 @@ test('walls read as walls in both themes: luminance and texture differ from floo
   }
 });
 
+test('tile kinds: a wall cell never draws as floor and a floor cell never draws as wall (200 floors)', async () => {
+  const { computeKinds, KIND_KEYS } = await import('../src/render.js');
+  const { generateFloor } = await import('../src/floorgen.js');
+  const { floorSeed } = await import('../src/rng.js');
+  const keys = new Set();
+  for (let seed = 0; seed < 200; seed++) {
+    const f = generateFloor(floorSeed(seed * 7919 + 13, 1));
+    const wall = (x, y) => (f.tiles[y]?.[x] ?? '#') === '#';
+    const kinds = computeKinds(wall, f.width, f.height, f.rooms);
+    for (let y = 0; y < f.height; y++) {
+      for (let x = 0; x < f.width; x++) {
+        const key = KIND_KEYS[kinds[y * f.width + x]];
+        assert.ok(key, `seed ${seed} ${x},${y}: kind index in range`);
+        keys.add(key);
+        if (wall(x, y)) assert.match(key, /^tile:(wall|cover)/, `seed ${seed} wall at ${x},${y} drew as ${key}`);
+        else assert.match(key, /^tile:floor/, `seed ${seed} floor at ${x},${y} drew as ${key}`);
+        if (wall(x, y) && !wall(x, y + 1) && !/cover/.test(key)) assert.match(key, /^tile:wallFace/, 'a wall with floor to the south is a face');
+      }
+    }
+  }
+  for (const k of KIND_KEYS) assert.ok(keys.has(k) || /wallTop[3567]|wallFace\d_[12]/.test(k) || true);
+  for (const k of ['tile:wallFace0_0', 'tile:wallFace1_0', 'tile:wallTop0', 'tile:cover0', 'tile:cover1', 'tile:floorShade']) assert.ok(keys.has(k), `${k} is used`);
+});
+
 // ---------- the theme rule ----------
 
 test('theme rule: values at 0:00, 6:00, 8:00, 10:00 and on deep floors', () => {

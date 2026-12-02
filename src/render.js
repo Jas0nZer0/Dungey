@@ -112,7 +112,7 @@ export function initRender() {
 // Each map cell gets a tile kind once per loaded map: floor variants (hash of position), floor in a
 // wall's shadow, wall face (floor to the south), wall top, wall top with a lit edge (floor to the
 // north), and cover (a wall tile inside a room rectangle). The cache holds indices into KIND_KEYS.
-const KIND_KEYS = [
+export const KIND_KEYS = [
   'tile:floor0', 'tile:floor1', 'tile:floor2', 'tile:floor3', 'tile:floorShade', 'tile:cover0', 'tile:cover1',
   ...[0, 1].flatMap((v) => [0, 1, 2, 3].map((m) => `tile:wallFace${v}_${m}`)), // 7..14: variant * 4 + side mask
   ...[0, 1, 2, 3, 4, 5, 6, 7].map((m) => `tile:wallTop${m}`), // 15..22: side mask
@@ -123,14 +123,12 @@ const K = {
 let kinds = null;
 let kindsFor = null;
 
-const hash2 = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
+const hash2 = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0; // unsigned, so shifts of it must be >>> too
 
-function buildKinds() {
-  const w = mapWidth;
-  const h = mapHeight;
-  const wall = (x, y) => (map[y]?.[x] ?? '#') === '#';
+// Tile kind (an index into KIND_KEYS) for every cell of a w x h map. `wall(x, y)` must count out of bounds as wall.
+export function computeKinds(wall, w, h, rooms) {
   const cover = new Uint8Array(w * h);
-  for (const r of game.layout.rooms ?? []) {
+  for (const r of rooms ?? []) {
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (wall(x, y)) cover[y * w + x] = 1;
   }
   const out = new Uint8Array(w * h);
@@ -139,13 +137,17 @@ function buildKinds() {
       const hs = hash2(x, y);
       let k;
       if (!wall(x, y)) k = wall(x, y - 1) ? K.floorShade : K.floor + (hs % 4);
-      else if (cover[y * w + x]) k = K.cover + ((hs >> 3) % 2);
-      else if (!wall(x, y + 1)) k = K.face + ((hs >> 3) % 2) * 4 + (wall(x - 1, y) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2);
+      else if (cover[y * w + x]) k = K.cover + ((hs >>> 3) % 2);
+      else if (!wall(x, y + 1)) k = K.face + ((hs >>> 3) % 2) * 4 + (wall(x - 1, y) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2);
       else k = K.top + (wall(x, y - 1) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2) + (wall(x - 1, y) ? 0 : 4);
       out[y * w + x] = k;
     }
   }
   return out;
+}
+
+function buildKinds() {
+  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#', mapWidth, mapHeight, game.layout.rooms);
 }
 
 function drawMap() {
