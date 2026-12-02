@@ -550,7 +550,7 @@ function drawPick() {
   txt(p.reason === 'boss' ? 'BOSS REWARD' : `LEVEL ${build.level}`, VIEW_W / 2, 86);
   TXT.size = 14;
   fill('#ccc');
-  txt('Click a card or press 1, 2 or 3. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
+  txt('Click a card. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
   const rects = pickCardRects(p.options.length);
   const hover = cardAt(mouse.x, mouse.y, p.options.length);
   p.options.forEach((c, i) => {
