@@ -1,4 +1,5 @@
-// Tile map, 48x32 tiles (1536x1024 px). '#' is wall, '.' is floor.
+// Tile map, 48x32 tiles (1536x1024 px). '#' is wall, '.' is floor, 'o' is a solid clutter prop (generated
+// floors only). Only '.' is walkable, so a prop blocks like a wall, but it is not a wall for drawing.
 // `map` is one array that every module reads. It starts as the hand-built test arena below;
 // loadTiles() overwrites it in place with a generated floor (src/floorgen.js) and updates
 // `mapWidth` and `mapHeight` (live bindings, so read them at call time, not at import time).
@@ -49,7 +50,7 @@ export const map = grid;
 export let mapWidth = W;
 export let mapHeight = H;
 
-// Replace the live map with rows of '#' and '.' (strings or arrays), resizing if needed.
+// Replace the live map with rows of '#', '.' and 'o' (strings or arrays), resizing if needed.
 export function loadTiles(rows) {
   const h = rows.length;
   const w = rows[0].length;

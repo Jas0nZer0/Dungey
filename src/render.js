@@ -128,15 +128,14 @@ let kindsFor = null;
 
 const hash2 = (x, y) => (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0; // unsigned, so shifts of it must be >>> too
 
-// Tile kind (an index into KIND_KEYS) for every cell of a w x h map. `wall(x, y)` must count out of bounds as wall.
-export function computeKinds(wall, w, h, rooms) {
-  const cover = new Uint8Array(w * h);
+// Tile kind (an index into KIND_KEYS) for every cell of a w x h map. `wall(x, y)` is true for '#' and out of
+// bounds; `prop(x, y)` is true for a clutter 'o'. Props are never walls, so walls, faces and ceilings are
+// computed from walls alone.
+export function computeKinds(wall, w, h, rooms, prop) {
+  const cover = new Uint8Array(w * h); // clutter props ('o'), separate from walls
   const inRoom = new Uint8Array(w * h);
-  for (const r of rooms ?? []) {
-    for (let y = r.y; y < r.y + r.h; y++) {
-      for (let x = r.x; x < r.x + r.w; x++) { inRoom[y * w + x] = 1; if (wall(x, y)) cover[y * w + x] = 1; }
-    }
-  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (prop(x, y)) cover[y * w + x] = 1;
+  for (const r of rooms ?? []) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) inRoom[y * w + x] = 1;
   // Each connected block of cover is one kind of obstacle (stone, barrel, rubble, books, altar, tomb),
   // chosen by a hash of its first cell, so a row of tiles reads as one long bookshelf or a stack of barrels.
   const kindOf = new Int8Array(w * h).fill(-1);
@@ -172,8 +171,8 @@ export function computeKinds(wall, w, h, rooms) {
     for (let x = 0; x < w; x++) {
       const hs = hash2(x, y);
       let k;
-      if (!wall(x, y)) k = wall(x, y - 1) && !cover[(y - 1) * w + x] ? K.floorShade : K.floor + (hs % 4); // clutter casts no shadow
-      else if (cover[y * w + x]) k = K.cover + kindOf[y * w + x];
+      if (prop(x, y)) k = K.cover + kindOf[y * w + x];
+      else if (!wall(x, y)) k = wall(x, y - 1) ? K.floorShade : K.floor + (hs % 4); // only real walls shade the floor
       else if (!wall(x, y + 1)) k = K.face + ((hs >>> 3) % 2) * 4 + (wall(x - 1, y) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2);
       else k = K.top + (wall(x, y - 1) ? 0 : 1) + (wall(x + 1, y) ? 0 : 2) + (wall(x - 1, y) ? 0 : 4);
       out[y * w + x] = k;
@@ -183,7 +182,7 @@ export function computeKinds(wall, w, h, rooms) {
 }
 
 function buildKinds() {
-  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#', mapWidth, mapHeight, game.layout.rooms);
+  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#', mapWidth, mapHeight, game.layout.rooms, (x, y) => map[y]?.[x] === 'o');
 }
 
 function drawMap() {

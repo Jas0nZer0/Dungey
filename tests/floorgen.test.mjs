@@ -412,20 +412,59 @@ test('ceiling rule: every wall with floor to its south has a wall tile north of 
   let faces = 0;
   for (let s = 0; s < 300; s++) {
     const f = generateFloor(floorSeed(s * 31 + 7, 1));
-    const cover = new Set();
-    for (const r of f.rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) cover.add(y * 1000 + x);
-    const wall = (x, y) => (f.tiles[y]?.[x] ?? '#') === '#';
+    const wall = (x, y) => (f.tiles[y]?.[x] ?? '#') === '#'; // clutter props ('o') are not walls
     for (let y = 0; y < f.height - 1; y++) {
       for (let x = 0; x < f.width; x++) {
-        if (!wall(x, y) || cover.has(y * 1000 + x) || wall(x, y + 1)) continue; // cover blocks are crates, not walls
+        if (!wall(x, y) || wall(x, y + 1)) continue;
         faces++;
-        assert.ok(wall(x, y - 1), `seed ${s}: the wall at ${x},${y} is 1 tile tall (floor above it)`);
+        assert.ok(wall(x, y - 1), `seed ${s}: the wall at ${x},${y} is 1 tile tall (floor or a prop above it)`);
       }
     }
-    // room rectangles are still all floor except cover, and every room centre is floor
     for (const r of f.rooms) assert.equal(f.tiles[r.cy][r.cx], '.', 'room centre is floor');
   }
   assert.ok(faces > 10000, `the rule was exercised (${faces} wall faces)`);
+});
+
+// ---------- clutter is not wall (M7 review) ----------
+
+test('rooms contain no wall tiles: inside a room rectangle every tile is floor or a clutter prop', () => {
+  let props = 0;
+  for (let s = 0; s < 200; s++) {
+    const f = generateFloor(floorSeed(s * 13 + 5, 1));
+    const rects = new Set();
+    for (const r of f.rooms) {
+      for (let y = r.y; y < r.y + r.h; y++) {
+        for (let x = r.x; x < r.x + r.w; x++) {
+          rects.add(y * 1000 + x);
+          const c = f.tiles[y][x];
+          assert.ok(c === '.' || c === 'o', `seed ${s}: ${c} inside a room at ${x},${y}`);
+          if (c === 'o') props++;
+        }
+      }
+    }
+    // props exist only inside rooms, tiles use only the three characters, and a prop is solid (not walkable)
+    for (let y = 0; y < f.height; y++) {
+      for (let x = 0; x < f.width; x++) {
+        const c = f.tiles[y][x];
+        assert.ok('#.o'.includes(c), `unknown tile ${c}`);
+        if (c === 'o') assert.ok(rects.has(y * 1000 + x), `prop outside a room at ${x},${y}`);
+      }
+    }
+  }
+  assert.ok(props > 1000, `props exist (${props})`);
+});
+
+test('a prop blocks movement and shots like a wall: it is not floor, and pathing and collision treat it as solid', async () => {
+  const { loadTiles, isFloor } = await import('../src/map.js');
+  const rows = Array.from({ length: 10 }, (_, y) => Array.from({ length: 10 }, (_, x) => (x === 0 || y === 0 || x === 9 || y === 9 ? '#' : '.')).join(''));
+  rows[5] = `${rows[5].slice(0, 4)}o${rows[5].slice(5)}`;
+  loadTiles(rows);
+  assert.equal(isFloor(4, 5), false);
+  assert.equal(isFloor(3, 5), true);
+  const { overlapsWall } = await import('../src/collision.js');
+  assert.equal(overlapsWall({ x: 4.5 * 32, y: 5.5 * 32, w: 20, h: 20 }), true, 'a body on a prop overlaps solid');
+  const { loadArena } = await import('../src/map.js');
+  loadArena();
 });
 
 // ---------- clutter layout (M7 review): small, mostly against walls ----------
@@ -439,7 +478,7 @@ test('clutter is small, sparse and mostly against walls; free-standing pieces ke
     const inRect = new Set();
     for (const r of f.rooms) {
       area += r.w * r.h;
-      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { inRect.add(y * 1000 + x); if (wall(x, y)) { cover.add(y * 1000 + x); cov++; } }
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { inRect.add(y * 1000 + x); if (f.tiles[y][x] === 'o') { cover.add(y * 1000 + x); cov++; } }
     }
     const seen = new Set();
     for (const k of cover) {
@@ -466,7 +505,7 @@ test('clutter is small, sparse and mostly against walls; free-standing pieces ke
         // every tile of a free piece is at least 2 tiles from any real wall
         for (const c of cells) {
           const x = c % 1000; const y = (c - x) / 1000;
-          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (wall(x + dx, y + dy) && !cover.has((y + dy) * 1000 + x + dx)) assert.fail(`free piece at ${x},${y} is within 2 tiles of a wall`);
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (wall(x + dx, y + dy)) assert.fail(`free piece at ${x},${y} is within 2 tiles of a wall`);
         }
       }
     }

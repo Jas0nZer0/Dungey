@@ -212,15 +212,17 @@ test('tile kinds: a wall cell never draws as floor and a floor cell never draws 
   for (let seed = 0; seed < 200; seed++) {
     const f = generateFloor(floorSeed(seed * 7919 + 13, 1));
     const wall = (x, y) => (f.tiles[y]?.[x] ?? '#') === '#';
-    const kinds = computeKinds(wall, f.width, f.height, f.rooms);
+    const prop = (x, y) => f.tiles[y]?.[x] === 'o';
+    const kinds = computeKinds(wall, f.width, f.height, f.rooms, prop);
     for (let y = 0; y < f.height; y++) {
       for (let x = 0; x < f.width; x++) {
         const key = KIND_KEYS[kinds[y * f.width + x]];
         assert.ok(key, `seed ${seed} ${x},${y}: kind index in range`);
         keys.add(key);
-        if (wall(x, y)) assert.match(key, /^tile:(wall|cover)/, `seed ${seed} wall at ${x},${y} drew as ${key}`);
+        if (wall(x, y)) assert.match(key, /^tile:wall/, `seed ${seed} wall at ${x},${y} drew as ${key}`);
+        else if (prop(x, y)) assert.match(key, /^tile:cover_/, `seed ${seed} prop at ${x},${y} drew as ${key}`);
         else assert.match(key, /^tile:floor/, `seed ${seed} floor at ${x},${y} drew as ${key}`);
-        if (wall(x, y) && !wall(x, y + 1) && !/cover/.test(key)) assert.match(key, /^tile:wallFace/, 'a wall with floor to the south is a face');
+        if (wall(x, y) && !wall(x, y + 1)) assert.match(key, /^tile:wallFace/, 'a wall with floor or a prop to the south is a face');
       }
     }
   }

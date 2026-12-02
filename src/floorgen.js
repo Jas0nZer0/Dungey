@@ -297,11 +297,14 @@ function placeCover(rng, grid, room, reserved, ob) {
   }
 }
 
-function toRows(grid, w, h) {
+// Tile rows: '.' floor, '#' wall, 'o' a clutter prop. A prop is solid like a wall (isFloor is false, so
+// movement, shots and pathing treat it as one) but it is not a wall: the wall, ceiling and face drawing
+// never looks at it, so clutter cannot disturb them.
+function toRows(grid, w, h, props) {
   const rows = [];
   for (let y = 0; y < h; y++) {
     let s = '';
-    for (let x = 0; x < w; x++) s += grid[y][x] ? '.' : '#';
+    for (let x = 0; x < w; x++) s += grid[y][x] ? '.' : (props[y][x] ? 'o' : '#');
     rows.push(s);
   }
   return rows;
@@ -364,7 +367,7 @@ function buildAttempt(rng, w, h) {
   const ob = makeGrid(w, h);
   for (const r of rooms) placeCover(rng, grid, r, reserved, ob);
 
-  const tiles = toRows(grid, w, h);
+  const tiles = toRows(grid, w, h, ob);
   const isFloor = (x, y) => tiles[y]?.[x] === '.';
 
   // Enemy spawn points: room tiles with all eight neighbours open, away from the player's
