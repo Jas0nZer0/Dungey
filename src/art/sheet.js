@@ -244,7 +244,7 @@ export function createArt({ makeCanvas }) {
       if (!s) {
         s = build(level);
         cache.set(level, s);
-        if (cache.size > 8) cache.delete(cache.keys().next().value);
+        if (cache.size > 4) cache.delete(cache.keys().next().value); // 1.6 MB a level; split mode needs 3
       }
       return s;
     },

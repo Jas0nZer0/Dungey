@@ -138,7 +138,7 @@ export const PALETTE = {
     orb1: '#1e5a5e', orb2: '#4ec4b4', orb3: '#c8fff0',
     fl1: '#14111e', fl2: '#1e1a2a', fl3: '#28223a', fl4: '#322b46', fl5: '#423a5a',
     fSeam: '#272d3e00', fDark: '#363e5200', fLite: '#46506800', fHi: '#5a668200',
-    gSeam: '#0c0a12ff', gDark: '#1e1a2aff', gLite: '#332d46ff', gHi: '#473f5eff',
+    gSeam: '#0c0a12ff', gDark: '#1f1b2cff', gLite: '#2f2a42ff', gHi: '#3b3452ff',
     moss: '#4e8a3a00', moss2: '#7ab84a00', grass: '#5aa24400', pebble: '#2e2a3c',
     crack: '#050408f0', blood: '#4a0a18d0', blood2: '#7a1424c8', web: '#c8c4dc60', skull: '#aaa290',
     wl1: '#0a0810', wl2: '#2a2642', wl3: '#443e60', wl4: '#5e5882', wl5: '#857ea6',
