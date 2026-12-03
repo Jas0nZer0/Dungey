@@ -82,7 +82,8 @@ const drift = runs >= 5 ? (h(5) - h(2)) / h(2) : null;
 // jsEventListeners includes onended handlers on audio nodes that have not been collected yet, so it jitters by a few
 // between GCs. Flat means: no upward trend, run 5 within 15 of run 2.
 const listenersFlat = rows.find((r) => r.run === runs).listeners - rows.find((r) => r.run === 2).listeners <= 15;
-const nodesFlat = rows.filter((r) => r.run >= 2).every((r) => r.nodes === rows.find((x) => x.run === 2).nodes);
+// From run 3: the text cache (400 canvases, which count as DOM nodes) is full by then, so nodes must stop changing.
+const nodesFlat = rows.filter((r) => r.run >= 3).every((r) => r.nodes === rows.find((x) => x.run === 3).nodes);
 const canvasGrowth = rows.at(-1).canvasesCreated - rows.find((r) => r.run === 2).canvasesCreated;
 const textCacheBounded = rows.every((r) => r.textCache <= 400);
 const slope = rows.filter((r) => r.run >= 2).map((r, i, a) => (i ? +(r.usedMB - a[i - 1].usedMB).toFixed(3) : null)).slice(1);
