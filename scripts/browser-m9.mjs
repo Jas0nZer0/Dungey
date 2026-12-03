@@ -202,7 +202,7 @@ for (const [dpr, vw, vh] of [[1, 960, 540], [1, 1920, 1080], [1.5, 1280, 720], [
   let uni = null;
   if (integer && s >= 1) uni = blockUniformity(png, ox, oy, s, 960, 540);
   results.dpr[`${dpr}@${vw}x${vh}`] = { cssW: geo.w, devScale: scale, integer, offsetDevice: [ox, oy], uniformity: uni && { badBlocks: uni.bad, fraction: +uni.fraction.toFixed(5) } };
-  const offsetsOk = !integer || (Math.abs(ox - Math.round(ox)) < 1e-6 && Math.abs(oy - Math.round(oy)) < 1e-6);
+  const offsetsOk = !integer || (Math.abs(ox - Math.round(ox)) < 0.05 && Math.abs(oy - Math.round(oy)) < 0.05); // getBoundingClientRect is in 1/64 css px
   check(`dpr ${dpr} at ${vw}x${vh}: scale ${scale.toFixed(3)} device px per game px${scale < 1 ? ' (smaller than the game: fractional by design)' : integer ? ' (integer)' : ''}`, scale < 1 || integer, `canvas at device (${ox},${oy})`);
   if (integer) check(`dpr ${dpr} at ${vw}x${vh}: canvas starts on a whole device pixel`, offsetsOk);
   if (uni) check(`dpr ${dpr} at ${vw}x${vh}: crisp, ${uni.bad} of ${uni.total} game-pixel blocks are not one flat colour`, uni.fraction < 0.001);
@@ -322,7 +322,7 @@ results.visibility = {};
 }
 {
   const { ctx, page } = await openGame('?play&seed=8', { label: 'visibility-dead' });
-  await page.evaluate(() => { __dungey.game.iframes = 0; __dungey.game.hp = 0; });
+  await page.evaluate(() => { const d = __dungey; d.game.iframes = 0; d.game.hp = 0; d.spawnEnemy(d.player.x, d.player.y); });
   await sleep(400);
   const dead0 = await page.evaluate(() => ({ s: __dungey.game.state, paused: __dungey.isPaused() }));
   await page.keyboard.down('d');
@@ -396,7 +396,8 @@ results.visibility = {};
 }
 
 await rec.drain({ frames: () => [] });
-const verdict = judge(rec.events);
+const HOST_WHITELIST = [{ kind: /^console\.warning$/, text: /^Allow attribute will take precedence over 'allowfullscreen'\.$/, why: 'Chrome warns about the HARNESS HOST page: its iframe sets both allow="fullscreen" and allowfullscreen (itch.io sets both). Not emitted by the game.' }];
+const verdict = judge(rec.events, HOST_WHITELIST);
 console.log(`\nconsole/page problems outside the deliberate crash tests: ${verdict.bad.length}`);
 verdict.bad.slice(0, 20).forEach((e) => console.log(`  [${e.frame}] ${e.kind}: ${e.text.split('\n')[0]}`));
 const failed = checks.filter((c) => !c.ok);
