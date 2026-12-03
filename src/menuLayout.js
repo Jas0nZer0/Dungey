@@ -8,6 +8,7 @@ export const MENUS = {
   title: [
     { id: 'play', label: 'Play', kind: 'button' },
     { id: 'howto', label: 'How to play', kind: 'button' },
+    { id: 'history', label: 'Run history', kind: 'button' },
     { id: 'settings', label: 'Settings', kind: 'button' },
   ],
   pause: [
@@ -17,6 +18,7 @@ export const MENUS = {
     { id: 'quit', label: 'Quit to title', kind: 'button' },
   ],
   howto: [{ id: 'back', label: 'Back', kind: 'button' }],
+  history: [{ id: 'back', label: 'Back', kind: 'button' }],
   settings: [
     { id: 'master', label: 'Volume', kind: 'slider' },
     { id: 'music', label: 'Music', kind: 'slider' },
@@ -28,7 +30,7 @@ export const MENUS = {
   ],
 };
 
-const TOP = { title: 262, pause: 228, howto: 478 };
+const TOP = { title: 184, pause: 228, howto: 478, history: 488 };
 const ROW_TOP = 112;
 const ROW_GAP = 44;
 export const TRACK = { x: 400, w: 300 };
@@ -45,7 +47,7 @@ export function menuRects(context) {
       }
       return { ...it, x: 150, y: ROW_TOP + i * ROW_GAP, w: VIEW_W - 300, h: 36, track: { x: TRACK.x, w: TRACK.w } };
     }
-    if (context === 'howto') return { ...it, x: (VIEW_W - w) / 2, y: TOP.howto, w, h };
+    if (context === 'howto' || context === 'history') return { ...it, x: (VIEW_W - w) / 2, y: TOP[context], w, h };
     return { ...it, x: (VIEW_W - w) / 2, y: TOP[context] + i * (h + gap), w, h };
   });
 }

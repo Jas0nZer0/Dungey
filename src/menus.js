@@ -44,26 +44,26 @@ export function drawTitle(g) {
   heading(g, 'DUNGEY', 120, 40, GOLD);
   heading(g, 'Survive the dungeon. Level up. Find the stairs.', 150, 14, '#ccc');
   buttons(g, 'title');
-  heading(g, 'Arrows or W and S to choose. Enter, Space or a click to select.', 424, 13, '#999');
+  heading(g, 'Arrows or W and S to choose. Enter, Space or a click to select.', 412, 16, '#999');
   const d = store.data;
   if (d.best.score > 0 || d.runs.length) {
-    heading(g, `High score ${d.best.score}    Best time ${clock(d.best.time)}    Most kills ${d.best.kills}`, 450, 16, '#fff');
+    heading(g, `High score ${d.best.score}    Best time ${clock(d.best.time)}    Most kills ${d.best.kills}`, 442, 16, '#fff');
     const rows = d.runs.slice(0, 5);
     g.TXT.size = 13;
     g.TXT.align = 'center';
     g.fill('#bbb');
     rows.forEach((r, i) => {
-      g.txt(`${i + 1}.  Score ${r.score}   ${clock(r.time)}   ${r.kills} kills   floor ${r.floor}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 470 + i * 11);
+      g.txt(`${i + 1}.  Score ${r.score}   ${clock(r.time)}   ${r.kills} kills   floor ${r.floor}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 462 + i * 11);
     });
   }
-  storageNotice(g, 534);
+  storageNotice(g, 536);
 }
 
 export function drawPause(g) {
   dim(g, 0.6);
   heading(g, 'PAUSED', 170, 32);
   buttons(g, 'pause');
-  heading(g, 'Esc resumes', 462, 13, '#999');
+  heading(g, 'Esc resumes', 466, 16, '#999');
 }
 
 export function drawHowto(g) {
@@ -84,10 +84,47 @@ export function drawHowto(g) {
   buttons(g, 'howto');
 }
 
+// Every stored run (up to 20), newest first: time, kills, score, floor, overtime, seed.
+export const HISTORY_COLS = [
+  { key: 'n', title: '#', x: 70 },
+  { key: 'time', title: 'TIME', x: 120 },
+  { key: 'kills', title: 'KILLS', x: 220 },
+  { key: 'score', title: 'SCORE', x: 330 },
+  { key: 'floor', title: 'FLOOR', x: 460 },
+  { key: 'overtime', title: 'OVERTIME', x: 560 },
+  { key: 'seed', title: 'SEED', x: 710 },
+];
+export function historyRows(runs) {
+  return runs.slice(0, 20).map((r, i) => ({
+    n: String(i + 1), time: clock(r.time), kills: String(r.kills), score: String(r.score), floor: String(r.floor), overtime: r.overtime ? 'yes' : '-', seed: String(r.seed),
+  }));
+}
+export function drawHistory(g) {
+  dim(g, 0.84);
+  heading(g, 'RUN HISTORY', 40, 32);
+  const runs = store.data.runs;
+  const rows = historyRows(runs);
+  g.TXT.align = 'left';
+  g.TXT.size = 16;
+  if (!rows.length) {
+    heading(g, store.notice() ? 'Runs cannot be saved here, so there is no history.' : 'No runs yet. Finish a run and it shows up here.', 230, 16, '#ccc');
+    storageNotice(g, 262);
+  } else {
+    g.fill(GOLD);
+    for (const c of HISTORY_COLS) g.txt(c.title, c.x, 88);
+    rows.forEach((row, i) => {
+      g.fill(i === 0 ? '#fff' : '#cfd8ff');
+      for (const c of HISTORY_COLS) g.txt(row[c.key], c.x, 110 + i * 18);
+    });
+    storageNotice(g, 470);
+  }
+  buttons(g, 'history');
+}
+
 function storageNotice(g, y) {
   const n = store.notice();
   if (!n) return;
-  heading(g, n, y, 13, '#ffb347');
+  heading(g, n, y, 16, '#ffb347');
 }
 
 export function drawSettings(g) {
@@ -126,9 +163,9 @@ export function drawSettings(g) {
     }
   });
   const msg = currentNotice();
-  if (msg) heading(g, msg, 476, 14, '#ffb347');
-  storageNotice(g, 500);
-  heading(g, 'Arrows or W and S choose, A and D change, Esc goes back', 526, 13, '#999');
+  if (msg) heading(g, msg, 470, 16, '#ffb347');
+  storageNotice(g, 494);
+  heading(g, 'Arrows or W and S choose, A and D change, Esc goes back', 524, 16, '#999');
 }
 
 // The controls hint for the first seconds of a first run.
@@ -137,14 +174,14 @@ export function drawHint(g) {
   const x = (g.VIEW_W - w) / 2;
   const y = 384;
   g.fill('rgba(0,0,0,0.6)');
-  g.ctx.fillRect(x, y, w, 54);
+  g.ctx.fillRect(x, y, w, 62);
   g.TXT.align = 'center';
   g.TXT.size = 16;
   g.fill('#fff');
   g.txt('Move: WASD or arrows     Aim: mouse', g.VIEW_W / 2, y + 22);
-  g.TXT.size = 13;
+  g.TXT.size = 16;
   g.fill('#ccc');
-  g.txt('Weapons fire on their own.   Tab: map   Esc: pause', g.VIEW_W / 2, y + 42);
+  g.txt('Weapons fire on their own.   Tab: map   Esc: pause', g.VIEW_W / 2, y + 48);
 }
 
 // Captions around the full map (the map itself is drawn by minimap.js).
@@ -154,7 +191,7 @@ export function drawMapCaptions(g, rect) {
   g.fill(GOLD);
   g.txt('MAP', rect.x - 8, 16);
   g.TXT.align = 'center';
-  g.TXT.size = 13;
+  g.TXT.size = 16;
   g.fill('#ccc');
   g.txt('Tab or Esc closes the map. The game keeps running.', g.VIEW_W / 2, rect.y + rect.h + 22);
 }

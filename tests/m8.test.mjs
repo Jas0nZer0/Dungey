@@ -617,9 +617,11 @@ test('title menu: keyboard (arrows or W/S, Enter or Space) and mouse both reach 
   press('s');
   assert.equal(ui.sel, 2);
   press('ArrowDown');
+  assert.equal(ui.sel, 3);
+  press('ArrowDown');
   assert.equal(ui.sel, 0, 'wraps');
   press('w');
-  assert.equal(ui.sel, 2, 'W goes up');
+  assert.equal(ui.sel, 3, 'W goes up (Run history was added as the third button in the cleanup, Settings is now the fourth)');
   press(' ');
   assert.equal(ui.screen, 'settings', 'Space selects');
   press('Escape'); // not a menu key: ignored by the menu, handled by onKeyDown
@@ -631,7 +633,7 @@ test('title menu: keyboard (arrows or W/S, Enter or Space) and mouse both reach 
   assert.equal(loop.isPaused(), false);
   // mouse: hover moves the selection, click activates
   UI.initUi({ skipTitle: false });
-  for (const [id, i] of [['play', 0], ['howto', 1], ['settings', 2]]) {
+  for (const [id, i] of [['play', 0], ['howto', 1], ['history', 2], ['settings', 3]]) {
     const [x, y] = center('title', id);
     mouse.x = x; mouse.y = y;
     UI.handleMenuInput([], []);
@@ -920,4 +922,83 @@ test('the update loop never reaches a menu: main.js skips update while a screen 
   UI.initUi({ skipTitle: false });
   assert.equal(UI.isModal(), true);
   assert.equal(game.time, 0);
+});
+
+// ---------- cleanup item 6: run history screen and 2x help text ----------
+const Menus = await import('../src/menus.js');
+const Font = await import('../src/art/font.js');
+
+test('history: reachable from the title by keyboard and mouse, Esc and Back return to the title', () => {
+  reset();
+  UI.initUi({ skipTitle: false });
+  press('s', 's'); // play, how to play, run history
+  assert.equal(L.MENUS.title[ui.sel].id, 'history');
+  press('Enter');
+  assert.equal(ui.screen, 'history');
+  assert.equal(UI.isModal(), true);
+  UI.escape();
+  assert.equal(ui.screen, 'title');
+  click(...center('title', 'history'));
+  assert.equal(ui.screen, 'history');
+  click(...center('history', 'back'));
+  assert.equal(ui.screen, 'title');
+  press('s', 's', ' ');
+  assert.equal(ui.screen, 'history');
+  press('Enter'); // the only item is Back
+  assert.equal(ui.screen, 'title');
+});
+
+test('history: rows list time, kills, score, floor, overtime and seed, newest first, at most 20', () => {
+  const runs = Array.from({ length: 25 }, (_, i) => run({ time: 60 + i, kills: i, score: 1000 + i, floor: 1 + (i % 3), overtime: i % 2 === 0, seed: 4000000000 + i }));
+  const rows = Menus.historyRows(runs);
+  assert.equal(rows.length, 20);
+  assert.deepEqual(rows[0], { n: '1', time: '1:00', kills: '0', score: '1000', floor: '1', overtime: 'yes', seed: '4000000000' });
+  assert.equal(rows[1].overtime, '-');
+  assert.deepEqual(Menus.historyRows([]), []);
+});
+
+test('history: the columns fit the 960 px view at 2x and do not overlap, even with 10-digit seeds', () => {
+  const k = Font.fontScale(16);
+  assert.equal(k, 2);
+  const cols = Menus.HISTORY_COLS;
+  const sample = { n: '20', time: '99:59', kills: '99999', score: '9999999', floor: '99', overtime: 'yes', seed: '4294967295' };
+  cols.forEach((c, i) => {
+    const w = Math.max(Font.measureText(sample[c.key], k), Font.measureText(c.title, k));
+    const right = c.x + w;
+    const limit = i + 1 < cols.length ? cols[i + 1].x - 8 : 960 - 20;
+    assert.ok(right <= limit, `column ${c.key} ends at ${right}, limit ${limit}`);
+  });
+  // 20 rows at 18 px from y 110 end above the Back button
+  const back = L.menuRects('history')[0];
+  assert.ok(110 + 19 * 18 + 8 < back.y, 'the last row clears the Back button');
+  assert.ok(back.y + back.h <= 540);
+});
+
+test('history: draws with no runs, with runs and with a full list, without error', () => {
+  S.store.clear();
+  reset();
+  ui.screen = 'history';
+  frame();
+  const empty = R.textDrawn();
+  assert.ok(empty >= 2, 'a message and the Back button');
+  for (let i = 0; i < 25; i++) S.store.recordRun(run({ score: i, seed: 4000000000 + i }));
+  frame();
+  assert.ok(R.textDrawn() >= 20 * 7, `20 rows of 7 cells (${R.textDrawn()} strings)`);
+  ui.screen = null;
+});
+
+test('2x help text: every help line fits inside the view and the lines in one block do not collide', () => {
+  const lines = [
+    'Arrows or W and S to choose. Enter, Space or a click to select.',
+    'Arrows or W and S choose, A and D change, Esc goes back',
+    'Weapons fire on their own.   Tab: map   Esc: pause',
+    'Tab or Esc closes the map. The game keeps running.',
+    'Saving is off here: scores and settings last for this session only.',
+    'Esc resumes',
+  ];
+  for (const t of lines) assert.ok(Font.measureText(t, 2) <= 960 - 40, `"${t}" is ${Font.measureText(t, 2)} px wide`);
+  // the title: help at 412, best line at 442, run list from 462 (1x), notice at 536: baselines at least 18 px apart for 2x rows
+  assert.ok(442 - 412 >= 18 && 536 - (462 + 4 * 11) >= 18);
+  const src = fs.readFileSync(new URL('../src/menus.js', import.meta.url), 'utf8');
+  assert.ok(!/, 13, '#999'\)/.test(src), 'no help line is left at 1x');
 });

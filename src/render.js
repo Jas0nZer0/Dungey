@@ -33,7 +33,7 @@ import { createMinimap } from './minimap.js';
 import { ui, context } from './ui.js';
 import { store } from './storage.js';
 import {
-  drawTitle, drawPause, drawHowto, drawSettings, drawHint, drawMapCaptions,
+  drawTitle, drawPause, drawHowto, drawSettings, drawHistory, drawHint, drawMapCaptions,
 } from './menus.js';
 
 const canvas = document.getElementById('game');
@@ -824,6 +824,7 @@ export function render(paused) {
     drawMood(blend);
     if (ui.screen === 'title') drawTitle(gfx);
     else if (ui.screen === 'howto') drawHowto(gfx);
+    else if (ui.screen === 'history') drawHistory(gfx);
     else drawSettings(gfx);
     drawCrosshair();
     if (typeof performance !== 'undefined') debugInfo.ms = debugInfo.ms * 0.9 + (performance.now() - t0) * 0.1;

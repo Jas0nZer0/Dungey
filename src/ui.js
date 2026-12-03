@@ -28,7 +28,7 @@ import { player } from './entities.js';
 import { updateCamera } from './camera.js';
 
 export const ui = {
-  screen: null, // null (a run) | 'title' | 'howto' | 'settings'
+  screen: null, // null (a run) | 'title' | 'howto' | 'settings' | 'history'
   from: 'title', // where how-to-play or settings was opened from: 'title' | 'pause'
   mapOpen: false,
   sel: 0, // selected item on the current menu
@@ -43,7 +43,7 @@ export const ui = {
 // Keys handled by `onKeyDown` below (main.js installs it), beside the ones input.js queues.
 export const GLOBAL_KEYS = ['Escape', 'm', 'f', 'Tab'];
 
-// Which menu is up: 'title' | 'howto' | 'settings' | 'pause' | null.
+// Which menu is up: 'title' | 'howto' | 'settings' | 'history' | 'pause' | null.
 export function context() {
   if (ui.screen) return ui.screen;
   if (isPaused() && game.state === 'playing') return 'pause';
@@ -156,7 +156,7 @@ export function onDeath() {
 
 // ---------- keys ----------
 export function escape() {
-  if (ui.screen === 'howto' || ui.screen === 'settings') { back(); return 'back'; }
+  if (ui.screen === 'howto' || ui.screen === 'settings' || ui.screen === 'history') { back(); return 'back'; }
   if (ui.screen === 'title') return 'none';
   if (ui.mapOpen) { ui.mapOpen = false; return 'map-closed'; }
   if (game.state === 'dead') { toTitle(); return 'title'; }
@@ -202,7 +202,7 @@ function activate(rect) {
   audio.sfx('pickchoose');
   switch (rect.id) {
     case 'play': startPlay(); break;
-    case 'howto': case 'settings': open(rect.id); break;
+    case 'howto': case 'settings': case 'history': open(rect.id); break;
     case 'back': back(); break;
     case 'resume': setPaused(false); break;
     case 'quit': toTitle(); break;
