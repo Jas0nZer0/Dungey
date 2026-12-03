@@ -23,6 +23,9 @@ export const ENEMIES = {
   shooter: {
     size: 18, hpMul: 0.7, speedMul: 0.85, contact: 1, knock: 1,
     keepMin: 150, keepMax: 250, // walks toward you beyond keepMax, backs off inside keepMin
+    // Pinned in a corner with the player inside keepMin, it closes in and fights at melee range with
+    // contact damage (no bolts inside meleeRange) until the player is beyond keepMin x cornerRelease.
+    cornerClose: true, cornerRelease: 1.5, meleeRange: 48,
     windup: 0.55, cooldown: 1.6, boltSpeed: 230, boltDamage: 1, boltLife: 2.5, boltRadius: 4,
   },
   // Small, quick and weak, arrives in a pack and weaves from side to side. Needs crowd

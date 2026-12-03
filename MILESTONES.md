@@ -2,7 +2,7 @@
 
 ## Cleanup status
 
-Cleanup session between M9 and M10 (M10 not started). Done: A (docs), 1 (theme per floor and fade), 2 (overtime cue). Item 3 (arrival grace) was built and committed together with item 1, same code path, tests in `tests/transition.test.mjs`. Item 4 (slow late enemies) done. Remaining: 5 (cornered shooters), 6 (UI polish).
+Cleanup session between M9 and M10 (M10 not started). Done: A (docs), 1 (theme per floor and fade), 2 (overtime cue). Item 3 (arrival grace) was built and committed together with item 1, same code path, tests in `tests/transition.test.mjs`. Items 4 (slow late enemies) and 5 (cornered shooters) done. Remaining: 6 (UI polish).
 
 ## Concept
 
@@ -274,6 +274,8 @@ Scope change after M5 (stairs order): the boss is no longer on the floor at the 
 **Item 3: arrival grace.** Built inside item 1's commit (it hangs off the transition end); see the item 1 notes. Config: `ARRIVAL_GRACE` in `src/config.js` (3 s, 0 = off).
 
 **Item 4: slower late-game walkers.** Changed: `DIFFICULTY.enemySpeed` in `src/difficulty.config.js` `atSoftCap` 130 to 115 and `max` 165 to 140 (the director's speed now tops out at 78% of the player's 180 px/s), and `MAX_WALK_SPEED` in `src/enemies.config.js` 0.95 to 0.85 of player speed (153 px/s; it now only bites on the 1.15x swarmer). Player stats untouched; charges and dashes are the only things faster than the player and still follow a telegraph. Balance sim, `node scripts/sim.mjs --seeds 24 --max 1200`, median death in minutes (p25 to p75), before then after: random 8.3 (4.6 to 11.4) then 10.3 (6.7 to 12.3); greedy-damage 9.9 (4.2 to 12.1) then 9.6 (8.3 to 11.2); greedy-survival 6.7 (5.3 to 9.3) then 5.8 (4.7 to 7.0); balanced 12.7 (10.1 to 14.5) then 10.8 (9.3 to 12.7). The scripted greedy-damage and balanced policies stay inside the 8 to 14 minute window and greedy-survival stays above the 5.0 floor. A 12-seed search tried max 165/130 (old), 150/120 and 140/115; 150/120 put greedy-damage at 7.9, so 140/115 was kept. The slower walkers cost the scripted policies a little survival at the low end (greedy-survival is 0.8 min closer to its floor): if a human finds it too easy, raise `atSoftCap` first. `SIM=1 npm test` (the 8-minute gate) was not run. `tests/balance-speed.test.mjs` (2) pins the margins.
+
+**Item 5: cornered shooters.** Behaviour chosen: close in and fight at melee range. Why: a shooter that stands and fires from a pinned corner is a free, harmless target for a player who steps out of line, while one that closes in becomes a contact threat the player has to deal with, and the change needs no new movement, so it adds no new stuck case. In `src/enemies.js`, `retreat()` now returns false when no neighbour tile is farther from the player; `keepRange()` then latches `e.cornered` (only for types with `cornerClose`, the shooter) and chases. While latched the shooter fires no bolts inside `meleeRange` (48 px) and fights with contact damage; it lets go once the player is beyond `keepMin x cornerRelease` (150 x 1.5 = 225 px), a wide band so it cannot flip back and shake. Config in `ENEMIES.shooter` (`cornerClose`, `cornerRelease`, `meleeRange`). The summoner is unchanged. Existing guards stay green: the 1,000-floor flow-field and stuck-rescue count tests and the corner-shake test. `tests/cornered.test.mjs` (4): latches and closes in, no point-blank bolts, releases when the player leaves, shooters in the open still back off. `npm test`: 269 (268 pass, 1 skip).
 
 ## Out of scope for v1
 

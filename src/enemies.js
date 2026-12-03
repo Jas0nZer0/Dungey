@@ -32,7 +32,7 @@ export function makeEnemy(type, x, y, base) {
     contact: T.contact, knock: T.knock,
     state: 'move', stateT: 0, cd: 0, tell: null, tellMax: 0, aim: 0,
     wpT: n % FLOW.repath, wpx: x, wpy: y, phase: (n * 2.399) % (Math.PI * 2),
-    owner: null, minions: 0, invuln: false, stuckT: 0, unstick: 0, mode: 'chase', modeT: 0,
+    owner: null, minions: 0, invuln: false, stuckT: 0, unstick: 0, mode: 'chase', modeT: 0, cornered: false,
   };
   if (type === 'shooter' || type === 'tank') e.cd = T.cooldown * 0.5;
   if (type === 'summoner') e.cd = T.cooldown * 0.5;
@@ -85,7 +85,7 @@ function chase(e, ctx, speed, dt) {
 // Back away from the player along open floor: step to the neighbouring tile centre that is
 // farthest from the player by flow-field distance. Walking straight away pins a body against
 // the first wall it meets; this follows the floor instead. In a dead end or corner (no
-// neighbour is farther) it stands its ground and keeps shooting.
+// neighbour is farther) it is cornered: retreat() returns false and keepRange latches `cornered`.
 const NX = [1, -1, 0, 0, 1, 1, -1, -1];
 const NY = [0, 0, 1, -1, 1, -1, 1, -1];
 function retreat(e, ctx, dt) {
@@ -105,8 +105,9 @@ function retreat(e, ctx, dt) {
     bx = nx;
     by = ny;
   }
-  if (bx < 0) { e.vx = 0; e.vy = 0; return; }
+  if (bx < 0) { e.vx = 0; e.vy = 0; return false; }
   walkTo(e, (bx + 0.5) * TILE, (by + 0.5) * TILE, e.speed, dt);
+  return true;
 }
 
 // Hold a band of distance from the player: close in beyond keepMax or without line of sight,
@@ -118,8 +119,13 @@ function keepRange(e, ctx, T, dt) {
   const d = Math.hypot(dx, dy);
   const los = lineOfSight(e.x, e.y, player.x, player.y);
   e.los = los;
+  // A unit with `cornerClose` that has nowhere left to back into closes in instead of standing and
+  // firing: it latches `cornered`, chases until the player is clearly out of its keepMin band
+  // (cornerRelease x keepMin, a wide hysteresis so it cannot flip back and shake), then resumes.
+  if (e.cornered && d > T.keepMin * T.cornerRelease) e.cornered = false;
   let want = 'hold';
-  if (los && d < T.keepMin) want = 'retreat';
+  if (e.cornered) want = 'chase';
+  else if (los && d < T.keepMin) want = 'retreat';
   else if (!los || d > T.keepMax) want = 'chase';
   // Commit to a mode for MODE_HOLD seconds. At a corner edge, line of sight flips every tick;
   // without this a unit retreats on sight, chases on no sight, and shakes on the spot.
@@ -128,8 +134,9 @@ function keepRange(e, ctx, T, dt) {
     e.mode = want;
     e.modeT = MODE_HOLD;
   }
-  if (e.mode === 'retreat') retreat(e, ctx, dt);
-  else if (e.mode === 'chase') chase(e, ctx, e.speed, dt);
+  if (e.mode === 'retreat') {
+    if (!retreat(e, ctx, dt) && T.cornerClose) { e.cornered = true; e.mode = 'chase'; e.modeT = MODE_HOLD; }
+  } else if (e.mode === 'chase') chase(e, ctx, e.speed, dt);
   else { e.vx = 0; e.vy = 0; }
   return { d, los };
 }
@@ -203,6 +210,8 @@ function thinkShooter(e, ctx, dt) {
     return;
   }
   const { d, los } = keepRange(e, ctx, T, dt);
+  // Cornered and closing in: inside meleeRange it fights with contact damage only, no point-blank bolts.
+  if (e.cornered && d < T.meleeRange) return;
   if (e.cd <= 0 && los && d <= T.keepMax + 60) startWindup(e, 'shot', T.windup, ctx);
 }
 
