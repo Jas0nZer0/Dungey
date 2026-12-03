@@ -7,8 +7,8 @@ import { buildDist, dist, root } from './build.mjs';
 import { auditDist } from './audit-lib.mjs';
 import { makeZip } from './zip-lib.mjs';
 
-export const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version ?? '0.1.0';
-export const ZIP_NAME = `dungey-${VERSION.split('.').slice(0, 2).join('.')}.zip`;
+export const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version; // equals VERSION in src/config.js (tests/m10.test.mjs)
+export const ZIP_NAME = `dungey-${VERSION}.zip`;
 export const zipPath = path.join(root, 'release', ZIP_NAME);
 
 const b = await buildDist();

@@ -25,10 +25,10 @@ const { makeZip, crc32 } = await import('../scripts/zip-lib.mjs');
 
 // ---------- version and credits on the title screen ----------
 
-test('the version label matches package.json and the title carries "v0.1"', () => {
-  assert.equal(VERSION, pkg.version.split('.').slice(0, 2).join('.'));
+test('the version label, package.json and the zip name all come from VERSION in src/config.js', () => {
+  assert.equal(VERSION, pkg.version);
   assert.equal(CFG.VERSION_LABEL, `v${VERSION}`);
-  assert.equal(CFG.VERSION_LABEL, 'v0.1');
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/);
 });
 
 test('the title screen draws the version label and the credits line at 2x without overflow or overlap', () => {
@@ -151,8 +151,8 @@ test('zip writer: round trip, index.html at the root, deterministic bytes', () =
 
 // ---------- the committed release files ----------
 
-test('release/dungey-0.1.zip: index.html at the root, no src/, no source map, only the three game files', () => {
-  const zip = fs.readFileSync(path.join(root, 'release', 'dungey-0.1.zip'));
+test('release/dungey-<version>.zip: index.html at the root, no src/, no source map, only the three game files', () => {
+  const zip = fs.readFileSync(path.join(root, 'release', `dungey-${VERSION}.zip`));
   const names = readZip(zip).map((f) => f.name);
   assert.ok(names.includes('index.html'), 'index.html at the zip root');
   assert.deepEqual(names.sort(), ['game.js', 'index.html', 'style.css']);
@@ -210,7 +210,7 @@ test('PAGE.md upload checklist: numbered steps in order, and every setting the d
   assert.ok(steps.length >= 12);
   assert.deepEqual(steps, steps.map((_, i) => i + 1), 'steps are numbered 1, 2, 3 ...');
   const checklist = page.slice(page.indexOf('## Upload checklist'), page.indexOf('## What to check in the draft'));
-  const order = ['HTML', 'dungey-0.1.zip', 'played in the browser', '960', '540', 'Fullscreen button', 'allowfullscreen', 'Mobile friendly', 'No payments', 'Draft', 'Public'];
+  const order = ['HTML', `dungey-${VERSION}.zip`, 'played in the browser', '960', '540', 'Fullscreen button', 'allowfullscreen', 'Mobile friendly', 'No payments', 'Draft', 'Public'];
   let at = -1;
   for (const word of order) { const i = checklist.indexOf(word, at + 1); assert.ok(i > at, `"${word}" appears, in order`); at = i; }
   const verify = page.slice(page.indexOf('## What to check in the draft'));
@@ -220,8 +220,8 @@ test('PAGE.md upload checklist: numbered steps in order, and every setting the d
 test('the zip named in PAGE.md and the README is the zip package.mjs writes', () => {
   const src = read('scripts/package.mjs');
   assert.match(src, /dungey-\$\{VERSION/);
-  assert.ok(page.includes('release/dungey-0.1.zip'));
-  assert.ok(read('README.md').includes('release/dungey-0.1.zip'));
+  assert.ok(page.includes(`release/dungey-${VERSION}.zip`));
+  assert.ok(read('README.md').includes(`release/dungey-${VERSION}.zip`));
 });
 
 // ---------- README ----------

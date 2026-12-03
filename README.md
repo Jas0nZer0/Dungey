@@ -23,7 +23,7 @@ The itch.io upload is the release. It is a bundled, minified copy of the same so
 npm install            # once: installs esbuild, a dev dependency (locked to one version). The game has no runtime dependency.
 npm test               # unit and render tests, no browser needed
 npm run build          # src/ -> dist/ (game.js, index.html, style.css; relative paths, no src/, no source map)
-npm run package        # build, audit dist/, write release/dungey-0.1.zip (index.html at the zip root), print the file list
+npm run package        # build, audit dist/, write release/dungey-0.1.1.zip (index.html at the zip root), print the file list
 npm run release        # the release gate: npm test, package, bundle smoke test, iframe harness, 3-minute soak
 ```
 

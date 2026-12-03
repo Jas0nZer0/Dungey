@@ -43,5 +43,6 @@ export const BOSS_SPAWN_TIME = 120; // s on a floor before the boss appears
 export const TRANSITION = { out: 0.4, hold: 1.2, in: 0.4 };
 export const ARRIVAL_GRACE = 3;
 
-// Release version shown on the title screen ("v0.1"). package.json carries 0.1.0; a test keeps them in step.
-export const VERSION = '0.1';
+// Release version: the one place it is set. The title label ("v" + this), the zip name and the page kit
+// follow it; package.json carries the same string and a test keeps them equal.
+export const VERSION = '0.1.1';

@@ -1,6 +1,6 @@
-# Dungey: itch.io page kit (v0.1)
+# Dungey: itch.io page kit (v0.1.1)
 
-Everything below is ready to paste into the itch.io project form. Files: `release/dungey-0.1.zip` (the game),
+Everything below is ready to paste into the itch.io project form. Files: `release/dungey-0.1.1.zip` (the game),
 `release/itch/cover.png` (630x500), `release/itch/gameplay.gif` (GIF cover, under 3 MB) and
 `release/itch/screenshots/01..06`. Rebuild the images with `node scripts/make-page-assets.mjs` and the zip with
 `npm run package`.
@@ -74,7 +74,7 @@ not meant for phones or tablets.
 - Code, pixel art and audio: Claude (Anthropic). The art is drawn as text grids in code and the sound is
   synthesised with WebAudio. No third-party assets.
 
-**Known issues (v0.1)**
+**Known issues (v0.1.1)**
 
 - Only tested in Chrome and in a local frame that imitates the itch.io embed. Firefox and Safari are unverified.
 - The music and sound were never heard by an outside player, and the balance has had no outside playtest.
@@ -85,6 +85,19 @@ not meant for phones or tablets.
 - Browsers use the first Esc press to leave fullscreen, so that press does not also pause.
 - The mouse aim keeps its last position when the cursor leaves the game area.
 - Quitting a run from the pause menu does not record it in the run history.
+
+## Changelog
+
+**0.1.1**
+
+- Text is bigger and consistent: nothing is drawn smaller than 14 px capitals any more. The boss label, item counts, the pick screen's hints and synergy lines, the title tagline and the recent-runs list were the small ones. The title now lists your last three runs (the Run history screen still shows twenty).
+- Floor changes no longer jump: the new floor is framed while the screen is still black, so the picture does not shift when the fade finishes.
+
+**0.1**: first upload.
+
+## Devlog line for 0.1.1 (paste into the devlog or the "what changed" box)
+
+0.1.1: text is now bigger and the same size everywhere (no more tiny labels on the pick cards, boss bar and title), and the view no longer jumps after the fade between floors. Saves and runs from 0.1 carry over.
 
 ## Controls text (for the page's own "controls" field, if the form has one)
 
@@ -98,7 +111,7 @@ Tab: map. Esc: pause or go back. M: mute. F: fullscreen. R or Enter: new run aft
 | Kind of project | HTML |
 | Pricing | No payments (free) |
 | Genre | Shooter |
-| Release status | In development (version 0.1). "Prototype" also fits if you want to set expectations lower |
+| Release status | In development (version 0.1.1). "Prototype" also fits if you want to set expectations lower |
 | Tags | roguelike, shooter, twin-stick, dungeon-crawler, pixel-art, fantasy, gothic, singleplayer, browser |
 | Cover image | `release/itch/cover.png` (630x500) |
 | GIF cover | `release/itch/gameplay.gif` (optional, under 3 MB). itch.io shows it as an animated cover |
@@ -129,7 +142,7 @@ key; you do it by hand in the browser.
 2. Set **Title** to `Dungey`, set the **Project URL** you want, paste the **Tagline** into the short description,
    leave **Classification** as Games.
 3. Set **Kind of project** to **HTML**.
-4. Under **Uploads**, upload `release/dungey-0.1.zip`. The zip has `index.html` at its root, so nothing else is needed.
+4. Under **Uploads**, upload `release/dungey-0.1.1.zip`. The zip has `index.html` at its root, so nothing else is needed.
 5. Tick **This file will be played in the browser** next to the uploaded file.
 6. Under **Embed options**, set the viewport size to **960** wide and **540** tall (a fixed size, not "auto").
 7. Tick **Fullscreen button**. Keep the frame's `allowfullscreen` (the fullscreen button adds it). Without it F and
@@ -152,7 +165,7 @@ key; you do it by hand in the browser.
 Do these in Chrome first, with the browser console open (F12) if you can.
 
 - [ ] The game loads inside the itch.io frame at 960x540 with no console errors.
-- [ ] The title screen shows, with "v0.1" and the credits line, and Play starts a run.
+- [ ] The title screen shows, with "v0.1.1" and the credits line, and Play starts a run.
 - [ ] Audio plays after the first click or key press (music and shot sounds), and M mutes it.
 - [ ] The Fullscreen button on the itch.io page works, and so does F. The game fills the screen and stays sharp.
 - [ ] A floor change shows the fade: play to the boss (it wakes about two minutes into the floor), kill it and
