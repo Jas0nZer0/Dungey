@@ -209,19 +209,17 @@ export const ANIM = {
   puff: { frames: 6, time: 0.36 }, // death puff effect, seconds
 };
 
-// ---------- theme shift ----------
-// blend 0 = classic fantasy, 1 = gothic. The blend is a smoothstep of
-//   progress = max(0, (clockTime - timeStart) / (timeFull - timeStart)) + (floor - 1) * perFloor
-// clamped to 0..1. clockTime is the run clock (src/game.js), so the shift is smooth in time; each
-// floor deeper adds `perFloor`, so a deep floor starts partly gothic and the shift finishes sooner.
-// Floor 1 at 0:00 is pure fantasy; 6:00 gives about 0.5, 8:00 about 0.87 on floor 1. Colours are
-// cached in `steps` discrete levels (a step is 1/steps of the way, far below what an eye resolves).
+// ---------- theme per floor ----------
+// The look depends on the floor only (src/theme.js): floor 1 fantasy, floor 2 a 50/50 mix where each
+// room is fantasy or gothic (src/roomstyle.js), floor 3 and deeper gothic. The run clock and overtime
+// never change it. The atlas is built at two levels only (0 and `steps`), so a mix floor holds two
+// full tile sets at once; a `?theme=<number>` override uses one in-between level.
 export const THEME = {
-  timeStart: 120, // s of run clock where the shift begins
-  timeFull: 600, // s where it completes on floor 1 (the 10:00 soft cap)
-  perFloor: 0.12, // progress added by each floor below the first
-  steps: 24, // cached palette levels
-  vignette: 0.55, // gothic vignette strength at blend 1 (0 disables)
+  mixFrom: 2, // first floor that mixes both styles, room by room (50/50)
+  gothicFrom: 3, // first fully gothic floor; floor 1 is fully fantasy
+  gothicRoomChance: 0.5, // chance a room on a mix floor is gothic (at least one of each is guaranteed)
+  steps: 24, // cached palette levels (0 fantasy .. steps gothic)
+  vignette: 0.55, // gothic vignette strength at blend 1 (0 disables); a mix floor uses blend 0.5
 };
 
 // ---------- screen shake and hit flashes ----------

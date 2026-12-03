@@ -341,69 +341,41 @@ test('tile kinds: a wall cell never draws as floor and a floor cell never draws 
 });
 
 // ---------- the theme rule ----------
+// Cleanup item 1 replaced the time-driven fantasy to gothic blend (four tests: values at 0:00 to 10:00,
+// smoothness in time, palette distance at 6:00 and 8:00, and the override test) because the look no
+// longer reads the run clock. These tests pin the floor rule instead.
 
-test('theme rule: values at 0:00, 6:00, 8:00, 10:00 and on deep floors', () => {
-  const b = (clock, floor = 1) => Theme.themeBlend(clock, floor);
-  const rows = [['0:00', 0, 1], ['3:00', 180, 1], ['6:00', 360, 1], ['8:00', 480, 1], ['10:00', 600, 1], ['0:00', 0, 2], ['0:00', 0, 4], ['0:00', 0, 8], ['6:00', 360, 4]];
-  console.log(`# theme blend: ${rows.map(([l, c, f]) => `floor ${f} ${l}=${b(c, f).toFixed(3)}`).join(', ')}`);
-  assert.equal(b(0, 1), 0, 'floor 1 at 0:00 is pure fantasy');
-  assert.ok(b(360, 1) >= 0.4 && b(360, 1) <= 0.6, `6:00 is about halfway (${b(360, 1)})`);
-  assert.ok(b(480, 1) >= 0.8, `8:00 is mostly gothic (${b(480, 1)})`);
-  assert.equal(b(600, 1), 1, 'fully gothic at 10:00');
-  assert.equal(b(5000, 1), 1, 'stays gothic in overtime');
-  assert.ok(b(0, 2) > 0 && b(0, 4) > b(0, 2) && b(0, 8) > b(0, 4), 'deeper floors start further along');
-  assert.ok(b(0, 8) >= 0.9, 'a deep floor is nearly gothic from 0:00');
-  assert.ok(b(360, 4) > b(360, 1), 'depth adds to time');
-  for (let f = 1; f < 12; f++) assert.ok(b(300, f + 1) >= b(300, f), 'monotonic in depth');
+test('theme rule: floor 1 fantasy, floor 2 a mix, floor 3 and deeper gothic', () => {
+  assert.equal(Theme.floorTheme(1), 'fantasy');
+  assert.equal(Theme.floorTheme(2), 'mix');
+  for (const f of [3, 4, 10, 50]) assert.equal(Theme.floorTheme(f), 'gothic', `floor ${f}`);
+  assert.deepEqual([1, 2, 3, 10].map((f) => Theme.floorBlend(f)), [0, 0.5, 1, 1]);
 });
 
-test('theme rule: smooth in time, never a hard cut, monotonic', () => {
-  let prev = Theme.themeBlend(0, 1);
-  let maxStep = 0;
-  for (let s = 1; s <= 900; s++) {
-    const v = Theme.themeBlend(s, 1);
-    assert.ok(v >= prev, `monotonic at ${s}s`);
-    maxStep = Math.max(maxStep, v - prev);
-    prev = v;
-  }
-  console.log(`# theme blend: largest change in one second ${maxStep.toFixed(4)} (the 24 cached levels are ${(1 / A.THEME.steps).toFixed(4)} apart)`);
-  assert.ok(maxStep < 0.015, `no jump larger than 1.5% in a second (${maxStep})`);
-});
-
-test('the shift is clearly visible by 6:00 to 8:00 on floor 1 (palette distance from the opening look)', () => {
-  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
-  const lv = (clock) => Sheet.levelOf(Theme.themeBlend(clock, 1));
-  const px = (level) => art.rawPixels(level);
-  const p0 = px(0);
-  const full = px(A.THEME.steps);
-  const meanDiff = (a, b) => {
-    let s = 0;
-    let n = 0;
-    for (let i = 0; i < a.data.length; i += 4) { if (a.data[i + 3] === 0 && b.data[i + 3] === 0) continue; for (let k = 0; k < 3; k++) s += Math.abs(a.data[i + k] - b.data[i + k]); n += 3; }
-    return s / n;
-  };
-  const total = meanDiff(p0, full);
-  const at6 = meanDiff(p0, px(lv(360))) / total;
-  const at8 = meanDiff(p0, px(lv(480))) / total;
-  const at3 = meanDiff(p0, px(lv(180))) / total;
-  console.log(`# visual shift as a share of the full fantasy to gothic distance (${total.toFixed(1)}): 3:00 ${(at3 * 100).toFixed(0)}%, 6:00 ${(at6 * 100).toFixed(0)}%, 8:00 ${(at8 * 100).toFixed(0)}%`);
-  assert.ok(at6 >= 0.35, `6:00 is at least 35% of the way (${at6})`);
-  assert.ok(at8 >= 0.7, `8:00 is at least 70% of the way (${at8})`);
-  assert.ok(at3 < at6, 'the shift builds up over time');
+test('theme rule: the run clock and overtime never change the look', () => {
+  assert.equal(Theme.currentBlend.length <= 1, true, 'currentBlend takes the floor only');
+  Theme.setThemeMode('auto');
+  assert.equal(Theme.currentBlend(1), 0);
+  assert.equal(Theme.currentBlend(3), 1);
+  assert.equal(Theme.themeSplit(2), true);
+  assert.equal(Theme.themeSplit(1), false);
+  assert.equal(Theme.themeSplit(3), false);
 });
 
 test('theme override parsing (?theme=)', () => {
   Theme.setThemeMode('gothic');
-  assert.equal(Theme.currentBlend(0, 1), 1);
+  assert.equal(Theme.currentBlend(1), 1);
+  assert.equal(Theme.themeSplit(2), false);
   Theme.setThemeMode('fantasy');
-  assert.equal(Theme.currentBlend(900, 5), 0);
+  assert.equal(Theme.currentBlend(5), 0);
   Theme.setThemeMode('0.25');
-  assert.equal(Theme.currentBlend(900, 5), 0.25);
+  assert.equal(Theme.currentBlend(5), 0.25);
   Theme.setThemeMode('split');
-  assert.equal(Theme.themeSplit(), true);
+  assert.equal(Theme.themeSplit(1), true, 'split forces the per-room mix on any floor');
+  assert.equal(Theme.themeSplit(5), true);
   Theme.setThemeMode('auto');
   assert.equal(Theme.themeOverride(), null);
-  assert.equal(Theme.currentBlend(360, 1), Theme.themeBlend(360, 1));
+  assert.equal(Theme.currentBlend(2), 0.5);
   Theme.setThemeMode('nonsense');
   assert.equal(Theme.themeOverride(), null);
   Theme.setThemeMode(null);

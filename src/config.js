@@ -36,3 +36,9 @@ export const SPAWN_MAX_DIST = 900; // px; floors are large, so enemies spawn in 
 // Floors. The boss spawns this many seconds after arriving on a floor, and only its death
 // unlocks the stairs. The stairs never lock again, not even in overtime.
 export const BOSS_SPAWN_TIME = 120; // s on a floor before the boss appears
+
+// Floor change: fade out to black, hold on black with the floor number, fade in (seconds). The map
+// swaps at full black. The world and every clock are frozen for the whole length. After it, no
+// enemy spawns and no enemy attack lands for ARRIVAL_GRACE seconds (0 turns the grace off).
+export const TRANSITION = { out: 0.4, hold: 1.2, in: 0.4 };
+export const ARRIVAL_GRACE = 3;

@@ -9,7 +9,8 @@ import { player } from './entities.js';
 import { camera } from './camera.js';
 import { fitCanvas, mapToGame } from './viewport.js';
 import { mouse } from './input.js';
-import { game, runSummary, clockTime, bossTimeLeft } from './game.js';
+import { game, runSummary, clockTime, bossTimeLeft, fadeLevel } from './game.js';
+import { styleMap } from './roomstyle.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { ENEMIES, BOSS } from './enemies.config.js';
 import { stairsArrow } from './arrow.js';
@@ -73,6 +74,26 @@ let T = 0; // animation clock: game.time, so a pause freezes every animation
 function useLevel(level) {
   S = getArt().sheet(level);
   R = S.rects;
+}
+
+// Mix floors draw two passes, one per style, each with its own atlas: `only` is the style being drawn
+// (0 fantasy, 1 gothic) or -1 when the whole world uses one sheet. Tiles and bodies skip themselves
+// when the tile under them wears the other style.
+let only = -1;
+let styles = null;
+let stylesFor = { version: -1, layout: null };
+function refreshStyles() {
+  if (stylesFor.version !== game.mapVersion || stylesFor.layout !== game.layout || !styles || styles.length !== mapWidth * mapHeight) {
+    styles = styleMap(game.layout, mapWidth, mapHeight);
+    stylesFor = { version: game.mapVersion, layout: game.layout };
+  }
+}
+function skipAt(wx, wy) {
+  if (only < 0) return false;
+  const tx = Math.floor(wx / TILE);
+  const ty = Math.floor(wy / TILE);
+  if (tx < 0 || ty < 0 || tx >= mapWidth || ty >= mapHeight) return only !== 0;
+  return styles[ty * mapWidth + tx] !== only;
 }
 
 // Draw atlas entry `key` with its top-left at (x, y), optionally scaled.
@@ -186,16 +207,19 @@ function drawMap() {
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const i = y * mapWidth + x;
+      if (only >= 0 && styles[i] !== only) continue;
       let k = kinds[i];
       if (isPropKind(k)) { propCells.push(i); k = under[i]; }
       const r = R[KIND_KEYS[k]];
       ctx.drawImage(img, r.x, r.y, TILE, TILE, x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
     }
   }
-  drawExit();
+  const ex = game.layout.exit;
+  if (!ex || only < 0 || styles[ex.ty * mapWidth + ex.tx] === only) drawExit();
   // props one row below the view can rise into it
   if (y1 + 1 < mapHeight) for (let x = x0; x <= x1; x++) if (isPropKind(kinds[(y1 + 1) * mapWidth + x])) propCells.push((y1 + 1) * mapWidth + x);
   for (const i of propCells) {
+    if (only >= 0 && styles[i] !== only) continue;
     const r = R[KIND_KEYS[kinds[i]]];
     const x = i % mapWidth;
     const y = (i - x) / mapWidth;
@@ -215,6 +239,7 @@ function drawExit() {
 
 // ---------- player ----------
 function drawPlayer() {
+  if (skipAt(player.x, player.y)) return;
   const sx = Math.round(player.x - camera.x);
   const sy = Math.round(player.y - camera.y);
   const moving = Math.hypot(player.vx, player.vy) > 20;
@@ -330,13 +355,13 @@ function drawEnemies() {
   for (const e of game.enemies) {
     const sx = Math.round(e.x - camera.x);
     const sy = Math.round(e.y - camera.y);
-    if (sx < -260 || sx > VIEW_W + 260 || sy < -260 || sy > VIEW_H + 260) continue;
+    if (sx < -260 || sx > VIEW_W + 260 || sy < -260 || sy > VIEW_H + 260 || skipAt(e.x, e.y)) continue;
     drawTell(e);
   }
   for (const e of game.enemies) {
     const sx = Math.round(e.x - camera.x);
     const sy = Math.round(e.y - camera.y);
-    if (sx < -40 || sx > VIEW_W + 40 || sy < -40 || sy > VIEW_H + 40) continue;
+    if (sx < -40 || sx > VIEW_W + 40 || sy < -40 || sy > VIEW_H + 40 || skipAt(e.x, e.y)) continue;
     const anims = CREATURE_ANIM[e.type];
     const name = e.tell && anims.tell ? 'tell' : 'walk'; // the telegraph pose while an attack winds up
     const f = frameAt(anims[name], e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anims[name].frames);
@@ -351,7 +376,7 @@ function drawEnemies() {
       }
     }
   }
-  for (const fx of game.effects) drawEffect(fx);
+  for (const fx of game.effects) if (!skipAt(fx.x, fx.y)) drawEffect(fx);
 }
 
 function drawEffect(fx) {
@@ -388,7 +413,7 @@ function drawEnemyProjectiles() {
   for (const b of game.enemyProjectiles) {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
-    if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20) continue;
+    if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20 || skipAt(b.x, b.y)) continue;
     blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale((b.r + 2) * 2, 12));
   }
 }
@@ -485,7 +510,7 @@ function drawOrbs() {
     if (o.t < 6 && Math.floor(o.t * 6) % 2 === 0) continue; // blink before it fades
     const x = Math.round(o.x - camera.x);
     const y = Math.round(o.y - camera.y);
-    if (x < -10 || y < -10 || x > VIEW_W + 10 || y > VIEW_H + 10) continue;
+    if (x < -10 || y < -10 || x > VIEW_W + 10 || y > VIEW_H + 10 || skipAt(o.x, o.y)) continue;
     blitC(`${o.xp >= 3 ? 'orbBig' : 'orbSmall'}:${frameAt(ANIM.orb, (o.x + o.y) / 40)}`, x, y);
   }
 }
@@ -499,7 +524,7 @@ function drawProjectiles() {
   for (const b of game.projectiles) {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
-    if (x < -30 || x > VIEW_W + 30 || y < -30 || y > VIEW_H + 30) continue;
+    if (x < -30 || x > VIEW_W + 30 || y < -30 || y > VIEW_H + 30 || skipAt(b.x, b.y)) continue;
     const r = b.r ?? 3;
     const kind = SHOT_KEY.get(b.color) ?? 'bolt';
     // whole-number scales only, so pixels stay square: the default radius draws at x1 and a shot
@@ -509,6 +534,7 @@ function drawProjectiles() {
     else blitC(`bolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale(r * 2 + 6, 12));
   }
   for (const bl of game.blades) { // orbit weapon
+    if (skipAt(bl.x, bl.y)) continue;
     blitC(`blade:${frameAt(ANIM.blade)}`, Math.round(bl.x - camera.x), Math.round(bl.y - camera.y), wholeScale(bl.r * 2, 14));
   }
 }
@@ -713,6 +739,40 @@ function drawWorld() {
   drawPlayer();
 }
 
+// A mix floor: all tiles first (fantasy sheet, then gothic sheet), then all bodies the same way, so
+// a body near a seam is never painted over by a tile of the other style.
+// Floor change: everything fades to black, then the floor number shows in white pixel text on the black.
+function drawFade() {
+  const a = fadeLevel();
+  if (a <= 0 || !game.transition) return;
+  fill(`rgba(0,0,0,${a})`);
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.globalAlpha = a;
+  TXT.align = 'center';
+  TXT.size = 40;
+  TXT.color = '#ffffff';
+  txt(`FLOOR ${game.transition.to}`, VIEW_W / 2, VIEW_H / 2 - 20);
+  TXT.size = 16;
+  TXT.align = 'left';
+  ctx.globalAlpha = 1;
+}
+
+function drawWorldMixed() {
+  refreshStyles();
+  const passes = [[0, 0], [1, THEME.steps]];
+  for (const [st, lv] of passes) { only = st; useLevel(lv); drawMap(); }
+  for (const [st, lv] of passes) {
+    only = st;
+    useLevel(lv);
+    drawOrbs();
+    drawEnemies();
+    drawProjectiles();
+    drawEnemyProjectiles();
+    drawPlayer();
+  }
+  only = -1;
+}
+
 const debugInfo = {
   blend: 0, level: 0, ms: 0, mapMs: 0,
 };
@@ -731,8 +791,9 @@ export function render(paused) {
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   textCount = 0;
   T = game.time;
-  const blend = currentBlend(clockTime(), game.floor);
-  const level = levelOf(blend);
+  const mixed = themeSplit(game.floor);
+  const blend = currentBlend(game.floor);
+  const level = mixed ? 0 : levelOf(blend); // HUD and minimap colours: the fantasy sheet on a mix floor
   debugInfo.blend = blend;
   debugInfo.level = level;
   fill('#000');
@@ -740,17 +801,8 @@ export function render(paused) {
   const off = shakeOffset(); // the world shakes; the HUD, the arrow and the aim never read this
   ctx.save();
   ctx.translate(off.x, off.y);
-  if (themeSplit()) { // ?theme=split: left half fantasy, right half gothic
-    for (const [x0, x1, lv] of [[0, VIEW_W / 2, 0], [VIEW_W / 2, VIEW_W, THEME.steps]]) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x0 - off.x, -off.y, x1 - x0, VIEW_H);
-      ctx.clip();
-      useLevel(lv);
-      drawWorld();
-      ctx.restore();
-    }
-  } else {
+  if (mixed) drawWorldMixed();
+  else {
     useLevel(level);
     drawWorld();
   }
@@ -758,7 +810,7 @@ export function render(paused) {
   useLevel(level);
   const colors = S.colors;
   if (ui.screen) { // title, how to play or settings: the world is only a dimmed backdrop
-    drawMood(themeSplit() ? 0.5 : blend);
+    drawMood(blend);
     if (ui.screen === 'title') drawTitle(gfx);
     else if (ui.screen === 'howto') drawHowto(gfx);
     else drawSettings(gfx);
@@ -767,7 +819,7 @@ export function render(paused) {
     return;
   }
   drawStairsArrow();
-  drawMood(themeSplit() ? 0.5 : blend);
+  drawMood(blend);
   drawBossBar();
   drawHud(colors);
   const mapTimer = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -783,6 +835,7 @@ export function render(paused) {
     const r = minimap.drawFull(ctx, VIEW_W, player);
     if (r) drawMapCaptions(gfx, r);
   }
+  drawFade();
   drawCrosshair();
 
   if (game.state === 'dead') {

@@ -224,8 +224,10 @@ test('stepping on the unlocked exit descends during updateGame, and the run cloc
   game.time = 50;
   unlockExit('boss');
   updateGame(STEP);
+  assert.ok(game.transition, 'the stairs start a fade, they do not swap the floor at once');
+  while (game.transition) updateGame(STEP);
   assert.equal(game.floor, 2);
-  assert.ok(Math.abs(game.time - (50 + STEP)) < 1e-9);
+  assert.ok(Math.abs(game.time - (50 + STEP)) < 1e-9, 'the run clock stood still during the fade');
   updateGame(STEP);
   assert.equal(game.floor, 2, 'spawn is not on the exit, so no second descent');
 });
@@ -344,6 +346,7 @@ test('stairs unlocked by the boss stay open in overtime and past the soft cap', 
   player.x = (e.tx + 0.5) * TILE;
   player.y = (e.ty + 0.5) * TILE;
   updateGame(STEP);
+  while (game.transition) updateGame(STEP);
   assert.equal(game.floor, 2, 'the player can still descend in overtime');
 });
 
@@ -356,6 +359,7 @@ test('unlockExit("boss") opens the stairs at once (hook for M5)', () => {
   unlockExit('boss');
   assert.equal(game.exitUnlocked, 'boss');
   updateGame(STEP);
+  while (game.transition) updateGame(STEP);
   assert.equal(game.floor, 2);
 });
 

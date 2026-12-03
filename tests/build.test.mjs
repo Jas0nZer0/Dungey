@@ -618,6 +618,7 @@ test('boss kill grants a pick, the stairs stay unlocked and open, and the floor 
   assert.equal(game.exitUnlocked, 'boss', 'stairs still open');
   assert.ok(choosePick(0));
   run(2);
+  while (game.transition) updateGame(1 / 60);
   assert.equal(game.floor, 2, 'the descent works right after the pick');
   assert.equal(build.picks.length, 1, 'the build carries over floors');
 });

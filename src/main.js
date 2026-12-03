@@ -8,7 +8,7 @@ import { installCrashHandler, drawCrash, crashed } from './crash.js';
 import { updateEntities, player } from './entities.js';
 import { camera } from './camera.js';
 import {
-  game, updateGame, resetGame, spawnEnemy, spawnBoss, choosePick, clockTime,
+  game, updateGame, resetGame, spawnEnemy, spawnBoss, choosePick, clockTime, descend, beginDescend,
 } from './game.js';
 import { canvas, clientToGame, initRender, render, checkViewport } from './render.js';
 import { VIEW_W, VIEW_H } from './config.js';
@@ -69,7 +69,7 @@ function update(dt) {
     updateGame(dt);
     return;
   }
-  updateEntities(dt);
+  if (!game.transition) updateEntities(dt); // the player stands still during a floor change
   updateGame(dt);
   tickHint(dt);
 }
@@ -140,7 +140,7 @@ startLoop({
     updateShake((now - lastFrame) / 1000);
     lastFrame = now;
     audio.setPaused(isPaused()); // pause silences the music; it resumes where the sequencer left off
-    audio.setThemeBlend(currentBlend(clockTime(), game.floor)); // music follows the visual shift
+    audio.setThemeBlend(currentBlend(game.floor)); // music follows the visual shift
     render(isPaused());
     if (!firstFrameMarked) { firstFrameMarked = true; mark('first-frame'); }
   },
@@ -148,5 +148,5 @@ startLoop({
 });
 
 window.__dungey = {
-  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, audio, setTheme: setThemeMode, setShakeScale, store, ui, isPaused, crashed,
+  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, descend, beginDescend, audio, setTheme: setThemeMode, setShakeScale, store, ui, isPaused, crashed,
 }; // test hook

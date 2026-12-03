@@ -2,7 +2,7 @@
 // No DOM access, so tests can run it in Node.
 import {
   TILE, ENEMY_FLASH, ENEMY_KNOCKBACK, BULLET_DAMAGE, BULLET_RADIUS,
-  SPAWN_MIN_DIST, SPAWN_MAX_DIST, BOSS_SPAWN_TIME,
+  SPAWN_MIN_DIST, SPAWN_MAX_DIST, BOSS_SPAWN_TIME, TRANSITION, ARRIVAL_GRACE,
 } from './config.js';
 import { XP, PICK, SHIELD_IFRAMES } from './build.config.js';
 import {
@@ -47,6 +47,8 @@ export const game = {
   fireCd: 0, // cooldown of the standard weapon (bolt); other weapons use weaponCd
   weaponCd: {}, // weapon id -> seconds until it fires again
   spawnCd: 1,
+  transition: null, // a floor change in progress: { phase: 'out' | 'hold' | 'in', t, from, to } or null
+  grace: 0, // seconds of arrival grace left (no spawns, no enemy attacks landing)
   projectiles: [], // { x, y, vx, vy, life, damage, pierce, r, color, hit }
   orbs: [], // xp orbs on the floor: { x, y, xp, t } (t = seconds left)
   blades: [], // orbit weapon blades this tick: { x, y, r } (render only)
@@ -131,10 +133,52 @@ export function bossTimeLeft() {
   return Math.max(0, BOSS_SPAWN_TIME - game.floorTime);
 }
 
-// Go down to the next floor.
+// Swap in the next floor at once (the map, spawn point and cleared field). The stairs do not call
+// this directly: they call beginDescend(), which fades out, swaps at full black, then fades in.
 export function descend() {
   loadFloor(game.floor + 1);
   emit('descend');
+}
+
+// Start the floor change. Ignored while one is already running, so it cannot be repeated.
+export function beginDescend() {
+  if (game.transition) return false;
+  game.transition = { phase: 'out', t: 0, from: game.floor, to: game.floor + 1 };
+  return true;
+}
+
+// Fade progress for the renderer: 0 clear, 1 full black.
+export function fadeLevel() {
+  const tr = game.transition;
+  if (!tr) return 0;
+  if (tr.phase === 'hold') return 1;
+  const len = TRANSITION[tr.phase];
+  const k = len > 0 ? Math.min(1, tr.t / len) : 1;
+  return tr.phase === 'out' ? k : 1 - k;
+}
+
+// Advance the floor change. Nothing else runs meanwhile: no clock, no spawns, no movement.
+function updateTransition(dt) {
+  let left = dt;
+  while (game.transition) {
+    const tr = game.transition;
+    const len = TRANSITION[tr.phase];
+    const step = Math.min(left, Math.max(0, len - tr.t));
+    tr.t += step;
+    left -= step;
+    if (tr.t < len) return;
+    if (tr.phase === 'out') {
+      descend(); // full black: the style and the map change here
+      tr.phase = 'hold';
+    } else if (tr.phase === 'hold') tr.phase = 'in';
+    else {
+      game.transition = null;
+      game.grace = ARRIVAL_GRACE;
+      return;
+    }
+    tr.t = 0;
+    if (left <= 0) return;
+  }
 }
 
 // Start a new run. `seed` fixes the layout of every floor (random when omitted).
@@ -143,7 +187,7 @@ export function resetGame({ seed = randomSeed(), arena = false } = {}) {
   resetEnemySerial();
   resetBuild(); // permadeath: nothing of the previous build, XP or pending picks survives
   Object.assign(game, {
-    state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
+    transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
     seed: seed >>> 0, floor: 1, bladeAngle: 0, pick: null, shield: false, shieldT: 0, regenAcc: 0, healAcc: 0,
   });
   game.weaponCd = {};
@@ -504,7 +548,7 @@ function updateSustain(dt) {
 
 // The player takes damage unless still invulnerable from the last hit.
 function hurtPlayer(dmg) {
-  if (game.iframes > 0 || game.state !== 'playing') return false;
+  if (game.iframes > 0 || game.state !== 'playing' || game.grace > 0) return false; // arrival grace: attacks are dropped, not queued
   if (game.shield) { // Barrier absorbs the whole hit
     game.shield = false;
     game.shieldT = 0;
@@ -520,6 +564,7 @@ function hurtPlayer(dmg) {
 }
 
 function shootBolt(x, y, angle, speed, damage, life, r) {
+  if (game.grace > 0) return;
   emit('ebolt');
   game.enemyProjectiles.push({
     x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, damage, r,
@@ -651,6 +696,10 @@ function updateDamage(dt) {
 // attacks) are not built yet; add them as separate actions with their own key, not here.
 export function updateGame(dt) {
   if (game.state !== 'playing') return;
+  if (game.transition) {
+    updateTransition(dt);
+    return;
+  }
   if (game.pick) {
     updatePick(dt);
     return;
@@ -666,7 +715,7 @@ export function updateGame(dt) {
   }
   const exit = game.layout.exit;
   if (exit && game.exitUnlocked && Math.floor(player.x / TILE) === exit.tx && Math.floor(player.y / TILE) === exit.ty) {
-    descend();
+    beginDescend();
     return;
   }
   fireWeapons(dt);
@@ -675,13 +724,14 @@ export function updateGame(dt) {
   reapDead();
   updateOrbs(dt);
   updateSustain(dt);
-  game.spawnCd -= dt;
-  if (game.spawnCd <= 0) {
+  if (game.grace <= 0) game.spawnCd -= dt; // the spawn clock waits out the grace
+  if (game.grace <= 0 && game.spawnCd <= 0) {
     const dir = directorAt(directorTime());
     game.spawnCd += dir.spawnInterval;
     for (let i = 0; i < dir.spawnBatch && game.enemies.length < dir.cap; i++) trySpawn(dir.cap - game.enemies.length);
   }
   updateEnemies(dt);
   updateDamage(dt);
+  if (game.grace > 0) game.grace = Math.max(0, game.grace - dt); // after this tick's spawns and attacks were held
   if (game.state === 'playing') openPick();
 }

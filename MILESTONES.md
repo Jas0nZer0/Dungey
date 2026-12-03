@@ -2,7 +2,7 @@
 
 ## Cleanup status
 
-Cleanup session between M9 and M10 (M10 not started). Item A (docs) done. Items 1 to 6 remain; item 1 waits for the owner to confirm scope.
+Cleanup session between M9 and M10 (M10 not started). Done: A (docs), 1 (theme per floor and fade). Remaining: 2 (overtime cue), 3 (arrival grace: the logic is built and tested inside item 1, only the owner-facing notes remain), 4 (slow late enemies), 5 (cornered shooters), 6 (UI polish).
 
 ## Concept
 
@@ -256,6 +256,18 @@ Scope change after M5 (stairs order): the boss is no longer on the floor at the 
 
 **Risk:** path or case-sensitivity bugs that pass locally and fail on itch.io's host. Test from the draft link, not from a local server.
 **Handoff:**
+
+## Cleanup (between M9 and M10)
+
+**Handoff, in progress (items done so far are listed here; the final summary lands at the end).**
+
+**Item 1: theme per floor and fade transition.** Rule (`src/theme.js`, numbers in `THEME` in `src/art.config.js`): `floorTheme(floor)` is `fantasy` for floor 1, `mix` for floor 2 (`mixFrom` 2) and `gothic` from floor 3 (`gothicFrom` 3), for art and music. The run clock and overtime never change it (the old `themeBlend(clock, floor)` and its four tests were removed because the look no longer reads the clock; `tests/art.test.mjs` now pins the floor rule and the `?theme` parsing). `currentBlend(floor)` returns 0, 0.5 or 1 (the music layers both styles at equal gain at 0.5, and the vignette uses it); `themeSplit(floor)` is true on a mix floor.
+*Mix floor design:* each room is fantasy or gothic, chosen from a private RNG stream seeded from the floor seed (`src/roomstyle.js`, `gothicRoomChance` 0.5, at least one of each guaranteed); corridors and walls take the style of the nearest room by a multi-source walk over the grid, so a corridor looks like the room it leaves and the seam sits half way along it. The result is a `Uint8Array` per floor (2 ms for 120x80, cached per `mapVersion`). Rendering (`render.js`): two atlases at palette levels 0 and 24 (about 1.6 MB each, built once at about 9 ms, the cache holds 4), tiles drawn in two passes (one per style, each tile skips itself when its style is not the current pass), then bodies (orbs, enemies, bolts, effects, blades, player) in two passes by the style of the tile under them, so nothing is painted over at a seam. HUD and minimap use the fantasy sheet on a mix floor. No intermediate palette levels are built any more in automatic mode (a `?theme=<number>` override still builds one in-between level).
+*Transition* (`game.transition`, `beginDescend()`, `fadeLevel()`, `TRANSITION` and `ARRIVAL_GRACE` in `src/config.js`): stairs call `beginDescend()`; phases `out` 0.4 s, `hold` 1.2 s, `in` 0.4 s. The floor swaps (`descend()`, unchanged and still immediate for tests) at the end of `out`, at full black. During all three phases `updateGame` returns after advancing the transition, so every clock is frozen (run clock, score, floor timer, boss timer, director clock, spawn clock, pick timer), nothing spawns or moves or can hurt the player, and `main.js` skips `updateEntities` so the player stands still. It is not skippable and `beginDescend()` is ignored while one runs. Pause, blur and menus stop the loop, so the state simply waits. `render.js` `drawFade()` draws a black rectangle at `fadeLevel()` and `FLOOR N` in white pixel text (40 px size) with matching alpha. Score, kills, HP, the run clock and the build carry over.
+*Arrival grace:* `game.grace` is set to `ARRIVAL_GRACE` (3 s, 0 = off) when the fade finishes. While it is above 0 the director does not spawn and its clock waits, `hurtPlayer` drops damage and enemy bolts are not created (dropped, not queued); the floor and boss timers keep running. It does not apply at the start of a run (the start already has a 1 s spawn delay and no grace). It counts down at the end of each tick.
+*Tests:* `tests/transition.test.mjs` (13 new: phases and lengths, swap at black, fade level, frozen clocks, no spawns, no repeat, pause and restore, carry-over, grace start, spawn block and boss timer, attacks dropped, style map determinism and cost, fade render, mix render uses both sheets). Four stairs tests in `floorgen.test.mjs` and `build.test.mjs` now step the fade to its end. `npm test`: 257 (256 pass, 1 skip).
+*Frame cost:* `node scripts/perf-floors.mjs` (headless Chromium, software rendering, 960x540, about 160 enemies, 8 s per floor): every floor holds 60 fps (p50 and p99 16.7 and 16.8 ms, nothing over 20 ms). Main-thread busy per frame: floor 1 fantasy 4.77 ms, floor 2 mix 5.86 ms, floor 3 gothic 6.27 ms (the sandbox machine is noisy, so compare within the run only). Node JS render cost: 0.044 ms (fantasy), 0.068 ms (mix, two passes), 0.039 ms (gothic).
+*How to see it (needs human):* open `/?play&seed=1&debug`. Console: `__dungey.descend()` jumps to floor 2 at once with no fade (`__dungey.game.exitUnlocked = 'boss'` and walking onto the stairs shows the fade; or `__dungey.beginDescend()` runs the fade from anywhere); call it twice for floor 3. `__dungey.game.timeOffset = 600 - __dungey.game.time` jumps the run clock to 10:00 and shows the look does not change. `?theme=fantasy`, `?theme=gothic`, `?theme=split` (mix on any floor) and `?theme=0.5` (one in-between palette) override the rule. Look and feel of the fade and of the floor 2 mix is `needs human`.
 
 ## Out of scope for v1
 
