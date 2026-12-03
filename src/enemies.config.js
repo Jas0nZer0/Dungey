@@ -7,7 +7,7 @@ import { PLAYER_SPEED } from './config.js';
 
 // No ground enemy walks faster than this, so the player can always out-walk one. Charges and
 // dashes are the exception and always show a telegraph first.
-export const MAX_WALK_SPEED = PLAYER_SPEED * 0.95;
+export const MAX_WALK_SPEED = PLAYER_SPEED * 0.85;
 
 // Every body must be at most TILE - 2 = 30 px wide. Flow-field steering walks tile centre to
 // tile centre, and a body that fits inside one tile can always make that move without touching

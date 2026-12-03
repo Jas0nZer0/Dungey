@@ -15,7 +15,7 @@ export const DIFFICULTY = {
   spawnBatch: { start: 1, atSoftCap: 2, growthPerMin: 1.25, min: 1, max: 6 }, // enemies per wave (floored)
   enemyCap: { start: 8, atSoftCap: 50, growthPerMin: 1.2, max: 160 }, // alive at once; max is the hard cap
   // Enemy speed stays under PLAYER_SPEED (180 px/s) so the player can always kite.
-  enemySpeed: { start: 42, atSoftCap: 130, growthPerMin: 1.03, max: 165 }, // px/s, fixed at spawn
+  enemySpeed: { start: 42, atSoftCap: 115, growthPerMin: 1.03, max: 140 }, // px/s, fixed at spawn
   enemyHp: { start: 1, atSoftCap: 9, growthPerMin: 1.6, min: 1, max: 120 }, // rounded, fixed at spawn
 
   score: {
