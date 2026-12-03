@@ -7,6 +7,9 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 export const root = path.resolve(new URL('..', import.meta.url).pathname);
+// `--dist` (or DUNGEY_DIST=1) serves the built bundle in dist/ instead of the unbundled repo (M10).
+export const useDist = process.argv.includes('--dist') || process.env.DUNGEY_DIST === '1';
+export const siteRoot = useDist ? path.join(root, 'dist') : root;
 export const GAME_ORIGIN = 'http://dungey.test';
 export const HOST_ORIGIN = 'http://itch-host.test'; // the page that holds the iframe: a different origin
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.md': 'text/plain' };
@@ -30,8 +33,8 @@ export async function launch(name = 'chromium', opts = {}) {
 export async function serve(ctx, extra = {}) {
   await ctx.route(`${GAME_ORIGIN}/**`, (route) => {
     const u = new URL(route.request().url());
-    const f = path.join(root, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname));
-    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: 'no' });
+    const f = path.join(siteRoot, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname));
+    if (!f.startsWith(siteRoot) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: 'no' });
     return route.fulfill({ status: 200, contentType: types[path.extname(f)] ?? 'application/octet-stream', body: fs.readFileSync(f) });
   });
   await ctx.route(`${HOST_ORIGIN}/**`, (route) => {

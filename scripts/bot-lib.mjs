@@ -5,6 +5,7 @@
 // descends stairs. A bot cannot find the stairs on a 120x80 floor, so on a seeded schedule it
 // unlocks them and walks the player onto them (the only use of a cheat; everything else is input).
 import { mulberry32, sleep } from './harness-lib.mjs';
+import { pickCardRects } from '../src/pickLayout.js'; // pure layout, read in Node so the bot also works against dist/ (no src/ there)
 
 const SNAP = () => {
   const d = window.__dungey;
@@ -121,7 +122,7 @@ export function createBot(page, { seed = 1, invuln = false, offset = 0, quiet = 
         if (pickWait >= 9) stats.pickAuto++;
         else if (r < 0.5) { await tap(String(1 + Math.floor(rnd() * s.pick.n))); stats.picks++; }
         else {
-          const cards = await page.evaluate((n) => import('/src/pickLayout.js').then((m) => m.pickCardRects(n)), s.pick.n);
+          const cards = pickCardRects(s.pick.n);
           const c = cards[Math.floor(rnd() * cards.length)];
           await page.mouse.move(c.x + c.w / 2, c.y + c.h / 2); await sleep(60);
           await page.mouse.down(); await page.mouse.up(); stats.pickClicks++; stats.picks++;

@@ -217,7 +217,7 @@ for (const [dpr, vw, vh] of [[1, 960, 540], [1, 1920, 1080], [1.5, 1280, 720], [
     await page.setViewportSize({ width: w, height: h });
     await sleep(120);
     const err = await page.evaluate(async () => {
-      const R = await import('/src/render.js');
+      const R = { clientToGame: window.__dungey.clientToGame }; // the hook works in the bundle too (no src/ there)
       const r = document.getElementById('game').getBoundingClientRect();
       let worstErr = 0;
       for (const [gx, gy] of [[0, 0], [480, 270], [959, 539], [100.5, 400.5]]) {

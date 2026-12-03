@@ -150,5 +150,5 @@ startLoop({
 });
 
 window.__dungey = {
-  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, descend, beginDescend, audio, setTheme: setThemeMode, setShakeScale, store, ui, isPaused, crashed,
+  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, descend, beginDescend, audio, setTheme: setThemeMode, setShakeScale, store, ui, isPaused, crashed, clientToGame,
 }; // test hook

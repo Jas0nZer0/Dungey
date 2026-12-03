@@ -1,5 +1,5 @@
 // Plain-data config for the M8 menus, minimap and onboarding. No logic.
-import { VIEW_W, VIEW_H } from './config.js';
+import { VIEW_W, VIEW_H, VERSION } from './config.js';
 
 // ---------- minimap and full-map overlay ----------
 export const MINIMAP = {
@@ -49,4 +49,8 @@ export const HOWTO_GOAL = [
   'Survive. Kill the boss, then take the stairs. Follow the arrow.',
   'Level up for new weapons and upgrades. After 10:00 the dark closes in.',
 ];
+// ---------- title screen: version and credits (M10) ----------
+// The AI disclosure line. The README, the itch.io page kit and a test use the same words.
+export const CREDITS = 'Code, art and audio made with Claude';
+export const VERSION_LABEL = `v${VERSION}`;
 export { VIEW_W, VIEW_H };

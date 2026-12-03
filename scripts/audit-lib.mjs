@@ -163,3 +163,49 @@ export function scanCompat(root) {
   }
   return { problems, files: files.length };
 }
+
+// ---------- dist audit (M10) ----------
+// The M9 path and case audit, run on the built folder: index.html and style.css reference only files
+// that exist with exact case and relative paths; the bundle has no absolute URL strings, no source map
+// reference, no path into src/, no top-level await, and none of the banned post-baseline APIs; the folder
+// has no src/ directory and no .map file.
+export function auditDist(dist) {
+  const problems = [];
+  const entries = fs.readdirSync(dist, { recursive: true }).map(String);
+  for (const e of entries) {
+    if (/(^|[\\/])src([\\/]|$)/.test(e)) problems.push(`dist has a src path: ${e}`);
+    if (/\.map$/.test(e)) problems.push(`dist has a source map: ${e}`);
+  }
+  const checkRef = (file, spec, kind) => {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(spec) || spec.startsWith('//')) { problems.push(`${file}: ${kind} "${spec}" is an absolute URL`); return; }
+    if (spec.startsWith('/')) { problems.push(`${file}: ${kind} "${spec}" starts with "/"`); return; }
+    if (spec.includes('\\')) { problems.push(`${file}: ${kind} "${spec}" has a backslash`); return; }
+    const r = exactCase(dist, spec.split(/[?#]/)[0]);
+    if (!r.ok) problems.push(`${file}: ${kind} "${spec}" ${r.why}`);
+  };
+  const checked = [];
+  const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  for (const m of html.matchAll(/\b(?:src|href)\s*=\s*(['"])([^'"]*)\1/g)) { if (!m[2].startsWith('#')) { checked.push(m[2]); checkRef('index.html', m[2], 'html-url'); } }
+  if (/<script[^>]*src="[^"]*\bsrc\//.test(html)) problems.push('index.html still loads from src/');
+  if (fs.existsSync(path.join(dist, 'style.css'))) {
+    const css = fs.readFileSync(path.join(dist, 'style.css'), 'utf8');
+    for (const m of css.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)) { checked.push(m[2]); checkRef('style.css', m[2], 'css-url'); }
+  }
+  const js = fs.readdirSync(dist).filter((f) => f.endsWith('.js'));
+  if (!js.length) problems.push('dist has no .js bundle');
+  for (const f of js) {
+    const src = fs.readFileSync(path.join(dist, f), 'utf8');
+    if (/sourceMappingURL/.test(src)) problems.push(`${f}: has a sourceMappingURL`);
+    for (const m of src.matchAll(/(['"`])(https?:\/\/[^'"`\s]+)\1/g)) problems.push(`${f}: absolute URL string "${m[2]}"`);
+    for (const m of src.matchAll(/(['"`])((?:\.\.?\/)?src\/[^'"`\s]*)\1/g)) problems.push(`${f}: path into src/ "${m[2]}"`);
+    for (const m of src.matchAll(/\b(?:fetch|loadImage)\(\s*(['"`])([^'"`]+)\1/g)) { checked.push(m[2]); checkRef(f, m[2], 'url'); }
+    for (const m of src.matchAll(/\bimport\(\s*(['"`])([^'"`]+)\1\s*\)/g)) problems.push(`${f}: dynamic import "${m[2]}"`);
+    for (const m of src.matchAll(/\bfrom\s*(['"`])([^'"`]+)\1/g)) problems.push(`${f}: unresolved import "${m[2]}"`);
+    for (const [re, why] of BANNED) {
+      if (!why || !re.test(src)) continue;
+      if (/replaceAll|structuredClone|static \{|fromAsync|isWellFormed/.test(why)) continue; // same allow list as scanCompat
+      problems.push(`${f}: ${why}`);
+    }
+  }
+  return { problems, checked, files: entries.length };
+}

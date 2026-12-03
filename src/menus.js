@@ -3,7 +3,7 @@
 // pick-card 9-slice (`panel`) so the menus look like the pick screen. `g` is the small bundle of
 // render.js helpers: { ctx, txt, TXT, fill, panel, VIEW_W, VIEW_H }.
 import { menuRects, TRACK } from './menuLayout.js';
-import { HOWTO, HOWTO_GOAL } from './ui.config.js';
+import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL } from './ui.config.js';
 import { store } from './storage.js';
 import { ui, settingValue, currentNotice } from './ui.js';
 
@@ -41,6 +41,11 @@ function buttons(g, context) {
 
 export function drawTitle(g) {
   dim(g, 0.6);
+  heading(g, CREDITS, 44, 16, '#aaa');
+  g.TXT.align = 'right';
+  g.TXT.size = 16;
+  g.fill('#aaa');
+  g.txt(VERSION_LABEL, g.VIEW_W - 16, 28);
   heading(g, 'DUNGEY', 120, 40, GOLD);
   heading(g, 'Survive the dungeon. Level up. Find the stairs.', 150, 14, '#ccc');
   buttons(g, 'title');
