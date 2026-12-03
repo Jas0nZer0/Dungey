@@ -42,7 +42,15 @@ async function measure() {
   for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await sleep(150); }
   const heap = await cdp.send('Runtime.getHeapUsage');
   const dom = await cdp.send('Memory.getDOMCounters');
-  const extra = await page.evaluate(() => ({ canvases: window.__canvases, runHistory: __dungey.store.data?.runs?.length ?? null, textCache: null }));
+  const extra = await page.evaluate(async () => {
+    const R = await import('/src/render.js');
+    const g = __dungey.game;
+    return {
+      canvasesCreated: window.__canvases, // cumulative: the text cache creates one per new string, so this grows by design
+      textCache: R.textCacheSize(), atlasBuilds: R.artBuildLog().length,
+      arrays: { projectiles: g.projectiles.length, enemies: g.enemies.length, enemyProjectiles: g.enemyProjectiles.length, effects: g.effects.length, orbs: g.orbs.length, blades: g.blades.length, stuckLog: g.stuckLog.length, pickQueue: g.pickQueue.length },
+    };
+  });
   return { usedMB: +(heap.usedSize / 1048576).toFixed(3), totalMB: +(heap.totalSize / 1048576).toFixed(3), nodes: dom.nodes, listeners: dom.jsEventListeners, documents: dom.documents, ...extra };
 }
 
@@ -67,16 +75,20 @@ while (completed < runs) {
   completed++;
   const m = await measure();
   rows.push({ run: completed, ...m, floorsSoFar: bot.stats.floors, picksSoFar: bot.stats.picks, runSeconds: Math.round((Date.now() - runStart) / 1000) });
-  console.log(`run ${completed}: heap ${m.usedMB} MB, listeners ${m.listeners}, nodes ${m.nodes}, canvases ${m.canvases}`);
+  console.log(`run ${completed}: heap ${m.usedMB} MB, listeners ${m.listeners}, nodes ${m.nodes}, text cache ${m.textCache}, atlas builds ${m.atlasBuilds}, canvases created ${m.canvasesCreated}`);
 }
 const h = (n) => rows.find((r) => r.run === n)?.usedMB;
 const drift = runs >= 5 ? (h(5) - h(2)) / h(2) : null;
-const listenersFlat = rows.filter((r) => r.run >= 2).every((r) => r.listeners === rows.find((x) => x.run === 2).listeners);
+// jsEventListeners includes onended handlers on audio nodes that have not been collected yet, so it jitters by a few
+// between GCs. Flat means: no upward trend, run 5 within 15 of run 2.
+const listenersFlat = rows.find((r) => r.run === runs).listeners - rows.find((r) => r.run === 2).listeners <= 15;
 const nodesFlat = rows.filter((r) => r.run >= 2).every((r) => r.nodes === rows.find((x) => x.run === 2).nodes);
-const canvasGrowth = rows.at(-1).canvases - rows.find((r) => r.run === 2).canvases;
+const canvasGrowth = rows.at(-1).canvasesCreated - rows.find((r) => r.run === 2).canvasesCreated;
+const textCacheBounded = rows.every((r) => r.textCache <= 400);
+const slope = rows.filter((r) => r.run >= 2).map((r, i, a) => (i ? +(r.usedMB - a[i - 1].usedMB).toFixed(3) : null)).slice(1);
 const verdict = judge(rec.events);
 const summary = {
-  label, runs, bot: bot.stats, rows, driftRun2ToRun5: drift === null ? null : +(drift * 100).toFixed(2), flat: drift !== null && Math.abs(drift) < 0.10 && listenersFlat && nodesFlat,
+  label, runs, bot: bot.stats, rows, driftRun2ToRun5: drift === null ? null : +(drift * 100).toFixed(2), flat: drift !== null && Math.abs(drift) < 0.10 && listenersFlat && nodesFlat && textCacheBounded, perRunHeapDeltaMB: slope, textCacheBounded,
   listenersFlat, nodesFlat, canvasesCreatedAfterRun2: canvasGrowth, consoleCounts: rec.counts, problems: verdict.bad.length,
 };
 fs.writeFileSync(path.join(root, 'soak-out', `${label}.json`), JSON.stringify(summary, null, 1));

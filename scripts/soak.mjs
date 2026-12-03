@@ -61,6 +61,7 @@ while (Date.now() < end) {
     nextReport += 60_000;
     const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize ?? null).catch(() => null);
     heapSamples.push(heap);
+    fs.writeFileSync(path.join(outDir, `${label}.partial.json`), JSON.stringify({ minute: +((Date.now() - t0) / 60000).toFixed(1), bot: bot.stats, counts: rec.counts, problems: rec.events.filter((e) => judge([e]).bad.length).map((e) => `${e.kind}: ${e.text}`).slice(0, 20), maxEnemies, maxFloor }, null, 1));
     console.log(`${((Date.now() - t0) / 60000).toFixed(1)} min  run time ${r.s.time.toFixed(0)}s  floor ${r.s.floor}  enemies ${r.s.enemies}  deaths ${bot.stats.deaths}  heap ${heap ? (heap / 1048576).toFixed(1) : 'n/a'} MB  problems ${rec.events.filter((e) => judge([e]).bad.length).length}`);
   }
   await sleep(60);
