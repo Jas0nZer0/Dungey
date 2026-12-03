@@ -997,8 +997,8 @@ test('2x help text: every help line fits inside the view and the lines in one bl
     'Esc resumes',
   ];
   for (const t of lines) assert.ok(Font.measureText(t, 2) <= 960 - 40, `"${t}" is ${Font.measureText(t, 2)} px wide`);
-  // the title: help at 412, best line at 442, run list from 462 (1x), notice at 536: baselines at least 18 px apart for 2x rows
-  assert.ok(442 - 412 >= 18 && 536 - (462 + 4 * 11) >= 18);
+  // the title: help at 412, best line at 442, three runs at 468, 488, 508 (2x), notice at 536: baselines at least 18 px apart
+  assert.ok(442 - 412 >= 18 && 468 - 442 >= 18 && 536 - (468 + 2 * 20) >= 18);
   const src = fs.readFileSync(new URL('../src/menus.js', import.meta.url), 'utf8');
   assert.ok(!/, 13, '#999'\)/.test(src), 'no help line is left at 1x');
 });

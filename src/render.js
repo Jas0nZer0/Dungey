@@ -20,12 +20,13 @@ import { UPGRADES } from './upgrades.config.js';
 import { WEAPONS } from './weapons.config.js';
 import { SYNERGIES } from './synergies.config.js';
 import { PICK } from './build.config.js';
-import { pickCardRects, cardAt } from './pickLayout.js';
+import { pickCardRects, cardAt, cardTextRows } from './pickLayout.js';
 import {
   SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, THEME, FLASH,
 } from './art.config.js';
 import { createArt, levelOf } from './art/sheet.js';
-import { rasterText, fontScale, measureText, FONT_ASCENT } from './art/font.js';
+import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
+import { rasterText, fontScale, measureText, wrapText, FONT_ASCENT } from './art/font.js';
 import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
 import { currentBlend, themeSplit } from './theme.js';
 import { shakeOffset } from './shake.js';
@@ -429,6 +430,8 @@ const TXT = { size: 16, color: '#ffffff', align: 'left' };
 const TEXT_CACHE_MAX = 400; // the clock and score make a new string every second or so; the oldest are dropped one at a time
 const textCache = new Map();
 export const textCacheSize = () => textCache.size; // tests
+let minAsked = Infinity; // the smallest scale any txt() call asked for since the last reset (tests: it must stay at the minimum or above)
+export const textScaleAsked = (reset = false) => { const m = minAsked; if (reset) minAsked = Infinity; return m; };
 let textCount = 0;
 export const textDrawn = () => textCount; // strings drawn in the last frame (tests)
 function cssRgb(c) {
@@ -446,7 +449,8 @@ function fill(c) {
 }
 function txt(value, x, y) {
   const str = String(value);
-  const k = fontScale(TXT.size);
+  const k = Math.max(TEXT_MIN_SCALE, fontScale(TXT.size)); // nothing is drawn below the minimum scale
+  if (fontScale(TXT.size) < minAsked) minAsked = fontScale(TXT.size);
   const key = `${k}|${TXT.color}|${str}`;
   let c = textCache.get(key);
   if (!c) {
@@ -485,7 +489,7 @@ function drawBossBar() {
   ctx.lineWidth = 1;
   ctx.strokeRect(x - 0.5, y - 0.5, w + 1, 15);
   fill('#fff');
-  TXT.size = 12;
+  TXT.size = TEXT.small;
   TXT.align = 'center';
   txt('WARDEN', VIEW_W / 2, y - 7);
   TXT.align = 'left';
@@ -557,8 +561,7 @@ function drawBuildHud() {
   fill('#7fd36b');
   ctx.fillRect(12, VIEW_H - 22, Math.min(w, (build.xp / need) * w), 8);
   fill('#fff');
-  TXT.size = 12;
-  TXT.size = 16;
+  TXT.size = TEXT.body;
   txt(`Lv ${build.level}`, 12 + w + 8, VIEW_H - 13);
   let x = 12;
   let y = VIEW_H - 52;
@@ -567,33 +570,24 @@ function drawBuildHud() {
     blit(`icon:${key}:2`, x, y);
     x += 26;
     if (count > 1) {
-      TXT.size = 11;
+      TXT.size = TEXT.small;
       fill('#fff');
       txt(`x${count}`, x - 3, y + 22);
-      x += 20;
+      x += 30;
     }
   };
   for (const id of build.weapons) icon(`w_${id}`, 1);
   for (const [id, n] of Object.entries(build.upgrades)) icon(`u_${id}`, n);
   if (build.active.length) {
-    TXT.size = 12;
+    TXT.size = TEXT.small;
     fill('#7fd36b');
-    txt(`Synergy: ${build.active.map((id) => SYNERGIES.find((sy) => sy.id === id).name).join(', ')}`, 12, y - 6);
+    const lines = wrapPx(`Synergy: ${build.active.map((id) => SYNERGIES.find((sy) => sy.id === id).name).join(', ')}`, 640, fontScale(TXT.size));
+    lines.forEach((l, n) => txt(l, 12, y - 10 - (lines.length - 1 - n) * 18));
   }
-  TXT.size = 16;
+  TXT.size = TEXT.body;
 }
 
-// Break `text` into lines no wider than `maxPx` in the pixel font at scale k, at spaces.
-function wrapPx(text, maxPx, k) {
-  const lines = [];
-  let line = '';
-  for (const word of text.split(' ')) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && measureText(next, k) > maxPx) { lines.push(line); line = word; } else line = next;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
+const wrapPx = wrapText;
 
 // 9-slice panel from the atlas: 3 native px corners, stretched edges and centre.
 function drawPanel(x, y, w, h, key = 'panel:0') {
@@ -621,11 +615,11 @@ function drawPick() {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   TXT.align = 'center';
   fill(p.reason === 'boss' ? '#ffd86b' : '#fff');
-  TXT.size = 32;
+  TXT.size = TEXT.heading;
   txt(p.reason === 'boss' ? 'BOSS REWARD' : `LEVEL ${build.level}`, VIEW_W / 2, 86);
-  TXT.size = 14;
+  TXT.size = TEXT.small;
   fill('#ccc');
-  txt('Click a card. The first card is taken when the timer runs out. The clock keeps running.', VIEW_W / 2, 110);
+  wrapPx('Click a card. The first card is taken when the timer runs out. The clock keeps running.', 600, 2).forEach((l, n) => txt(l, VIEW_W / 2, 110 + n * 18));
   const rects = pickCardRects(p.options.length);
   const hover = cardAt(mouse.x, mouse.y, p.options.length);
   p.options.forEach((c, i) => {
@@ -644,24 +638,16 @@ function drawPick() {
     blitC(`icon:${key}:4`, x + cw / 2, y + 52); // 12x12 at x4: 48 px
     fill('#fff');
     TXT.align = 'center';
-    TXT.size = 18;
+    TXT.size = TEXT.body;
     txt(cardName(c), x + cw / 2, y + 104);
-    TXT.size = 13;
+    TXT.size = TEXT.small;
     fill('#ccc');
     txt(c.kind === 'weapon' ? 'NEW WEAPON' : `Level ${(build.upgrades[c.id] ?? 0) + 1} of ${UPGRADES[c.id].max}`, x + cw / 2, y + 122);
-    // effect text at 2x, wrapped to the card's width; the synergy line follows it
-    const desc = wrapPx(cardDesc(c), cw - 24, 2);
-    const syn = synergiesGained(c);
-    const synLines = syn.length ? wrapPx(`Synergy: ${syn.join(', ')}`, cw - 24, 2) : [];
-    const big = desc.length + synLines.length <= 4; // drop the synergy line to 1x if it would not fit
-    TXT.size = 16;
-    fill('#fff');
-    desc.forEach((l, n) => txt(l, x + cw / 2, y + 150 + n * 19));
-    if (synLines.length) {
-      fill('#7fd36b');
-      TXT.size = big ? 16 : 13;
-      const lines = big ? synLines : wrapPx(`Synergy: ${syn.join(', ')}`, cw - 24, 1);
-      lines.forEach((l, n) => txt(l, x + cw / 2, y + 154 + desc.length * 19 + n * (big ? 19 : 12)));
+    // effect text, then the synergy line: rows come from pickLayout.js so a test can check they fit
+    TXT.size = TEXT.body;
+    for (const r of cardTextRows(cardDesc(c), synergiesGained(c), cw)) {
+      fill(r.syn ? '#7fd36b' : '#fff');
+      txt(r.text, x + cw / 2, y + r.y);
     }
   });
   fill('rgba(255,255,255,0.25)');
@@ -673,7 +659,7 @@ function drawPick() {
 function drawHud(colors) {
   const text = rgba(colors.hudText, 1);
   TXT.align = 'left';
-  TXT.size = 16;
+  TXT.size = TEXT.body;
   fill(text);
   // hearts, 18 px each, wrapping every 12
   const maxHp = build.stats.maxHp;
@@ -760,10 +746,10 @@ function drawFade() {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   ctx.globalAlpha = a;
   TXT.align = 'center';
-  TXT.size = 40;
+  TXT.size = TEXT.title;
   TXT.color = '#ffffff';
   txt(`FLOOR ${game.transition.to}`, VIEW_W / 2, VIEW_H / 2 - 20);
-  TXT.size = 16;
+  TXT.size = TEXT.body;
   TXT.align = 'left';
   ctx.globalAlpha = 1;
 }
@@ -857,9 +843,9 @@ export function render(paused) {
     const r = runSummary();
     fill('#fff');
     TXT.align = 'center';
-    TXT.size = 40;
+    TXT.size = TEXT.title;
     txt('YOU DIED', VIEW_W / 2, VIEW_H / 2 - 70);
-    TXT.size = 16;
+    TXT.size = TEXT.body;
     const rows = [
       ['Survived', clock(r.time)],
       ['Kills', String(r.kills)],
@@ -882,7 +868,7 @@ export function render(paused) {
       txt(`New best: ${[nb.score && 'score', nb.time && 'time', nb.kills && 'kills'].filter(Boolean).join(', ')}`, VIEW_W / 2, VIEW_H / 2 + 98);
     }
     fill('#ccc');
-    TXT.size = 16;
+    TXT.size = TEXT.body;
     txt(`High score ${b.score}   Best time ${clock(b.time)}   Most kills ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
     fill('#fff');
     txt('Press R or Enter to restart. Esc for the title.', VIEW_W / 2, VIEW_H / 2 + 158);

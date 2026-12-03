@@ -140,3 +140,15 @@ export function rasterText(str, k, rgb, shadow = [8, 6, 12]) {
   }
   return { data, w: Math.max(1, w), h };
 }
+
+// Break `text` into lines no wider than `maxPx` in the pixel font at scale k, at spaces.
+export function wrapText(text, maxPx, k) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && measureText(next, k) > maxPx) { lines.push(line); line = word; } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}

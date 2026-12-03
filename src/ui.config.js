@@ -20,6 +20,16 @@ export const MINIMAP = {
   overlay: { maxW: 840, maxH: 480, top: 28 }, // the full map is drawn at the largest whole scale that fits
 };
 
+// ---------- text tiers ----------
+// Every text draw names one of these (TXT.size = TEXT.body). The numbers are CSS-like sizes that
+// fontScale() (src/art/font.js) turns into a whole scale of the 7 px pixel font: 15 to 25 is 2x
+// (14 px capitals), 26 to 35 is 4x, 36 and up is 5x. Small and body share 2x because the pixel font
+// only scales in whole steps; they stay separate names so a later change can split them.
+// TEXT_MIN_SCALE is the floor: txt() never draws below it, and tests/text.test.mjs fails on any size
+// outside this list. The `?debug` lines use `small` like everything else (no 1x exception).
+export const TEXT = { small: 16, body: 16, heading: 32, title: 40 };
+export const TEXT_MIN_SCALE = 2;
+
 // ---------- menus ----------
 export const MENU = {
   button: { w: 280, h: 40, gap: 12 },

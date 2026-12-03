@@ -3,11 +3,12 @@
 // pick-card 9-slice (`panel`) so the menus look like the pick screen. `g` is the small bundle of
 // render.js helpers: { ctx, txt, TXT, fill, panel, VIEW_W, VIEW_H }.
 import { menuRects, TRACK } from './menuLayout.js';
-import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL } from './ui.config.js';
+import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL, TEXT } from './ui.config.js';
 import { store } from './storage.js';
 import { ui, settingValue, currentNotice } from './ui.js';
 
 const GOLD = '#ffd86b';
+const TITLE_RUNS = 3; // the full list is on the Run history screen
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
 function dim(g, a) {
@@ -15,7 +16,7 @@ function dim(g, a) {
   g.ctx.fillRect(0, 0, g.VIEW_W, g.VIEW_H);
 }
 
-function heading(g, text, y, size = 32, color = '#fff') {
+function heading(g, text, y, size = TEXT.heading, color = '#fff') {
   g.TXT.align = 'center';
   g.TXT.size = size;
   g.fill(color);
@@ -30,7 +31,7 @@ function button(g, r, selected) {
     g.ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
   }
   g.TXT.align = 'center';
-  g.TXT.size = 18;
+  g.TXT.size = TEXT.body;
   g.fill(selected ? GOLD : '#fff');
   g.txt(r.label, r.x + r.w / 2, r.y + r.h / 2 + 7);
 }
@@ -41,24 +42,24 @@ function buttons(g, context) {
 
 export function drawTitle(g) {
   dim(g, 0.6);
-  heading(g, CREDITS, 44, 16, '#aaa');
+  heading(g, CREDITS, 44, TEXT.small, '#aaa');
   g.TXT.align = 'right';
-  g.TXT.size = 16;
+  g.TXT.size = TEXT.body;
   g.fill('#aaa');
   g.txt(VERSION_LABEL, g.VIEW_W - 16, 28);
-  heading(g, 'DUNGEY', 120, 40, GOLD);
-  heading(g, 'Survive the dungeon. Level up. Find the stairs.', 150, 14, '#ccc');
+  heading(g, 'DUNGEY', 120, TEXT.title, GOLD);
+  heading(g, 'Survive the dungeon. Level up. Find the stairs.', 150, TEXT.small, '#ccc');
   buttons(g, 'title');
-  heading(g, 'Arrows or W and S to choose. Enter, Space or a click to select.', 412, 16, '#999');
+  heading(g, 'Arrows or W and S to choose. Enter, Space or a click to select.', 412, TEXT.small, '#999');
   const d = store.data;
   if (d.best.score > 0 || d.runs.length) {
-    heading(g, `High score ${d.best.score}    Best time ${clock(d.best.time)}    Most kills ${d.best.kills}`, 442, 16, '#fff');
-    const rows = d.runs.slice(0, 5);
-    g.TXT.size = 13;
+    heading(g, `High score ${d.best.score}    Best time ${clock(d.best.time)}    Most kills ${d.best.kills}`, 442, TEXT.small, '#fff');
+    const rows = d.runs.slice(0, TITLE_RUNS);
+    g.TXT.size = TEXT.small;
     g.TXT.align = 'center';
     g.fill('#bbb');
     rows.forEach((r, i) => {
-      g.txt(`${i + 1}.  Score ${r.score}   ${clock(r.time)}   ${r.kills} kills   floor ${r.floor}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 462 + i * 11);
+      g.txt(`${i + 1}.  Score ${r.score}   ${clock(r.time)}   ${r.kills} kills   floor ${r.floor}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 468 + i * 20);
     });
   }
   storageNotice(g, 536);
@@ -68,13 +69,13 @@ export function drawPause(g) {
   dim(g, 0.6);
   heading(g, 'PAUSED', 170, 32);
   buttons(g, 'pause');
-  heading(g, 'Esc resumes', 466, 16, '#999');
+  heading(g, 'Esc resumes', 466, TEXT.small, '#999');
 }
 
 export function drawHowto(g) {
   dim(g, 0.82);
   heading(g, 'HOW TO PLAY', 64, 32);
-  g.TXT.size = 16;
+  g.TXT.size = TEXT.body;
   HOWTO.forEach((row, i) => {
     const y = 128 + i * 30;
     g.TXT.align = 'right';
@@ -85,7 +86,7 @@ export function drawHowto(g) {
     g.txt(row.does, 474, y);
   });
   g.fill('#cfd8ff');
-  HOWTO_GOAL.forEach((line, i) => heading(g, line, 410 + i * 26, 16, '#cfd8ff'));
+  HOWTO_GOAL.forEach((line, i) => heading(g, line, 410 + i * 26, TEXT.small, '#cfd8ff'));
   buttons(g, 'howto');
 }
 
@@ -110,9 +111,9 @@ export function drawHistory(g) {
   const runs = store.data.runs;
   const rows = historyRows(runs);
   g.TXT.align = 'left';
-  g.TXT.size = 16;
+  g.TXT.size = TEXT.body;
   if (!rows.length) {
-    heading(g, store.notice() ? 'Runs cannot be saved here, so there is no history.' : 'No runs yet. Finish a run and it shows up here.', 230, 16, '#ccc');
+    heading(g, store.notice() ? 'Runs cannot be saved here, so there is no history.' : 'No runs yet. Finish a run and it shows up here.', 230, TEXT.small, '#ccc');
     storageNotice(g, 262);
   } else {
     g.fill(GOLD);
@@ -129,7 +130,7 @@ export function drawHistory(g) {
 function storageNotice(g, y) {
   const n = store.notice();
   if (!n) return;
-  heading(g, n, y, 16, '#ffb347');
+  heading(g, n, y, TEXT.small, '#ffb347');
 }
 
 export function drawSettings(g) {
@@ -146,7 +147,7 @@ export function drawSettings(g) {
       g.ctx.strokeRect(r.x, r.y, r.w, r.h);
     }
     g.TXT.align = 'left';
-    g.TXT.size = 16;
+    g.TXT.size = TEXT.body;
     g.fill(selected ? GOLD : '#fff');
     g.txt(r.label, r.x + 12, r.y + 24);
     const v = settingValue(r.id);
@@ -168,9 +169,9 @@ export function drawSettings(g) {
     }
   });
   const msg = currentNotice();
-  if (msg) heading(g, msg, 470, 16, '#ffb347');
+  if (msg) heading(g, msg, 470, TEXT.small, '#ffb347');
   storageNotice(g, 494);
-  heading(g, 'Arrows or W and S choose, A and D change, Esc goes back', 524, 16, '#999');
+  heading(g, 'Arrows or W and S choose, A and D change, Esc goes back', 524, TEXT.small, '#999');
 }
 
 // The controls hint for the first seconds of a first run.
@@ -181,10 +182,10 @@ export function drawHint(g) {
   g.fill('rgba(0,0,0,0.6)');
   g.ctx.fillRect(x, y, w, 62);
   g.TXT.align = 'center';
-  g.TXT.size = 16;
+  g.TXT.size = TEXT.body;
   g.fill('#fff');
   g.txt('Move: WASD or arrows     Aim: mouse', g.VIEW_W / 2, y + 22);
-  g.TXT.size = 16;
+  g.TXT.size = TEXT.body;
   g.fill('#ccc');
   g.txt('Weapons fire on their own.   Tab: map   Esc: pause', g.VIEW_W / 2, y + 48);
 }
@@ -192,11 +193,11 @@ export function drawHint(g) {
 // Captions around the full map (the map itself is drawn by minimap.js).
 export function drawMapCaptions(g, rect) {
   g.TXT.align = 'left';
-  g.TXT.size = 16;
+  g.TXT.size = TEXT.body;
   g.fill(GOLD);
   g.txt('MAP', rect.x - 8, 16);
   g.TXT.align = 'center';
-  g.TXT.size = 16;
+  g.TXT.size = TEXT.body;
   g.fill('#ccc');
   g.txt('Tab or Esc closes the map. The game keeps running.', g.VIEW_W / 2, rect.y + rect.h + 22);
 }
