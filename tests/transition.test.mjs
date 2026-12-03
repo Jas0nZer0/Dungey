@@ -24,7 +24,8 @@ globalThis.window = { addEventListener() {}, innerWidth: 960, innerHeight: 540 }
 const R = await import('../src/render.js');
 const G = await import('../src/game.js');
 const { game, resetGame, updateGame, unlockExit, spawnEnemy, beginDescend, fadeLevel } = G;
-const { player } = await import('../src/entities.js');
+const Entities = await import('../src/entities.js');
+const { player } = Entities;
 const { TILE, STEP, TRANSITION, ARRIVAL_GRACE } = await import('../src/config.js');
 const { styleMap, roomStyles } = await import('../src/roomstyle.js');
 const { generateFloor } = await import('../src/floorgen.js');
@@ -261,4 +262,67 @@ test('render: a mix floor draws with both sheets and floors 1 and 3 with one', (
   G.descend();
   assert.equal(Theme.themeSplit(game.floor), false);
   R.render(false);
+});
+
+// Floor-change view: the camera, minimap and player screen position must already be right during
+// the hold and the fade-in, so nothing jumps when play resumes.
+const { camera, updateCamera } = await import('../src/camera.js');
+const { mapWidth, mapHeight } = await import('../src/map.js');
+const { VIEW_W, VIEW_H } = await import('../src/config.js');
+const expectedCam = () => {
+  const x = Math.round(Math.max(0, Math.min(player.x - VIEW_W / 2, Math.max(0, mapWidth * TILE - VIEW_W))));
+  const y = Math.round(Math.max(0, Math.min(player.y - VIEW_H / 2, Math.max(0, mapHeight * TILE - VIEW_H))));
+  return { x, y };
+};
+
+test('floor change: camera is on the new spawn right after descend() and in every later phase', () => {
+  for (const start of [1, 2]) {
+    fresh(9);
+    while (game.floor < start) G.descend();
+    updateCamera(player); // a camera left over from the old floor
+    onStairs();
+    updateGame(STEP);
+    const old = { ...camera };
+    let checked = 0;
+    let screen = null;
+    while (game.transition) {
+      if (game.floor === start + 1) {
+        assert.deepEqual({ ...camera }, expectedCam(), `camera in phase ${game.transition.phase}`);
+        const s = { x: Math.round(player.x - camera.x), y: Math.round(player.y - camera.y) };
+        if (screen) assert.deepEqual(s, screen);
+        screen = s;
+        checked++;
+      }
+      updateGame(STEP);
+    }
+    assert.ok(checked > 10);
+    assert.notDeepEqual(old, expectedCam(), 'the old camera really differed (test is meaningful)');
+    // first frame of play: stepping entities must not move the view (player stands still)
+    const before = { ...camera };
+    const { updateEntities } = Entities;
+    updateEntities(STEP);
+    assert.deepEqual({ ...camera }, before, 'no camera snap on the first play frame');
+  }
+});
+
+test('floor change: the minimap has revealed the spawn area on the first rendered hold frame', () => {
+  fresh(9);
+  onStairs();
+  updateGame(STEP);
+  while (game.transition && game.transition.phase !== 'hold') updateGame(STEP);
+  assert.equal(game.floor, 2);
+  const mm = R.getMinimap();
+  R.render(false);
+  const e = game.layout.spawn;
+  assert.ok(mm.isExplored(e.tx, e.ty) && mm.isExplored(e.tx + 1, e.ty), 'spawn area revealed');
+  assert.ok(mm.count > 0 && mm.count < 3000, 'only the new floor is revealed, not the old fog');
+  assert.equal(game.transition.phase, 'hold');
+});
+
+test('descend() and resetGame() leave the camera on the player', () => {
+  fresh(4);
+  G.descend();
+  assert.deepEqual({ ...camera }, expectedCam());
+  resetGame({ seed: 11 });
+  assert.deepEqual({ ...camera }, expectedCam());
 });

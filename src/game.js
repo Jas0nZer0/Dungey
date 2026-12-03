@@ -20,7 +20,7 @@ import { isFloor, mapWidth, mapHeight, loadTiles, loadArena, ARENA_SPAWN } from 
 import { generateFloor } from './floorgen.js';
 import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
-import { player } from './entities.js';
+import { player, syncView } from './entities.js';
 import { emit } from './fx.js';
 
 // Render-only effects (sparks, puffs). Capped so a crowd of hits cannot grow the list without bound.
@@ -106,6 +106,7 @@ function loadFloor(n) {
   game.exitUnlocked = false;
   placePlayer(game.layout.spawn);
   clearCombat();
+  syncView(); // frame the new spawn now, at full black, so the view does not snap when play resumes
 }
 
 // Empty the field of everything that fights, and mark the map as new for the flow field.
@@ -201,6 +202,7 @@ export function resetGame({ seed = randomSeed(), arena = false } = {}) {
     game.exitUnlocked = false;
     placePlayer(game.layout.spawn);
     clearCombat();
+    syncView();
   } else {
     loadFloor(1);
   }

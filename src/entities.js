@@ -45,9 +45,15 @@ function axis(neg, pos) {
     - (isHeld(neg) || isHeld(neg === 'a' ? 'ArrowLeft' : 'ArrowUp') ? 1 : 0);
 }
 
-export function updateEntities(dt) {
-  stepPlayer(player, axis('a', 'd'), axis('w', 's'), dt, build.stats.moveMul);
+// Point the camera at the player and aim at the mouse. Called every play frame, and by loadFloor so
+// a new floor is already framed during the fade.
+export function syncView() {
   updateCamera(player);
   // Mouse is in view space; add the camera to get the world point.
   player.angle = Math.atan2(mouse.y + camera.y - player.y, mouse.x + camera.x - player.x);
+}
+
+export function updateEntities(dt) {
+  stepPlayer(player, axis('a', 'd'), axis('w', 's'), dt, build.stats.moveMul);
+  syncView();
 }
