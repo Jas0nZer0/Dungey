@@ -354,19 +354,17 @@ test('text cache: bounded at 400 and evicts the least recently drawn string, so 
   delete globalThis.window;
 });
 
-test('input and fx listener counts do not grow with runs or floors', async () => {
-  const fx = await import('../src/fx.js');
+test('listeners do not grow with runs or floors: fx has none added by game code, and game, ui and enemies add none at all', async () => {
   const { resetGame, descend } = await import('../src/game.js');
-  let added = 0;
-  const realOn = fx.on;
-  // fx listeners are added once by main.js; resetting a run or descending must not add any
-  const before = JSON.stringify(Object.keys(fx));
+  const fx = await import('../src/fx.js');
+  let registered = 0;
+  const probe = () => { registered++; };
+  fx.on('m9-probe', probe); // the bus is a plain Map of arrays: count what a run and a floor add to it
   for (let i = 0; i < 30; i++) { resetGame({ seed: i }); descend(); }
-  assert.equal(added, 0);
-  assert.equal(JSON.stringify(Object.keys(fx)), before);
-  assert.equal(typeof realOn, 'function');
-  const src = fs.readFileSync(path.join(root, 'src/game.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/ui.js'), 'utf8') + fs.readFileSync(path.join(root, 'src/enemies.js'), 'utf8');
-  assert.ok(!/addEventListener|\bon\(\s*['"]/.test(src), 'game, ui and enemies code add no listeners at all (so a run or a floor cannot add one)');
+  fx.emit('m9-probe');
+  assert.equal(registered, 1, 'the probe listener ran once and resets added nothing that calls it');
+  const src = ['game.js', 'ui.js', 'enemies.js'].map((f) => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('\n');
+  assert.ok(!/addEventListener|\bon\(\s*['"]/.test(src), 'game, ui and enemies code register no listeners (so a run or a floor cannot add one)');
 });
 
 test('static: every addEventListener in src/ is at module scope or in an init function that runs once', () => {

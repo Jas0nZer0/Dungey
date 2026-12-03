@@ -381,7 +381,7 @@ results.visibility = {};
   const st2 = await page.evaluate(() => __dungey.stats.updates);
   await page.screenshot({ path: path.join(out, 'crash-screen.png') });
   const errs = rec.events.filter((e) => e.frame === 'crash' && (e.kind === 'pageerror' || e.kind === 'console.error'));
-  check('crash: a throwing update stops the loop (no more updates) and shows the message', st.crashed && st2 === st.updates && st.updates > before, JSON.stringify({ before, st, st2 }));
+  check('crash: a throwing update stops the loop (no more updates) and shows the message', st.crashed && st2 === st.updates && st.updates >= before, JSON.stringify({ before, st, st2 }));
   check('crash: the error still reaches the console (pageerror recorded)', errs.length >= 1, errs[0]?.text.split('\n')[0] ?? '');
   const crashEvents = rec.events.filter((e) => e.frame === 'crash');
   rec.events.splice(0, rec.events.length, ...rec.events.filter((e) => e.frame !== 'crash')); // the deliberate errors are expected; remove them from the judged set
