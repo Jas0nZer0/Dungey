@@ -11,6 +11,7 @@ import { fitCanvas, mapToGame } from './viewport.js';
 import { mouse } from './input.js';
 import { game, runSummary, clockTime, bossTimeLeft, fadeLevel } from './game.js';
 import { styleMap } from './roomstyle.js';
+import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { ENEMIES, BOSS } from './enemies.config.js';
 import { stairsArrow } from './arrow.js';
@@ -729,6 +730,16 @@ function drawMood(blend) {
   }
 }
 
+// Overtime: a faint red pulse on the screen edge (the hit-flash image, so the centre stays clear). Draw only.
+function drawOvertime() {
+  if (game.state !== 'playing') return;
+  const a = overtimeCue(clockTime()).vignette;
+  if (a <= 0) return;
+  ctx.globalAlpha = a;
+  ctx.drawImage(getArt().vignette('hurt'), 0, 0);
+  ctx.globalAlpha = 1;
+}
+
 // Everything in the world, in draw order, for the sheet already selected with useLevel().
 function drawWorld() {
   drawMap();
@@ -820,6 +831,7 @@ export function render(paused) {
   }
   drawStairsArrow();
   drawMood(blend);
+  drawOvertime();
   drawBossBar();
   drawHud(colors);
   const mapTimer = typeof performance !== 'undefined' ? performance.now() : 0;

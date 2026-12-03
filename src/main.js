@@ -18,6 +18,7 @@ import { on } from './fx.js';
 import { addShake, updateShake, setShakeScale } from './shake.js';
 import { SHAKE } from './art.config.js';
 import { setThemeMode, currentBlend } from './theme.js';
+import { overtimeCue } from './overtime.js';
 import { store } from './storage.js';
 import { isFullscreen } from './fullscreen.js';
 import {
@@ -140,7 +141,8 @@ startLoop({
     updateShake((now - lastFrame) / 1000);
     lastFrame = now;
     audio.setPaused(isPaused()); // pause silences the music; it resumes where the sequencer left off
-    audio.setThemeBlend(currentBlend(game.floor)); // music follows the visual shift
+    audio.setThemeBlend(currentBlend(game.floor)); // music follows the floor's look
+    audio.setIntensity(overtimeCue(clockTime()).music); // overtime adds a layer, the base theme stays
     render(isPaused());
     if (!firstFrameMarked) { firstFrameMarked = true; mark('first-frame'); }
   },

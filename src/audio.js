@@ -47,6 +47,7 @@ export function createAudio({
     muted: false,
     paused: false,
     hidden: false, // tab in the background: the context is suspended
+    intensity: 0, // overtime music step 0..1
     blend: 0, // theme blend 0 fantasy .. 1 gothic, set by setThemeBlend
   };
   let ctx = null;
@@ -259,6 +260,13 @@ export function createAudio({
         tone({ type: 'sine', f0: midi(b) * 2.76, t, dur: 0.5, vol: 0.04, attack: 0.005, dest: gothicG });
       }
     }
+    if (state.intensity > 0) { // overtime step: stays inside the floor's key (it reuses the bass root) and its layer gains
+      const I = state.intensity;
+      const root = state.blend > 0.5 ? GOTHIC.bass[bar] : FANTASY.bass[bar];
+      if (s % 4 === 2) tone({ type: 'sine', f0: 120, f1: 45, t, dur: 0.12, vol: 0.4 * I, dest: musicG });
+      noise({ t, dur: 0.03, vol: 0.06 * I, type: 'highpass', f0: 8000, dest: musicG });
+      if (s === 0) tone({ type: 'triangle', f0: midi(root - 12), t, dur: stepDur * STEPS_PER_BAR, vol: 0.2 * I, attack: 0.4, dest: musicG });
+    }
   }
 
   function tick() {
@@ -344,6 +352,9 @@ export function createAudio({
       state.blend = v;
       applyGains();
     }),
+    // 0..1: the overtime step. Adds an off-beat kick, hats and a low drone on top of the current layers;
+    // 0 plays nothing extra. It never changes which theme layers play.
+    setIntensity: guard((v) => { state.intensity = clamp01(v); }),
     liveNodes: () => live, // one-shot nodes still connected (a leak check: it must fall back to near 0)
     tick: guard(tick), // the timer calls this; tests call it to drive the clock by hand
   };

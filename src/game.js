@@ -47,6 +47,7 @@ export const game = {
   fireCd: 0, // cooldown of the standard weapon (bolt); other weapons use weaponCd
   weaponCd: {}, // weapon id -> seconds until it fires again
   spawnCd: 1,
+  overtimeStarted: false, // the 'overtime' event has fired this run
   transition: null, // a floor change in progress: { phase: 'out' | 'hold' | 'in', t, from, to } or null
   grace: 0, // seconds of arrival grace left (no spawns, no enemy attacks landing)
   projectiles: [], // { x, y, vx, vy, life, damage, pierce, r, color, hit }
@@ -187,7 +188,7 @@ export function resetGame({ seed = randomSeed(), arena = false } = {}) {
   resetEnemySerial();
   resetBuild(); // permadeath: nothing of the previous build, XP or pending picks survives
   Object.assign(game, {
-    transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
+    overtimeStarted: false, transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
     seed: seed >>> 0, floor: 1, bladeAngle: 0, pick: null, shield: false, shieldT: 0, regenAcc: 0, healAcc: 0,
   });
   game.weaponCd = {};
@@ -707,6 +708,10 @@ export function updateGame(dt) {
   game.time += dt;
   game.score += DIFFICULTY.score.perSecond * dt;
   game.floorTime += dt;
+  if (!game.overtimeStarted && clockTime() >= DIFFICULTY.softCap) { // once per run, the tick overtime begins
+    game.overtimeStarted = true;
+    emit('overtime');
+  }
   // The boss appears in its hiding room 2:00 after arriving. Killing it unlocks the stairs.
   const bs = game.layout.boss;
   if (bs && !game.boss && !game.bossDefeated && game.floorTime >= BOSS_SPAWN_TIME) {

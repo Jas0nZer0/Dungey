@@ -222,6 +222,17 @@ export const THEME = {
   vignette: 0.55, // gothic vignette strength at blend 1 (0 disables); a mix floor uses blend 0.5
 };
 
+// ---------- overtime cue ----------
+// At the 10:00 soft cap a faint red pulse breathes along the screen edge and the music gains a step
+// of intensity. It never changes the floor's look (the base theme stays), is draw-only (aim and
+// collision never read it) and starts once. Each strength is 0 to 1; 0 switches that part off.
+export const OVERTIME_CUE = {
+  vignette: 0.22, // peak alpha of the red edge image (the hit-flash image); the centre of the screen stays clear
+  pulseHz: 0.7, // pulses per second
+  music: 0.6, // strength of the extra music layer (off-beat kick, hats, low drone)
+  rampSeconds: 2, // fade-in after overtime begins
+};
+
 // ---------- screen shake and hit flashes ----------
 // trauma (0..1) is added by events, decays linearly, and the offset is trauma^2 * maxOffset px in
 // a random direction. `scale` multiplies everything: set it to 0 to switch shake off. Shake only
