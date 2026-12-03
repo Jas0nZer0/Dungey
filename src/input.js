@@ -63,6 +63,8 @@ export function initInput(canvas, mapToGame) {
     mouse.x = p.x;
     mouse.y = p.y;
   });
+  // Inside an iframe the page only gets key events once it has focus; a click takes it.
+  canvas.addEventListener('pointerdown', () => { try { window.focus(); } catch (err) { /* cross-origin focus can throw in old browsers */ } });
   canvas.addEventListener('mousedown', (e) => {
     const p = toGame(e.clientX, e.clientY);
     mouse.x = p.x;

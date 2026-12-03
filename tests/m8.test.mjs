@@ -582,7 +582,7 @@ test('Esc on the death screen goes to the title with a fresh floor; R or Enter s
 });
 
 test('a window blur never pauses on a menu or the death screen (main.js guard)', () => {
-  assert.match(read('src/main.js'), /function pauseForBlur\(\) \{\s*if \(isModal\(\) \|\| game\.state === 'dead'\) return;/);
+  assert.match(read('src/main.js'), /function pauseForBlur\(\) \{\s*clearInput\(\);[^\n]*\n\s*if \(isModal\(\) \|\| game\.state === 'dead'\) return;/);
 });
 
 test('the global key handler: Esc, Tab, M and F work through one entry point, repeats ignored', () => {
@@ -724,7 +724,7 @@ test('settings: sliders drive the audio gains, mute and shake, save them, and su
 
 test('the audio gesture: any first key or click on the title unlocks audio (listeners stay on window), and audio stays fail-safe', () => {
   const main = read('src/main.js');
-  assert.match(main, /for \(const type of \['keydown', 'mousedown', 'pointerdown', 'touchstart'\]\) window\.addEventListener\(type, unlockAudio\)/);
+  assert.match(main, /for \(const type of \['keydown', 'mousedown', 'pointerdown', 'pointerup', 'click', 'touchend'\]\) window\.addEventListener\(type, unlockAudio, \{ passive: true \}\)/);
   // setters work before unlock and never throw
   assert.doesNotThrow(() => { UI.setSetting('master', 0.5); UI.setSetting('mute', true); UI.setSetting('mute', false); });
   assert.equal(audio.state.unlocked, false, 'nothing starts without a gesture (headless: no AudioContext)');

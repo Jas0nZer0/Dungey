@@ -7,6 +7,7 @@ import { TILE, VIEW_W, VIEW_H, PLAYER_SIZE } from './config.js';
 import { map, mapWidth, mapHeight } from './map.js';
 import { player } from './entities.js';
 import { camera } from './camera.js';
+import { fitCanvas, mapToGame } from './viewport.js';
 import { mouse } from './input.js';
 import { game, runSummary, clockTime, bossTimeLeft } from './game.js';
 import { DIFFICULTY } from './difficulty.config.js';
@@ -61,6 +62,7 @@ export function setCanvasFactory(factory) {
 const makeMinimap = () => createMinimap({ makeCanvas: (w, h) => makeCanvas(w, h) });
 let minimap = makeMinimap();
 export const getMinimap = () => minimap;
+export const artBuildLog = () => getArt().buildLog; // atlas builds so far, for profiling
 const getArt = () => (art ??= createArt({ makeCanvas: (w, h) => makeCanvas(w, h) }));
 
 // The sheet in use for the world being drawn: S.canvas is the atlas, R the rectangle table.
@@ -102,26 +104,56 @@ function blitCreature(key, name, sx, sy) {
   blit(key, sx - (sz.w * SCALE) / 2, sy + BODY[name] / 2 + 2 - sz.h * SCALE);
 }
 
-// Fit the canvas to the window, keeping 16:9. Use whole-number scale at 1x and above.
+// Fit the canvas to the window, keeping 16:9 (src/viewport.js: whole device pixels per game pixel
+// at 1x and above, fractional only when the window is smaller than the game).
 export function resize() {
-  let scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
-  if (scale >= 1) scale = Math.floor(scale);
-  canvas.style.width = `${Math.floor(VIEW_W * scale)}px`;
-  canvas.style.height = `${Math.floor(VIEW_H * scale)}px`;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dpr = window.devicePixelRatio || 1;
+  const { cssW, cssH } = fitCanvas(w, h, dpr);
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  // Centre on a whole device pixel: a half-pixel offset would blur every edge of the picture.
+  canvas.style.left = `${Math.floor((w * dpr - cssW * dpr) / 2) / dpr}px`;
+  canvas.style.top = `${Math.floor((h * dpr - cssH * dpr) / 2) / dpr}px`;
 }
 
-// Client (window) coordinates to game-space coordinates.
+// Called every frame: re-fit when the window size or the pixel ratio changed without an event reaching
+// us (browser zoom, an iframe resized by its parent, fullscreen reporting late). Three numbers, no allocation.
+export function checkViewport() {
+  const dpr = window.devicePixelRatio || 1;
+  if (window.innerWidth !== lastW || window.innerHeight !== lastH || dpr !== lastDpr) {
+    lastW = window.innerWidth; lastH = window.innerHeight; lastDpr = dpr;
+    resize();
+  }
+}
+let lastW = 0;
+let lastH = 0;
+let lastDpr = 0;
+
+// Client (window) coordinates to game-space coordinates. A zero-size canvas keeps the last point.
+let lastGamePoint = { x: 0, y: 0 };
 export function clientToGame(cx, cy) {
-  const r = canvas.getBoundingClientRect();
-  return {
-    x: ((cx - r.left) / r.width) * VIEW_W,
-    y: ((cy - r.top) / r.height) * VIEW_H,
-  };
+  const p = mapToGame(cx, cy, canvas.getBoundingClientRect());
+  if (p) lastGamePoint = p;
+  return lastGamePoint;
 }
 
+// Resize when the window, the pixel ratio, fullscreen or the orientation changes. The pixel ratio
+// has no event of its own, so a matchMedia query for the current ratio re-arms itself after each change.
 export function initRender() {
   resize();
+  const again = () => { resize(); window.requestAnimationFrame?.(resize); }; // fullscreen reports its size a frame late in some browsers
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', again);
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, again);
+  const watchRatio = () => {
+    const mq = window.matchMedia?.(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    if (!mq) return;
+    const onChange = () => { resize(); mq.removeEventListener?.('change', onChange); watchRatio(); };
+    mq.addEventListener?.('change', onChange);
+  };
+  watchRatio();
 }
 
 // ---------- tiles ----------
@@ -368,7 +400,9 @@ function drawEnemyProjectiles() {
 // canvas and cached, so a frame draws one image per string. TXT holds the size, colour and
 // alignment the way ctx.font, ctx.fillStyle and ctx.textAlign did.
 const TXT = { size: 16, color: '#ffffff', align: 'left' };
+const TEXT_CACHE_MAX = 400; // the clock and score make a new string every second or so; the oldest are dropped one at a time
 const textCache = new Map();
+export const textCacheSize = () => textCache.size; // tests
 let textCount = 0;
 export const textDrawn = () => textCount; // strings drawn in the last frame (tests)
 function cssRgb(c) {
@@ -396,8 +430,11 @@ function txt(value, x, y) {
     const img = cx.createImageData(r.w, r.h);
     img.data.set(r.data);
     cx.putImageData(img, 0, 0);
-    if (textCache.size > 400) textCache.clear();
+    if (textCache.size >= TEXT_CACHE_MAX) textCache.delete(textCache.keys().next().value); // evict the least recently drawn string
     c = { canvas, w: r.w - k };
+    textCache.set(key, c);
+  } else {
+    textCache.delete(key); // a hit moves the string to the back, so the strings drawn every frame are never the ones evicted
     textCache.set(key, c);
   }
   let dx = x;

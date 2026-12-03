@@ -222,6 +222,8 @@ function vignetteCanvas(makeCanvas, rgb) {
 // The atlas cache. `sheet(level)` builds on first use; only the last few levels stay in memory.
 export function createArt({ makeCanvas }) {
   const cache = new Map();
+  const buildLog = []; // { level, ms } for each atlas build, newest last, capped (profiling and tests)
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let statics = null;
   const lay = layout();
   function build(level) {
@@ -244,10 +246,14 @@ export function createArt({ makeCanvas }) {
   }
   return {
     layout: lay,
+    buildLog,
     sheet(level) {
       let s = cache.get(level);
       if (!s) {
+        const t0 = now();
         s = build(level);
+        buildLog.push({ level, ms: now() - t0 });
+        if (buildLog.length > 32) buildLog.shift();
         cache.set(level, s);
         if (cache.size > 4) cache.delete(cache.keys().next().value); // 1.6 MB a level; split mode needs 3
       }

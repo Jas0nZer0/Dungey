@@ -1,5 +1,6 @@
 html, body { margin: 0; height: 100%; background: #111; }
 /* #wrap is the container the Fullscreen API is asked for (src/fullscreen.js). */
-#wrap { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #111; }
+#wrap { position: relative; width: 100%; height: 100%; overflow: hidden; background: #111; }
 #wrap:fullscreen, #wrap:-webkit-full-screen { background: #000; }
-canvas { background: #000; image-rendering: pixelated; max-width: 100%; max-height: 100%; }
+/* src/render.js resize() sets the canvas width, height, left and top (whole device pixels). */
+canvas { position: absolute; left: 0; top: 0; background: #000; image-rendering: crisp-edges; image-rendering: pixelated; max-width: 100%; max-height: 100%; }

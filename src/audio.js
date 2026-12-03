@@ -46,6 +46,7 @@ export function createAudio({
     sfx: AUDIO.sfx,
     muted: false,
     paused: false,
+    hidden: false, // tab in the background: the context is suspended
     blend: 0, // theme blend 0 fantasy .. 1 gothic, set by setThemeBlend
   };
   let ctx = null;
@@ -59,8 +60,16 @@ export function createAudio({
   let nextTime = 0;
   let step = 0;
   let voiceEnds = [];
+  let live = 0; // one-shot nodes created and not yet ended (tests read it through api.liveNodes())
   const lastPlayed = {};
   const stepDur = 60 / AUDIO.bpm / 4;
+
+  // resume() can reject (no gesture yet) and older Safari returns undefined: never let either surface.
+  function resumeContext() {
+    if (!ctx || typeof ctx.resume !== 'function' || ctx.state === 'running' || ctx.state === 'closed') return;
+    const p = ctx.resume();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  }
 
   const usable = () => state.available && !state.failed;
   const guard = (fn) => (...args) => {
@@ -124,6 +133,17 @@ export function createAudio({
     return voiceEnds.length >= AUDIO.maxVoices;
   }
 
+  // When a one-shot source ends, disconnect it and its chain. A finished source is released by the
+  // spec, but Safari has kept finished nodes alive until disconnect() is called, and the music
+  // sequencer makes about 25 nodes a step; disconnecting keeps the graph from growing over a long session.
+  function releaseOnEnd(source, ...chain) {
+    source.onended = () => {
+      for (const n of [source, ...chain]) { try { n.disconnect(); } catch (err) { /* already gone */ } }
+      live -= 1 + chain.length;
+    };
+    live += 1 + chain.length;
+  }
+
   // One oscillator with an attack/decay envelope, f0 sliding to f1.
   function tone({ type = 'sine', f0, f1 = f0, t, dur, vol, attack = 0.004, dest = sfxG, detune = 0 }) {
     const o = ctx.createOscillator();
@@ -137,6 +157,7 @@ export function createAudio({
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
     g.connect(dest);
+    releaseOnEnd(o, g);
     o.start(t);
     o.stop(t + dur + 0.03);
     track(t + dur + 0.03);
@@ -157,6 +178,7 @@ export function createAudio({
     src.connect(f);
     f.connect(g);
     g.connect(dest);
+    releaseOnEnd(src, f, g);
     src.start(t);
     src.stop(t + dur + 0.03);
     track(t + dur + 0.03);
@@ -265,18 +287,33 @@ export function createAudio({
   const api = {
     state,
     // Call from the first key press or click. Creates the context inside the gesture.
+    // Safe to call on every gesture: when the context is already running it does nothing. Safari
+    // reports 'interrupted' (a call, Siri, another tab) and Chrome 'suspended'; both need resume() from a gesture.
     unlock: guard(() => {
       if (!ctx) build();
+      else if (ctx.state === 'running' && state.unlocked) return;
       state.unlocked = true;
-      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-        const p = ctx.resume();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-      }
+      if (!state.hidden) resumeContext();
       applyGains();
       if (!state.paused) startTimer();
     }),
+    // True once the context is running (sound can play). The page keeps its gesture listeners until then.
+    running: () => !!ctx && ctx.state === 'running',
+    contextState: () => (ctx ? ctx.state : 'none'), // 'none' before the first gesture (tests and the browser checks read it)
+    // The tab went to the background or came back: suspend the context while hidden, resume on return.
+    setHidden: guard((h) => {
+      state.hidden = !!h;
+      if (!ctx) return;
+      if (state.hidden) {
+        stopTimer();
+        if (typeof ctx.suspend === 'function') { const p = ctx.suspend(); if (p && typeof p.catch === 'function') p.catch(() => {}); }
+      } else {
+        resumeContext();
+        if (state.unlocked && !state.paused) startTimer();
+      }
+    }),
     sfx: guard((name, opts) => {
-      if (!ctx || ctx.state === 'suspended' || state.muted) return;
+      if (!ctx || ctx.state !== 'running' || state.muted) return;
       const fn = SFX[name];
       if (!fn) return;
       const now = ctx.currentTime;
@@ -307,6 +344,7 @@ export function createAudio({
       state.blend = v;
       applyGains();
     }),
+    liveNodes: () => live, // one-shot nodes still connected (a leak check: it must fall back to near 0)
     tick: guard(tick), // the timer calls this; tests call it to drive the clock by hand
   };
   // The setters above stay callable before unlock (they only store the value); this lets a
