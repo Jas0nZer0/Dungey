@@ -247,7 +247,8 @@ export function simulateRun({
     updateGame(dt);
     if (game.hp < hp) lastHit = game.enemies.some((e) => Math.abs(e.x - player.x) < (e.w + player.w) / 2 + 2 && Math.abs(e.y - player.y) < (e.h + player.h) / 2 + 2) ? 'contact' : 'ranged';
     ticks++;
-    if (game.enemies.length > maxEnemies) maxEnemies = game.enemies.length;
+    const nonBoss = game.boss ? game.enemies.length - 1 : game.enemies.length; // the boss lives in game.enemies but is not counted against the cap
+    if (nonBoss > maxEnemies) maxEnemies = nonBoss;
     if (onTick) onTick(ticks);
   }
   return {

@@ -16,7 +16,7 @@ const SNAP = () => {
   return {
     screen: d.ui.screen, mapOpen: d.ui.mapOpen, paused: d.isPaused(), crashed: d.crashed(),
     state: g.state, pick: g.pick ? { n: g.pick.options.length, t: g.pick.timeLeft } : null,
-    time: g.time, floor: g.floor, floorTime: g.floorTime, enemies: g.enemies.length, kills: g.kills, hp: g.hp, offset: g.timeOffset,
+    time: g.time, floor: g.floor, floorTime: g.floorTime, enemies: g.enemies.filter((e) => e.type !== 'boss').length, kills: g.kills, hp: g.hp, offset: g.timeOffset,
     px: d.player.x, py: d.player.y, cx: d.camera.x, cy: d.camera.y,
     near: near ? { x: near.x, y: near.y, d: Math.sqrt(nd) } : null,
     exit: ex ? { x: (ex.tx + 0.5) * 32, y: (ex.ty + 0.5) * 32, tx: ex.tx, ty: ex.ty } : null, unlocked: !!g.exitUnlocked,
