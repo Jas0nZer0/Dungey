@@ -847,9 +847,13 @@ sprite is about 28 px, so a boss is about 84 to 96 px, roughly 3x3 tiles), with 
 floor, themed to it. The fight is in an arena room about the size of the screen: once the player goes in, the doors
 lock and it ends when the boss or the player dies.
 Proposed (to confirm before the session starts):
-- The arena is its own room of about one screen (about 30x17 tiles, 960x540 px), entered through the boss room's door
-  with a fade at full black like a floor change, and built outside `floorgen.js` so seeds do not change. The door shuts
-  behind the player.
+- No timer: the 2:00 boss spawn goes away. Once the player owns BOSS LAIR (`bosslair` in `src/tree.config.js`),
+  every floor has a boss from the moment it generates, in the boss room `floorgen.js` already picks (at least
+  `FLOOR.minBossPath` = 60 walking steps from the spawn when the floor allows). The player only has to find it. Without
+  BOSS LAIR there is no boss. Seeds and `floorgen.js` stay unchanged: the room is already part of every floor.
+- The arena is about one screen (about 30x17 tiles, 960x540 px), entered through the boss room with a fade at full
+  black like a floor change, and built outside `floorgen.js`. The door shuts behind the player: the fight ends when the
+  boss or the player dies. Killing it opens the door (and the stairs where the tree says so).
 - The boss moves and fights inside the arena only. It never enters a corridor, so its body can be far wider than the
   30 px cap (that rule stays for every other enemy); its hitbox follows the sprite rules scaled up (about 60 to 80 px).
 - Each floor's boss has 3 to 4 attacks of its own plus a phase change, every attack with a readable tell, themed:
@@ -858,10 +862,8 @@ Proposed (to confirm before the session starts):
   Fungal Caverns, a mother cap (spore clouds, root spikes in lines, puffball bursts); Ember Forge, a forge golem (lava
   pours, hammer quakes, slag shots); The Abyss, an eye in the dark (lights out, gaze beams, tentacles from the edge);
   Hell, a demon lord (fire rain, chain whips, tritone roar).
-- When the fight starts: the boss spawns after 2:00 today and hunts the player; proposed is that the arena door unlocks
-  at 2:00, the stairs arrow points to it, and the player chooses when to go in. Killing the boss opens the door and the
-  stairs. This replaces the walking boss (`BOSS` in `src/enemies.config.js`) and touches P4 (sleeping boss, Boss Lair,
-  Trophies): agree the overlap before building.
+- This replaces the walking boss (`BOSS` in `src/enemies.config.js`) and overlaps P4's boss items (sleeping boss in
+  its lair, Trophies, stairs on boss death): agree which milestone owns them before building.
 - [ ] Done-when to be written and confirmed with the owner at the start of the session.
 - [ ] `needs human`: each boss feels like a spectacle, is fair (every hit readable), and fits its floor.
 
