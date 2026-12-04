@@ -29,7 +29,7 @@ import { menuRects, itemAt, sliderValue } from './menuLayout.js';
 import {
   sanctumRects, sanctumItemAt, moveSel, follow, clampCam, inView, branchHeads,
 } from './sanctumLayout.js';
-import { NODE, ROOT } from './tree.config.js';
+import { NODE, ROOT, TREE } from './tree.config.js';
 import { buy } from './tree.js';
 import { HINT } from './ui.config.js';
 import { mouse } from './input.js';
@@ -188,12 +188,15 @@ function selectNode(id) {
   ui.cam = follow(ui.cam, id);
 }
 
-// Q and E: the first node of the previous or next branch.
+// Q and E: the first node of the previous or next branch, with the view centred on that branch.
 function jumpBranch(dir) {
   const cur = NODE[ui.focus]?.branch;
   const i = branchHeads.findIndex((id) => NODE[id].branch === cur);
   const n = branchHeads.length;
-  selectNode(branchHeads[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n]);
+  const id = branchHeads[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n];
+  const nodes = TREE.filter((x) => x.branch === NODE[id].branch); // centre on the branch, then make sure its first node shows
+  ui.cam = clampCam({ x: nodes.reduce((t, x) => t + x.web[0], 0) / nodes.length, y: nodes.reduce((t, x) => t + x.web[1], 0) / nodes.length });
+  selectNode(id);
 }
 
 function open(id) {
