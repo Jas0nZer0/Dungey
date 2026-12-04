@@ -30,7 +30,7 @@ import {
   sanctumRects, sanctumItemAt, moveSel, follow, clampCam, inView, branchHeads,
 } from './sanctumLayout.js';
 import { NODE, ROOT, TREE } from './tree.config.js';
-import { buy } from './tree.js';
+import { buy, visibility } from './tree.js';
 import { HINT } from './ui.config.js';
 import { mouse } from './input.js';
 import { player } from './entities.js';
@@ -168,8 +168,8 @@ export function openSanctum(from = 'title') {
   ui.mapOpen = false;
   ui.hint.active = false;
   ui.pan = null;
-  ui.cam = clampCam(ui.cam);
-  ui.sel = sanctumRects(ui.cam).findIndex((r) => r.id === 'newrun');
+  ui.cam = clampCam(ui.cam, store.data.ranks);
+  ui.sel = sanctumRects(ui.cam, store.data.ranks).findIndex((r) => r.id === 'newrun');
   if (!NODE[ui.focus]) ui.focus = ROOT;
 }
 
@@ -183,19 +183,20 @@ export function newRunFromSanctum() {
 
 // Select a node and bring it into view.
 function selectNode(id) {
-  ui.sel = sanctumRects(ui.cam).findIndex((r) => r.id === id);
+  ui.sel = sanctumRects(ui.cam, store.data.ranks).findIndex((r) => r.id === id);
   ui.focus = id;
-  ui.cam = follow(ui.cam, id);
+  ui.cam = follow(ui.cam, id, store.data.ranks);
 }
 
 // Q and E: the first node of the previous or next branch, with the view centred on that branch.
 function jumpBranch(dir) {
   const cur = NODE[ui.focus]?.branch;
-  const i = branchHeads.findIndex((id) => NODE[id].branch === cur);
-  const n = branchHeads.length;
-  const id = branchHeads[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n];
-  const nodes = TREE.filter((x) => x.branch === NODE[id].branch); // centre on the branch, then make sure its first node shows
-  ui.cam = clampCam({ x: nodes.reduce((t, x) => t + x.web[0], 0) / nodes.length, y: nodes.reduce((t, x) => t + x.web[1], 0) / nodes.length });
+  const heads = branchHeads(store.data.ranks);
+  const i = heads.findIndex((id) => NODE[id].branch === cur);
+  const n = heads.length;
+  const id = heads[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n];
+  const nodes = TREE.filter((x) => x.branch === NODE[id].branch && visibility(x.id, store.data.ranks) !== 'hidden'); // centre on what shows of the branch, then make sure its first node does
+  ui.cam = clampCam({ x: nodes.reduce((t, x) => t + x.web[0], 0) / nodes.length, y: nodes.reduce((t, x) => t + x.web[1], 0) / nodes.length }, store.data.ranks);
   selectNode(id);
 }
 
@@ -273,6 +274,7 @@ function activate(rect) {
   if (rect.kind === 'node') { // buying: a chime when it works, a dull hit when it cannot
     ui.focus = rect.id;
     audio.sfx(buy(store, rect.id) ? 'levelup' : 'hit');
+    ui.sel = sanctumRects(ui.cam, store.data.ranks).findIndex((r) => r.id === rect.id); // a purchase can reveal nodes and shift the list
     return;
   }
   audio.sfx('pickchoose');
@@ -350,14 +352,14 @@ const DIRS = {
   ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0],
 };
 function handleSanctumInput(presses, clicks) {
-  const rects = () => sanctumRects(ui.cam);
+  const rects = () => sanctumRects(ui.cam, store.data.ranks);
   ui.sel = Math.max(0, Math.min(rects().length - 1, ui.sel));
   if (ui.pan) {
-    if (mouse.down) ui.cam = clampCam({ x: ui.pan.cx - (mouse.x - ui.pan.mx), y: ui.pan.cy - (mouse.y - ui.pan.my) });
+    if (mouse.down) ui.cam = clampCam({ x: ui.pan.cx - (mouse.x - ui.pan.mx), y: ui.pan.cy - (mouse.y - ui.pan.my) }, store.data.ranks);
     else ui.pan = null;
   }
   if (!ui.pan && (mouse.x !== lastMx || mouse.y !== lastMy)) {
-    const h = sanctumItemAt(ui.cam, mouse.x, mouse.y);
+    const h = sanctumItemAt(ui.cam, mouse.x, mouse.y, store.data.ranks);
     if (h >= 0) { ui.sel = h; if (rects()[h].kind === 'node') ui.focus = rects()[h].id; }
   }
   lastMx = mouse.x;
@@ -375,7 +377,7 @@ function handleSanctumInput(presses, clicks) {
   }
   for (const c of clicks) {
     if (context() !== 'sanctum') break;
-    const i = sanctumItemAt(ui.cam, c.x, c.y);
+    const i = sanctumItemAt(ui.cam, c.x, c.y, store.data.ranks);
     if (i < 0) {
       if (inView(c.x, c.y)) ui.pan = { mx: c.x, my: c.y, cx: ui.cam.x, cy: ui.cam.y };
       continue;

@@ -246,3 +246,46 @@ test('web: the camera starts on the root, clamps to the web, and follows a selec
   const keep = L.follow(c0, 'skilltree');
   assert.deepEqual(keep, c0, 'a node already in view does not move the camera');
 });
+
+test('the small font (Sanctum node boxes) has every character the boxes draw', async () => {
+  const { SMALL_FONT, FONTS, measureText } = await import('../src/art/font.js');
+  const L = await import('../src/sanctumLayout.js');
+  const strings = [L.MYSTERY, 'MAX', 'SOON', ...TREE.map((n) => n.name)];
+  for (const n of TREE) for (let r = 0; r <= n.costs.length; r++) { strings.push(`${r}/${n.costs.length}`); if (r < n.costs.length) strings.push(String(n.costs[r])); }
+  for (const t of strings) for (const ch of t) assert.ok(SMALL_FONT[ch], `small font lacks "${ch}" (in "${t}")`);
+  for (const [ch, g] of Object.entries(SMALL_FONT)) {
+    assert.equal(g.length, 5, `${ch}: 5 rows`);
+    assert.ok(g.every((row) => row.length === g[0].length && /^[#.]+$/.test(row)), `${ch}: even rows`);
+  }
+  // names and the bottom line fit inside a box with its padding
+  for (const n of TREE) assert.ok(measureText(n.name, 2, FONTS.small) <= L.BOX.w - 2 * L.BOX.pad, `${n.name} fits its box`);
+  assert.ok(measureText('99/99', 2, FONTS.small) + measureText('9999', 2, FONTS.small) + 12 <= L.BOX.w - 2 * L.BOX.pad);
+  assert.ok(L.BOX.nameY - 10 >= 6 && L.BOX.subY - 10 >= L.BOX.nameY + 4 && L.BOX.subY + 2 <= L.BOX.h - 4, 'padding above, between and below the lines');
+});
+
+test('fog: a fresh save sees the root and one ring of ????; buying reveals the next ring', () => {
+  const vis = (ranks) => Object.fromEntries(TREE.map((n) => [n.id, T.visibility(n.id, ranks)]));
+  let v = vis({});
+  assert.equal(v.skilltree, 'shown');
+  assert.equal(v.hourglass, 'mystery');
+  assert.equal(v.toughness, 'mystery');
+  assert.equal(v.overtime, 'hidden');
+  assert.equal(v.bosslair, 'hidden', 'its only need (Hourglass) is not shown yet');
+  v = vis({ skilltree: 1 });
+  assert.equal(v.hourglass, 'shown');
+  assert.equal(v.shooters, 'shown', 'coming soon nodes show once their needs are met');
+  assert.equal(v.overtime, 'mystery');
+  assert.equal(v.bosslair, 'mystery');
+  assert.equal(v.swarmers, 'mystery');
+  assert.equal(v.tanks, 'hidden');
+  assert.equal(v.endless, 'hidden', 'its own-branch need (Floor 5) decides, not Hourglass');
+  assert.equal(v.borrowedtime, 'mystery', 'one step out from Awakening (shown)');
+  assert.equal(T.visibility('borrowedtime', {}), 'hidden', 'before the root, Awakening is ???? itself');
+  v = vis({ skilltree: 1, hourglass: 3 });
+  assert.equal(v.bosslair, 'shown');
+  assert.equal(v.stairs, 'mystery');
+  assert.equal(v.overtime, 'mystery', 'needs Hourglass IX: still ????');
+  v = vis({ skilltree: 1, marksman: 1 });
+  assert.equal(v.tactician, 'shown', 'any-of needs');
+  for (const n of TREE) assert.equal(T.visibility(n.id, Object.fromEntries(TREE.map((x) => [x.id, x.costs.length]))), 'shown');
+});

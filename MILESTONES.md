@@ -498,6 +498,21 @@ both `design/skill-tree.md` and the config; detail they dropped stays in the doc
 (the test's parser ignores them). Quips are unchanged.
 `npm test`: 350 (349 pass, 1 older skip). Bundle smoke 13/13, browser-m9 109/109.
 
+**Revision 2 (owner): small node text and fog.** Node boxes use a new small pixel font
+(`SMALL_FONT` in `src/art/font.js`: 5-row capitals, digits, `/ ? . - + %`, uppercase only), drawn at
+2x, so 10 px capitals and still whole pixels; the 2x minimum rule holds. `txt()` picks it with
+`TXT.font = 'small'` (part of the text cache key); `measureText` and `rasterText` take a font from
+`FONTS`. Boxes are 156x40 with 10 px side padding (`BOX` in `sanctumLayout.js`); "Soon" became "SOON".
+A test checks the small font has every character a box can draw and that names fit with padding.
+*Fog* (`tree.js` `visibility`): 'shown' when owned or every need is met; 'mystery' (drawn as `????`,
+centred, no cost; tooltip "Hidden until you unlock what leads here.") when one step out from a shown
+node, judged by its needs on its own branch if it has any, else by any need (so Endless Depths waits
+for Floor 5, Boss Lair shows as ???? once Hourglass shows); otherwise 'hidden' (not drawn, not
+selectable). Hubs show once their branch has a visible node; lines show when both ends do. The camera
+clamps to the visible web. `sanctumRects`, `sanctumItemAt`, `follow`, `clampCam`, `branchHeads` take
+the save's ranks; without them they mean the whole web (tests). A purchase re-finds the selection by id.
+`npm test`: 353 (352 pass, 1 older skip). Bundle smoke 13/13, browser-m9 109/109.
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).

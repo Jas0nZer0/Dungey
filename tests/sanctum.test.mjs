@@ -22,10 +22,11 @@ const { HOURGLASS } = await import('../src/meta.config.js');
 const press = (...keys) => UI.handleMenuInput(keys, []);
 const click = (x, y) => UI.handleMenuInput([], [{ x, y }]);
 const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
-const rectOf = (id) => SL.sanctumRects(ui.cam).find((r) => r.id === id);
-const selected = () => SL.sanctumRects(ui.cam)[ui.sel];
+const rectOf = (id) => SL.sanctumRects(ui.cam, store.data.ranks).find((r) => r.id === id);
+const selected = () => SL.sanctumRects(ui.cam, store.data.ranks)[ui.sel];
 // Click a node: first bring it into view the way the keyboard would.
-const clickNode = (id) => { ui.cam = SL.follow(ui.cam, id); click(...mid(rectOf(id))); };
+const clickNode = (id) => { ui.cam = SL.follow(ui.cam, id, store.data.ranks); click(...mid(rectOf(id))); };
+const ALL = Object.fromEntries(TREE.map((n) => [n.id, n.costs.length])); // everything owned: no fog
 
 function fresh(embers = 0, ranks = {}) {
   loop.setPaused(false);
@@ -95,30 +96,33 @@ test('keyboard: arrows move by position and the web follows, Q and E jump branch
   assert.equal(TREE.find((n) => n.id === ui.focus).branch, 'plunder', 'Q wraps to the last branch');
   press('e', 'e');
   assert.equal(TREE.find((n) => n.id === ui.focus).branch, 'horde');
+  Object.assign(store.data.ranks, { hourglass: 9, bosslair: 1, stairs: 1, floor2: 1, floor3: 1, floor4: 1, floor5: 1 }); // see the whole Depths chain
   press('e');
   assert.equal(ui.focus, 'bosslair');
   for (let i = 0; i < 6; i++) press('ArrowRight');
   assert.equal(ui.focus, 'endless', 'right along the Depths chain to the end');
   assert.ok(rectOf('endless').full, 'the web scrolled to keep it in view');
   assert.ok(ui.cam.x > 1000);
+  store.data.ranks = {};
   ui.cam = { x: 0, y: 0 };
-  ui.sel = SL.sanctumRects(ui.cam).findIndex((r) => r.id === 'skilltree');
+  ui.sel = SL.sanctumRects(ui.cam, store.data.ranks).findIndex((r) => r.id === 'skilltree');
   press('Enter');
   assert.equal(store.rank('skilltree'), 1, 'Enter bought the root');
+  assert.equal(selected().id, 'skilltree', 'the selection stays on the node after the web grows');
   press('w');
   assert.equal(selected().kind, 'node');
   assert.ok(GAME_KEYS.has('q') && GAME_KEYS.has('e'), 'Q and E reach the queue');
 });
 
 test('mouse: hovering a node focuses it; a drag on empty web pans it, and is clamped', () => {
-  fresh();
+  fresh(0, ALL);
   UI.openSanctum('title');
   [mouse.x, mouse.y] = mid(rectOf('hourglass'));
   press();
   assert.equal(ui.focus, 'hourglass');
   // empty web: find a point in the view with nothing under it
   let empty = null;
-  for (let y = SL.VIEW.y + 4; y < SL.VIEW.y + SL.VIEW.h && !empty; y += 8) for (let x = 4; x < 956 && !empty; x += 8) if (SL.sanctumItemAt(ui.cam, x, y) < 0) empty = [x, y];
+  for (let y = SL.VIEW.y + 4; y < SL.VIEW.y + SL.VIEW.h && !empty; y += 8) for (let x = 4; x < 956 && !empty; x += 8) if (SL.sanctumItemAt(ui.cam, x, y, store.data.ranks) < 0) empty = [x, y];
   assert.ok(empty);
   const cam0 = { ...ui.cam };
   [mouse.x, mouse.y] = empty;
@@ -130,11 +134,11 @@ test('mouse: hovering a node focuses it; a drag on empty web pans it, and is cla
   assert.equal(ui.cam.x, cam0.x + 200, 'dragging left moves the view right');
   mouse.x -= 100000;
   press();
-  assert.equal(ui.cam.x, SL.clampCam({ x: 1e9, y: 0 }).x, 'clamped at the edge of the web');
+  assert.equal(ui.cam.x, SL.clampCam({ x: 1e9, y: 0 }, store.data.ranks).x, 'clamped at the edge of the web');
   mouse.down = false;
   press();
   assert.equal(ui.pan, null);
-  assert.equal(store.data.embers, 0);
+  assert.equal(store.rank('hourglass'), 9, 'panning bought nothing');
   mouse.x = -1; mouse.y = -1;
   press();
 });
@@ -233,4 +237,21 @@ test('main.js: the end screen opens the Sanctum on R, Enter, Space or a click; m
   const fs = await import('node:fs');
   const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /if \(clicks\.length \|\| presses\.some\(\(k\) => k === 'r' \|\| k === 'Enter' \|\| k === ' '\)\) openSanctum\('run'\);/);
+});
+
+test('fog in the Sanctum: hidden nodes cannot be selected or clicked, a ???? node cannot be bought', () => {
+  fresh(1000);
+  UI.openSanctum('title');
+  const ids = SL.sanctumRects(ui.cam, store.data.ranks).filter((r) => r.kind === 'node').map((r) => r.id);
+  assert.ok(ids.includes('hourglass') && !ids.includes('overtime'));
+  assert.equal(rectOf('hourglass').label, SL.MYSTERY);
+  clickNode('hourglass');
+  assert.equal(store.rank('hourglass'), 0);
+  clickNode('skilltree');
+  assert.equal(rectOf('hourglass').label, 'HOURGLASS', 'revealed by the purchase');
+  assert.equal(rectOf('overtime').label, SL.MYSTERY, 'the next ring appears as ????');
+  assert.deepEqual(SL.tooltipLines('overtime', store.data.ranks, 1000).map((l) => l.text), [SL.MYSTERY, 'Hidden until you unlock what leads here.']);
+  // the camera cannot pan out into the hidden web
+  const far = SL.clampCam({ x: 1e6, y: 0 }, store.data.ranks);
+  assert.ok(far.x < SL.clampCam({ x: 1e6, y: 0 }).x);
 });

@@ -923,7 +923,7 @@ test('every screen draws against the fake canvas: title, how to play, settings, 
 test('menus draw through the pixel font and the atlas, with no fillText and no new fonts', () => {
   for (const f of ['src/menus.js', 'src/minimap.js']) {
     const src = read(f);
-    assert.ok(!/fillText|ctx\.font|\.font\s*=/.test(src), `${f} uses the pixel font only`);
+    assert.ok(!/fillText|ctx\.font|(?<!TXT)\.font\s*=/.test(src), `${f} uses the pixel font only (TXT.font picks one of the pixel fonts)`);
   }
   assert.match(read('src/menus.js'), /g\.panel\(/, 'buttons use the pick-card panel');
   // every glyph the menu strings need is in the font

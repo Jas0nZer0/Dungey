@@ -11,12 +11,13 @@
 //   y 536       the key hint
 import { BRANCHES, NODE, TREE, ROOT } from './tree.config.js';
 import {
-  rankOf, nextCost, nodeState, missingNeeds, quipFor, needsOf,
+  rankOf, nextCost, nodeState, missingNeeds, quipFor, needsOf, visibility,
 } from './tree.js';
 import { wrapText, measureText } from './art/font.js';
 
 export const VIEW = { x: 0, y: 44, w: 960, h: 360 };
-export const BOX = { w: 184, h: 42 };
+export const BOX = { w: 156, h: 40, pad: 10, nameY: 17, subY: 32 }; // node text: the small font at 2x
+export const MYSTERY = '????';
 export const TIP = { x: 16, y: 412, w: 696, h: 106, pad: 14, line: 18 };
 export const SANCTUM_HINT_Y = 536;
 export const BUTTONS = [
@@ -35,20 +36,25 @@ export function hubBox(b) {
   return { x: b.hub[0] - w / 2, y: b.hub[1] - 12, w, h: 24 };
 }
 
-// The world rectangle the camera may show: everything, plus a margin.
-export const WORLD = (() => {
-  const boxes = [...TREE.map((n) => worldBox(n.id)), ...BRANCHES.map(hubBox)];
+// The world rectangle the camera may show: the visible part of the web (all of it when `ranks` is
+// omitted), plus a margin.
+const visibleNodes = (ranks) => (ranks ? TREE.filter((n) => visibility(n.id, ranks) !== 'hidden') : TREE);
+export const hubVisible = (b, ranks) => !ranks || TREE.some((n) => n.branch === b.id && visibility(n.id, ranks) !== 'hidden');
+export function worldBounds(ranks) {
+  const boxes = [...visibleNodes(ranks).map((n) => worldBox(n.id)), ...BRANCHES.filter((b) => hubVisible(b, ranks)).map(hubBox)];
   const x0 = Math.min(...boxes.map((b) => b.x)) - 40;
   const y0 = Math.min(...boxes.map((b) => b.y)) - 40;
   const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + 40;
   const y1 = Math.max(...boxes.map((b) => b.y + b.h)) + 40;
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-})();
+}
+export const WORLD = worldBounds();
 
-// Keep the camera where the view stays over the web (centred on an axis where the web is smaller).
-export function clampCam(cam) {
+// Keep the camera where the view stays over the (visible) web; centred on an axis where it is smaller.
+export function clampCam(cam, ranks) {
+  const W = ranks ? worldBounds(ranks) : WORLD;
   const fit = (c, lo, size, view) => (size <= view ? lo + size / 2 : Math.max(lo + view / 2, Math.min(lo + size - view / 2, c)));
-  return { x: fit(cam.x, WORLD.x, WORLD.w, VIEW.w), y: fit(cam.y, WORLD.y, WORLD.h, VIEW.h) };
+  return { x: fit(cam.x, W.x, W.w, VIEW.w), y: fit(cam.y, W.y, W.h, VIEW.h) };
 }
 
 // World to screen for a camera.
@@ -58,20 +64,22 @@ const inside = (r, v) => r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + v.w && r
 const hits = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 export const inView = (x, y) => hits(VIEW, x, y);
 
-// Every selectable thing for a camera: all nodes (screen rects; `full` when wholly in view), then the
-// buttons. ui.sel indexes this list; it does not change with the camera, only the rects move.
-export function sanctumRects(cam) {
-  const rects = TREE.map((n) => {
+// Every selectable thing for a camera: the nodes that are not hidden (screen rects; `full` when wholly
+// in view; `vis` 'shown' or 'mystery'), then the buttons. ui.sel indexes this list: it does not change
+// with the camera, only when a purchase reveals more of the web. Without `ranks` every node is listed.
+export function sanctumRects(cam, ranks) {
+  const rects = visibleNodes(ranks).map((n) => {
     const r = screenRect(cam, worldBox(n.id));
-    return { id: n.id, kind: 'node', label: n.name, ...r, full: inside(r, VIEW) };
+    const vis = ranks ? visibility(n.id, ranks) : 'shown';
+    return { id: n.id, kind: 'node', label: vis === 'mystery' ? MYSTERY : n.name, vis, ...r, full: inside(r, VIEW) };
   });
   return [...rects, ...BUTTONS.map((b) => ({ ...b }))];
 }
 
 // The item under a point: nodes only inside the view (a box cut off by the edge is clickable on its
 // visible part), buttons anywhere. -1 when nothing.
-export function sanctumItemAt(cam, x, y) {
-  const rects = sanctumRects(cam);
+export function sanctumItemAt(cam, x, y, ranks) {
+  const rects = sanctumRects(cam, ranks);
   for (let i = 0; i < rects.length; i++) {
     const r = rects[i];
     if (r.kind === 'node' && !inView(x, y)) continue;
@@ -82,13 +90,13 @@ export function sanctumItemAt(cam, x, y) {
 
 // The camera after selecting node `id`: unchanged if its box is already inside the view (with a
 // margin), else moved just enough.
-export function follow(cam, id) {
+export function follow(cam, id, ranks) {
   const b = worldBox(id);
   const half = { w: VIEW.w / 2 - MARGIN, h: VIEW.h / 2 - MARGIN };
   let { x, y } = cam;
   if (b.x < x - half.w) x = b.x + half.w; else if (b.x + b.w > x + half.w) x = b.x + b.w - half.w;
   if (b.y < y - half.h) y = b.y + half.h; else if (b.y + b.h > y + half.h) y = b.y + b.h - half.h;
-  return clampCam({ x, y });
+  return clampCam({ x, y }, ranks);
 }
 
 // Keyboard: the nearest rectangle in direction (dx, dy) from rects[i]. Items that line up with it
@@ -113,33 +121,36 @@ export function moveSel(rects, i, dx, dy) {
   return best;
 }
 
-// The first node of each branch in config order (Q and E jump between these).
-export const branchHeads = BRANCHES.map((b) => TREE.find((n) => n.branch === b.id).id);
+// The first visible node of each branch in config order, for branches with one (Q and E jump between these).
+export const branchHeads = (ranks) => BRANCHES.map((b) => TREE.find((n) => n.branch === b.id && (!ranks || visibility(n.id, ranks) !== 'hidden'))?.id).filter(Boolean);
 
 // The web's lines, in world pixels: root to each hub, hub to each node of its branch that needs nothing
 // else on that branch, and node to node within a branch. Needs on another branch are only named in the
 // tooltip. [{ a: [x, y], b: [x, y], met }] where `met` is true once the line's start is owned.
-export function webLines(ranks) {
+// With `fog` true, only lines whose two ends are on the visible web.
+export function webLines(ranks, fog = false) {
   const out = [];
   const root = NODE[ROOT].web;
   const rootOwned = rankOf(ranks, ROOT) >= 1;
-  for (const b of BRANCHES) out.push({ a: root, b: b.hub, met: rootOwned });
+  const seen = (id) => !fog || visibility(id, ranks) !== 'hidden';
+  for (const b of BRANCHES) if (!fog || hubVisible(b, ranks)) out.push({ a: root, b: b.hub, met: rootOwned });
   for (const n of TREE) {
-    if (n.id === ROOT) continue;
+    if (n.id === ROOT || !seen(n.id)) continue;
     const parents = [...needsOf(n.id), ...(n.any ?? []).map((id) => [id, 1])].filter(([id]) => NODE[id].branch === n.branch);
     if (!parents.length) out.push({ a: BRANCHES.find((b) => b.id === n.branch).hub, b: n.web, met: rootOwned });
-    for (const [id, r] of parents) out.push({ a: NODE[id].web, b: n.web, met: rankOf(ranks, id) >= r });
+    for (const [id, r] of parents) if (seen(id)) out.push({ a: NODE[id].web, b: n.web, met: rankOf(ranks, id) >= r });
   }
   return out;
 }
 
 // What a node box says under its name: rank on the left, cost or state on the right.
 export function nodeLabels(id, ranks, embers) {
+  if (visibility(id, ranks) === 'mystery') return { rank: '', right: '', state: 'locked' };
   const n = NODE[id];
   const r = rankOf(ranks, id);
   const s = nodeState(id, ranks, embers);
   const rank = n.costs.length > 1 || r > 0 ? `${r}/${n.costs.length}` : '';
-  const right = s === 'maxed' ? 'MAX' : s === 'soon' ? 'Soon' : `${nextCost(id, ranks)}`;
+  const right = s === 'maxed' ? 'MAX' : s === 'soon' ? 'SOON' : `${nextCost(id, ranks)}`;
   return { rank, right, state: s };
 }
 
@@ -148,6 +159,12 @@ export function nodeLabels(id, ranks, embers) {
 export function tooltipLines(id, ranks, embers) {
   const n = NODE[id];
   if (!n) return [];
+  if (visibility(id, ranks) === 'mystery') {
+    return [
+      { text: MYSTERY, role: 'name', x: TIP.x + TIP.pad, y: TIP.y + 24, align: 'left' },
+      { text: 'Hidden until you unlock what leads here.', role: 'effect', x: TIP.x + TIP.pad, y: TIP.y + 44, align: 'left' },
+    ];
+  }
   const k = 2;
   const w = TIP.w - TIP.pad * 2;
   const left = TIP.x + TIP.pad;

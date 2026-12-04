@@ -5,11 +5,11 @@
 import { menuRects, TRACK } from './menuLayout.js';
 import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL, TEXT } from './ui.config.js';
 import { store } from './storage.js';
-import { measureText } from './art/font.js';
+import { measureText, FONTS } from './art/font.js';
 import { ui, settingValue, currentNotice } from './ui.js';
 import { BRANCHES, ROOT } from './tree.config.js';
 import {
-  sanctumRects, webLines, nodeLabels, tooltipLines, hubBox, toScreen, TIP, VIEW, SANCTUM_HINT_Y,
+  sanctumRects, webLines, nodeLabels, tooltipLines, hubBox, hubVisible, toScreen, TIP, VIEW, BOX, SANCTUM_HINT_Y,
 } from './sanctumLayout.js';
 
 const GOLD = '#ffd86b';
@@ -219,7 +219,7 @@ const STATE_COLOR = {
 const QUIP = '#a89cc4'; // muted lilac, drawn slanted
 
 // The focused node: the one under the selection, else the last node looked at.
-export function sanctumFocus(rects = sanctumRects(ui.cam)) {
+export function sanctumFocus(rects = sanctumRects(ui.cam, store.data.ranks)) {
   const r = rects[ui.sel];
   return r?.kind === 'node' ? r.id : (ui.focus ?? ROOT);
 }
@@ -231,7 +231,7 @@ export function drawSanctum(g) {
   const { ctx } = g;
   const d = store.data;
   const cam = ui.cam;
-  const rects = sanctumRects(cam);
+  const rects = sanctumRects(cam, d.ranks);
   heading(g, 'SANCTUM', 38, TEXT.heading, GOLD);
   g.TXT.align = 'left';
   g.TXT.size = TEXT.body;
@@ -248,7 +248,7 @@ export function drawSanctum(g) {
   ctx.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
   ctx.clip();
   ctx.lineWidth = 2;
-  for (const l of webLines(d.ranks)) {
+  for (const l of webLines(d.ranks, true)) {
     ctx.strokeStyle = l.met ? GOLD : 'rgba(255,255,255,0.22)';
     ctx.beginPath();
     ctx.moveTo(...toScreen(cam, ...l.a));
@@ -258,6 +258,7 @@ export function drawSanctum(g) {
   g.TXT.size = TEXT.small;
   g.TXT.align = 'center';
   for (const b of BRANCHES) {
+    if (!hubVisible(b, d.ranks)) continue;
     const h = hubBox(b);
     const [x, y] = toScreen(cam, h.x, h.y);
     g.fill('rgba(20,16,30,0.92)');
@@ -284,20 +285,29 @@ export function drawSanctum(g) {
       ctx.lineWidth = 2;
       ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
     }
-    // Each line of text shows when it fits in the web on its own, so a box cut off by the edge keeps
-    // whatever is still readable.
+    // Node text is the small font (10 px capitals at 2x). Each line shows when it fits in the web on its
+    // own, so a box cut off by the edge keeps whatever is still readable.
     g.TXT.size = TEXT.small;
-    const fits = (x0, x1, base) => x0 >= VIEW.x + 4 && x1 <= VIEW.x + VIEW.w - 4 && base - 14 >= VIEW.y && base + 2 <= VIEW.y + VIEW.h;
-    const left = r.x + 8;
-    const right = r.x + r.w - 8;
+    g.TXT.font = 'small';
+    const m = (t) => measureText(t, 2, FONTS.small);
+    const fits = (x0, x1, base) => x0 >= VIEW.x + 4 && x1 <= VIEW.x + VIEW.w - 4 && base - 10 >= VIEW.y && base + 2 <= VIEW.y + VIEW.h;
+    const left = r.x + BOX.pad;
+    const right = r.x + r.w - BOX.pad;
+    const nameY = r.vis === 'mystery' ? r.y + Math.round((r.h + 10) / 2) : r.y + BOX.nameY; // ???? sits in the middle
     g.TXT.align = 'left';
     g.fill(dull ? '#9a9aa6' : '#fff');
-    if (fits(left, left + measureText(r.label, 2), r.y + 18)) g.txt(r.label, left, r.y + 18);
+    if (r.vis === 'mystery') {
+      g.TXT.align = 'center';
+      const cx = r.x + r.w / 2;
+      if (fits(cx - m(r.label) / 2, cx + m(r.label) / 2, nameY)) g.txt(r.label, cx, nameY);
+    } else if (fits(left, left + m(r.label), nameY)) g.txt(r.label, left, nameY);
+    g.TXT.align = 'left';
     g.fill('#cfd8ff');
-    if (lab.rank && fits(left, left + measureText(lab.rank, 2), r.y + 36)) g.txt(lab.rank, left, r.y + 36);
+    if (lab.rank && fits(left, left + m(lab.rank), r.y + BOX.subY)) g.txt(lab.rank, left, r.y + BOX.subY);
     g.TXT.align = 'right';
     g.fill(STATE_COLOR[lab.state]);
-    if (fits(right - measureText(lab.right, 2), right, r.y + 36)) g.txt(lab.right, right, r.y + 36);
+    if (lab.right && fits(right - m(lab.right), right, r.y + BOX.subY)) g.txt(lab.right, right, r.y + BOX.subY);
+    g.TXT.font = 'main';
   });
   ctx.restore();
   // tooltip and buttons

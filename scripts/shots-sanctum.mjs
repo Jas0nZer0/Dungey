@@ -53,6 +53,13 @@ await key('Enter');
 await t(10);
 const s = await page.evaluate(() => ({ screen: __dungey.ui.screen, state: __dungey.game.state, limit: __dungey.game.timeLimit }));
 console.log('after New run', JSON.stringify(s));
+// a fresh save: only the root, and one ring of ????
+await page.evaluate(() => { const d = __dungey.store.data; d.ranks = {}; d.embers = 5; __dungey.ui.cam = { x: 0, y: 0 }; __dungey.ui.focus = null; });
+await key('Escape'); await key('Escape'); // pause, then nothing: use the pause menu's Quit
+await page.evaluate(() => { __dungey.game.iframes = 0; __dungey.game.hp = 0; __dungey.spawnEnemy(__dungey.player.x, __dungey.player.y); });
+await t(30);
+await key('Enter');
+await shot('13-fresh-save');
 await browser.close();
 console.log(problems.length ? `problems:\n${problems.join('\n')}` : 'no page errors');
 console.log(`shots in ${out}`);

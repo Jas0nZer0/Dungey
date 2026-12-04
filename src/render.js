@@ -26,7 +26,7 @@ import {
 } from './art.config.js';
 import { createArt, levelOf } from './art/sheet.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
-import { rasterText, fontScale, measureText, wrapText, FONT_ASCENT } from './art/font.js';
+import { rasterText, fontScale, measureText, wrapText, FONTS } from './art/font.js';
 import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
 import { currentBlend, themeSplit } from './theme.js';
 import { shakeOffset } from './shake.js';
@@ -426,7 +426,7 @@ function drawEnemyProjectiles() {
 // font size. Each distinct string (with its scale and colour) is rasterised once into a small
 // canvas and cached, so a frame draws one image per string. TXT holds the size, colour and
 // alignment the way ctx.font, ctx.fillStyle and ctx.textAlign did.
-const TXT = { size: 16, color: '#ffffff', align: 'left', slant: false }; // slant: draw the next strings slanted (quips)
+const TXT = { size: 16, color: '#ffffff', align: 'left', slant: false, font: 'main' }; // slant: slanted (quips); font: 'main' | 'small' (FONTS in font.js)
 const TEXT_CACHE_MAX = 400; // the clock and score make a new string every second or so; the oldest are dropped one at a time
 const textCache = new Map();
 export const textCacheSize = () => textCache.size; // tests
@@ -451,10 +451,11 @@ function txt(value, x, y) {
   const str = String(value);
   const k = Math.max(TEXT_MIN_SCALE, fontScale(TXT.size)); // nothing is drawn below the minimum scale
   if (fontScale(TXT.size) < minAsked) minAsked = fontScale(TXT.size);
-  const key = `${k}|${TXT.color}|${str}`;
+  const font = FONTS[TXT.font] ?? FONTS.main;
+  const key = `${k}|${TXT.color}|${TXT.font}|${str}`;
   let c = textCache.get(key);
   if (!c) {
-    const r = rasterText(str, k, cssRgb(TXT.color));
+    const r = rasterText(str, k, cssRgb(TXT.color), undefined, font);
     const canvas = makeCanvas(r.w, r.h);
     const cx = canvas.getContext('2d');
     const img = cx.createImageData(r.w, r.h);
@@ -470,11 +471,11 @@ function txt(value, x, y) {
   let dx = x;
   if (TXT.align === 'center') dx = x - c.w / 2;
   else if (TXT.align === 'right') dx = x - c.w;
-  const top = Math.round(y - FONT_ASCENT * k);
+  const top = Math.round(y - font.ascent * k);
   if (TXT.slant) { // slanted (the font has no italics): each native pixel row shifts right the higher it sits
     const rows = c.canvas.height / k;
     for (let r = 0; r < rows; r++) {
-      const shift = Math.round(((FONT_ASCENT - r) * k) / 3);
+      const shift = Math.round(((font.ascent - r) * k) / 3);
       ctx.drawImage(c.canvas, 0, r * k, c.canvas.width, k, Math.round(dx) + shift, top + r * k, c.canvas.width, k);
     }
   } else ctx.drawImage(c.canvas, Math.round(dx), top);

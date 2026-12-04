@@ -78,3 +78,17 @@ export function quipFor(id, ranks) {
   const i = Math.min(rankOf(ranks, id), n.costs.length - 1);
   return n.quips[Math.min(i, n.quips.length - 1)];
 }
+
+// Fog of war on the web. 'shown': owned, or every need met (buyable now, or "Coming soon" once its
+// needs are met). 'mystery': not shown, but one step out from a shown node (below); drawn as ????.
+// 'hidden': further out; not drawn at all. The root is always shown.
+export function visibility(id, ranks) {
+  if (!NODE[id]) return 'hidden';
+  const shown = (x) => x === ROOT || rankOf(ranks, x) >= 1 || !missingNeeds(x, ranks).length;
+  if (shown(id)) return 'shown';
+  // One step out along the web: a need on the node's own branch decides when it has one (so Endless
+  // Depths waits for Floor 5, not for Hourglass); otherwise any need does (Boss Lair, via Hourglass).
+  const all = [...needsOf(id).map(([p]) => p), ...(NODE[id].any ?? [])];
+  const own = all.filter((p) => NODE[p].branch === NODE[id].branch);
+  return (own.length ? own : all).some(shown) ? 'mystery' : 'hidden';
+}

@@ -94,15 +94,16 @@ test('render: no string is asked for below the minimum scale on any screen', () 
 
 function record() {
   const calls = [];
-  const state = { size: 16, align: 'left', color: '#fff' };
+  const state = { size: 16, align: 'left', color: '#fff', font: 'main' };
   const g = {
     ctx: new Proxy({}, { get: () => () => {}, set: () => true }), TXT: state, VIEW_W: 960, VIEW_H: 540,
     fill() {}, panel() {},
     txt: (text, x, y) => {
       const k = Font.fontScale(state.size);
-      const w = Font.measureText(text, k);
+      const font = Font.FONTS[state.font] ?? Font.FONTS.main;
+      const w = Font.measureText(text, k, font);
       const left = state.align === 'center' ? x - w / 2 : state.align === 'right' ? x - w : x;
-      calls.push({ text, k, left, right: left + w, top: y - 7 * k, bottom: y + 1 * k });
+      calls.push({ text, k, font: state.font, left, right: left + w, top: y - font.ascent * k, bottom: y + 1 * k });
     },
   };
   return { g, calls };

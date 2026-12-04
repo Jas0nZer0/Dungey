@@ -105,22 +105,78 @@ export const FONT = G;
 export const FONT_ROWS = 9; // 7 rows of cap height plus 2 of descender
 export const FONT_ASCENT = 7;
 
+// The small font: 5-row capitals, digits and a little punctuation, for dense labels (Sanctum node
+// boxes). Drawn at 2x it is 10 px tall: smaller than the main font, still whole pixels. Uppercase
+// only; a character it lacks draws as '?'.
+const SG = {
+  ' ': ['..', '..', '..', '..', '..'],
+  A: ['.#.', '#.#', '###', '#.#', '#.#'],
+  B: ['##.', '#.#', '##.', '#.#', '##.'],
+  C: ['.##', '#..', '#..', '#..', '.##'],
+  D: ['##.', '#.#', '#.#', '#.#', '##.'],
+  E: ['###', '#..', '##.', '#..', '###'],
+  F: ['###', '#..', '##.', '#..', '#..'],
+  G: ['.##', '#..', '#.#', '#.#', '.##'],
+  H: ['#.#', '#.#', '###', '#.#', '#.#'],
+  I: ['###', '.#.', '.#.', '.#.', '###'],
+  J: ['..#', '..#', '..#', '#.#', '.#.'],
+  K: ['#.#', '#.#', '##.', '#.#', '#.#'],
+  L: ['#..', '#..', '#..', '#..', '###'],
+  M: ['#...#', '##.##', '#.#.#', '#...#', '#...#'],
+  N: ['#..#', '##.#', '#.##', '#..#', '#..#'],
+  O: ['.#.', '#.#', '#.#', '#.#', '.#.'],
+  P: ['##.', '#.#', '##.', '#..', '#..'],
+  Q: ['.#.', '#.#', '#.#', '##.', '.##'],
+  R: ['##.', '#.#', '##.', '#.#', '#.#'],
+  S: ['.##', '#..', '.#.', '..#', '##.'],
+  T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  U: ['#.#', '#.#', '#.#', '#.#', '###'],
+  V: ['#.#', '#.#', '#.#', '.#.', '.#.'],
+  W: ['#...#', '#...#', '#.#.#', '##.##', '#...#'],
+  X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+  Y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
+  Z: ['###', '..#', '.#.', '#..', '###'],
+  0: ['###', '#.#', '#.#', '#.#', '###'],
+  1: ['.#.', '##.', '.#.', '.#.', '###'],
+  2: ['##.', '..#', '.#.', '#..', '###'],
+  3: ['##.', '..#', '.#.', '..#', '##.'],
+  4: ['#.#', '#.#', '###', '..#', '..#'],
+  5: ['###', '#..', '##.', '..#', '##.'],
+  6: ['.##', '#..', '###', '#.#', '###'],
+  7: ['###', '..#', '.#.', '.#.', '.#.'],
+  8: ['###', '#.#', '###', '#.#', '###'],
+  9: ['###', '#.#', '###', '..#', '##.'],
+  '/': ['..#', '..#', '.#.', '#..', '#..'],
+  '?': ['##.', '..#', '.#.', '...', '.#.'],
+  '.': ['.', '.', '.', '.', '#'],
+  '-': ['...', '...', '###', '...', '...'],
+  '+': ['...', '.#.', '###', '.#.', '...'],
+  '%': ['#.#', '..#', '.#.', '#..', '#.#'],
+};
+export const SMALL_FONT = SG;
+
+// A font for measureText / rasterText: the glyphs, rows per glyph and the baseline row.
+export const FONTS = {
+  main: { glyphs: G, rows: FONT_ROWS, ascent: FONT_ASCENT },
+  small: { glyphs: SG, rows: 5, ascent: 5 },
+};
+
 // Whole-number scale for a CSS-like font size: small print is 1x (7 px capitals), the HUD and
 // card titles 2x, headings 4x and 5x.
 export const fontScale = (px) => (px >= 36 ? 5 : px >= 26 ? 4 : px >= 15 ? 2 : 1);
 
-const glyph = (ch) => G[ch] ?? G['?'];
-export function measureText(str, k) {
+const glyphOf = (font, ch) => font.glyphs[ch] ?? font.glyphs['?'];
+export function measureText(str, k, font = FONTS.main) {
   let w = 0;
-  for (const ch of str) w += glyph(ch)[0].length + 1;
+  for (const ch of str) w += glyphOf(font, ch)[0].length + 1;
   return Math.max(0, w - 1) * k;
 }
 
 // RGBA pixels for `str` at scale k in colour rgb, with a dark shadow one native pixel down and
-// right. Returns { data, w, h }; the text's baseline sits FONT_ASCENT * k from the top.
-export function rasterText(str, k, rgb, shadow = [8, 6, 12]) {
-  const w = measureText(str, k) + k;
-  const h = (FONT_ROWS + 1) * k;
+// right. Returns { data, w, h }; the text's baseline sits font.ascent * k from the top.
+export function rasterText(str, k, rgb, shadow = [8, 6, 12], font = FONTS.main) {
+  const w = measureText(str, k, font) + k;
+  const h = (font.rows + 1) * k;
   const data = new Uint8ClampedArray(Math.max(1, w) * h * 4);
   const plot = (x, y, c) => {
     for (let yy = 0; yy < k; yy++) {
@@ -133,7 +189,7 @@ export function rasterText(str, k, rgb, shadow = [8, 6, 12]) {
   for (const pass of [0, 1]) { // shadow first, then the letters over it
     let x0 = 0;
     for (const ch of str) {
-      const g = glyph(ch);
+      const g = glyphOf(font, ch);
       g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === '#') plot(x0 + x + (pass ? 0 : 1), y + (pass ? 0 : 1), pass ? rgb : shadow); });
       x0 += g[0].length + 1;
     }
