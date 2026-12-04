@@ -76,13 +76,16 @@ test('timer: the run ends exactly at the limit with endReason time', () => {
   assert.equal(runSummary().endReason, 'time');
 });
 
-test('timer: it keeps running while a pick is open, and a pick does not survive the end', () => {
+test('timer: it is paused while a pick is open, and runs out once the pick is made', () => {
   arena(rulesFrom({}));
   game.time = 19.9;
   game.pick = { reason: 'level', options: [], timeLeft: 100 };
+  run(60);
+  assert.equal(game.state, 'playing');
+  assert.equal(game.time, 19.9);
+  game.pick = null;
   run(10);
   assert.equal(game.endReason, 'time');
-  assert.equal(game.pick, null);
 });
 
 test('timer: with Overtime the run goes on past the limit', () => {

@@ -555,7 +555,7 @@ test('summoner and boss minions give no XP (no farming)', () => {
   assert.equal(owner.minions, 0);
 });
 
-test('the pick screen freezes the world but not the run clock, and cannot be used to stall', () => {
+test('the pick screen freezes the world and (0.2.0) the run clock, and cannot be used to stall', () => {
   const e = dummy(player.x + 300, player.y);
   e.speed = 100; // would walk if the world ran
   game.fireCd = 1e9;
@@ -570,13 +570,13 @@ test('the pick screen freezes the world but not the run clock, and cannot be use
   assert.equal(e.x, x0, 'enemies frozen');
   assert.equal(game.floorTime, ft0, 'the floor timer (boss spawn) is frozen');
   assert.equal(game.spawnCd, spawnCd, 'no spawns');
-  assert.ok(Math.abs(game.time - t0 - 1) < 1e-6, 'but the run clock keeps counting');
+  assert.equal(game.time, t0, 'the run clock is paused too (0.2.0: picks cost no run time)');
   // Nobody pressed a key: the first card is taken when the limit runs out, and the world resumes.
   const first = game.pick.options[0];
   run(Math.ceil(PICK.timeLimit / STEP));
   assert.equal(game.pick, null);
   assert.ok(build.picks.includes(`${first.kind === 'weapon' ? 'w' : 'u'}:${first.id}`), 'auto-pick took card 1');
-  assert.ok(game.time - t0 <= PICK.timeLimit + 1.1, 'the clock advanced by no more than the pick time');
+  assert.ok(game.time - t0 <= 1 + STEP, 'only the ticks after the pick closed moved the clock');
   run(30);
   assert.notEqual(e.x, x0, 'the world runs again');
 });
@@ -624,13 +624,17 @@ test('boss kill grants a pick, the stairs stay unlocked and open, and the floor 
 });
 
 test('Barrier, regeneration and a long pick screen cannot be combined to wait out the clock', () => {
-  // The clock moves during a pick; a hundred picks would cost at most 100 x timeLimit seconds,
-  // and picks only come from XP and boss kills, which need the world to run.
+  // 0.2.0: the clock is paused during a pick, but so is everything else (no damage, no healing, no
+  // kills), and the pick closes itself after timeLimit, so a pick cannot be used to wait anything out.
+  // Picks only come from XP and boss kills, which need the world to run.
   game.pickQueue.push('level');
   run(1);
   const t0 = game.time;
-  run(Math.ceil((PICK.timeLimit + 1) / STEP));
-  assert.ok(game.time - t0 >= PICK.timeLimit, 'clock ran for at least the whole pick');
+  run(Math.ceil((PICK.timeLimit - 0.5) / STEP));
+  assert.equal(game.time, t0, 'clock paused for the whole pick');
+  run(Math.ceil(1 / STEP));
+  assert.equal(game.pick, null, 'the pick closed itself');
+  assert.ok(game.time > t0, 'and the clock runs again');
   game.pickQueue.length = 0;
   const kills = game.kills;
   run(300);

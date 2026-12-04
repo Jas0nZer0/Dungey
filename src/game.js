@@ -569,11 +569,11 @@ export function choosePick(index) {
   return true;
 }
 
-// While a pick is open the world is frozen (no enemies, spawns, bullets or floor timer) but the
-// run clock and the per-second score keep counting, so stalling on the screen gains nothing. The
-// first card is taken when the time limit runs out.
+// While a pick is open everything is frozen: the world (enemies, spawns, bullets, floor timer) and,
+// since 0.2.0, the run clock, the run timer and the per-second score too (owner decision: with runs as
+// short as 20 s a pick must not eat the run). Stalling still gains nothing, and the first card is
+// taken when the pick's own time limit runs out.
 function updatePick(dt) {
-  if (!tickClock(dt)) return;
   game.pick.timeLeft -= dt;
   if (game.pick.timeLeft <= 0) choosePick(0);
 }

@@ -70,8 +70,8 @@ export const XP = {
   },
 };
 
-// The pick screen. The world (enemies, spawns, bullets, floor timer) freezes, but the run clock
-// keeps counting, so stalling gains nothing. A pick that is not made in `timeLimit` seconds is
+// The pick screen. The world (enemies, spawns, bullets, floor timer) and the run clock and timer
+// freeze (0.2.0), so a pick costs no run time and stalling gains nothing. A pick that is not made in `timeLimit` seconds is
 // made for the player: the first card.
 export const PICK = { options: 3, timeLimit: 8 };
 

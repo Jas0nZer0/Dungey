@@ -180,7 +180,7 @@ test('overflow: every pick card (all weapons and upgrades, worst synergy lines) 
 });
 
 test('overflow: the pick screen hint wraps to two lines clear of the title and the cards', () => {
-  const lines = Font.wrapText('Click a card. The first card is taken when the timer runs out. The clock keeps running.', 600, 2);
+  const lines = Font.wrapText('Click a card. The first card is taken when the timer runs out. The run timer is paused.', 600, 2);
   assert.equal(lines.length, 2);
   const lastBaseline = 110 + (lines.length - 1) * 18;
   assert.ok(lastBaseline + 2 < PL.CARD_Y - 3, 'above the card hover frame');

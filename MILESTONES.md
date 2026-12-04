@@ -50,7 +50,7 @@ Defaults apply until you change them. Update this section when you decide.
 | Esc across screens | Decided in M8: back from settings and how-to-play; nothing on the title; closes the map without pausing; to the title from the death screen; otherwise pause. Rules at the top of `src/ui.js` and in the M8 Handoff | M8 |
 | Title skip | Decided in M8: `?play` skips the title screen (developers and tests). `?seed`, `?debug`, `?theme` and `?shake` are unchanged | M8 |
 | Stairs arrow timing | Decided: appears the moment the stairs unlock. Built in M5 with the boss; pull it into M4 if you want it sooner | M4, M5 |
-| Pick screen and the clock | Decided in M6: while a pick is open the world freezes (enemies, spawns, bullets, floor timer) but the run clock and per-second score keep counting, and the first card is taken after 8 s (`PICK.timeLimit`). Stalling gains nothing | M6, M8 |
+| Pick screen and the clock | Decided in M6: while a pick is open the world freezes (enemies, spawns, bullets, floor timer) but the run clock and per-second score keep counting, and the first card is taken after 8 s (`PICK.timeLimit`). Stalling gains nothing. **Changed in 0.2.0 P1:** the run clock, timer and score pause too | M6, M8, 0.2.0 |
 | Character select | Decided: not in 0.1. The unused `mage:*` sprites stay in the atlas for a later select (Post-0.1 list). `drawPlayer` in `src/render.js` would draw `mage:` keys instead of `player:` | Post-0.1 |
 | Stairs and boss order | Decided after M5: the floor starts with no boss. It spawns in its hiding room after 2:00 on the floor (`BOSS_SPAWN_TIME`). It spawns awake and hunts the player. Only its death unlocks the stairs; the floor timer no longer unlocks them. The 10:00 soft cap is the run clock and stays as in M3: past it the run is in overtime (harder), and the stairs never close. | M3, M4, M5 |
 | Theme per floor | Decided (cleanup item 1): the look depends on the floor only, not the run clock. Floor 1 fully fantasy, floor 2 a 50/50 mix, floor 3 and deeper fully gothic, for art and music. Overtime does not change it | Cleanup 1, M7 |
@@ -330,6 +330,9 @@ source for the tree config; costs are first guesses until P7).
 - **Death and the timer both keep every ember earned.** Quitting from pause also banks them (closes the
   old gap where an abandoned run recorded nothing).
 - Permadeath stays: the run's build is always lost.
+- The run clock, timer and per-second score **pause while a pick is open** (changed from 0.1.1, where
+  they kept counting). The pick still closes itself after 8 s.
+- Merge to `main` after P2 (so the live dev build never has embers with nothing to spend them on).
 - Embers come mostly from kills, weighted by enemy type, plus bosses and floors. Unlocking harder
   content raises income.
 - **Seeds stay stable.** `floorgen.js` and its RNG order do not change. Boss room and stairs room are
@@ -370,7 +373,9 @@ Hourglass rank), `FULL` (600 s + overtime, the 0.1.1 shape), `MAX_HOURGLASS`. `t
 *game.js:* `resetGame({ seed, arena, rules = FULL })` stores `game.rules`, `game.timeLimit`,
 `game.embers`, `game.endReason`. `tickClock(dt)` (run clock + per-second score, used by the play tick
 and the pick screen) ends the run with `endRun('time')` at the limit unless `rules.overtime`; the clock
-keeps running while a pick is open, as before (owner may want to revisit this for short runs).
+was later changed to pause while a pick is open (owner decision, same session: `updatePick` no longer
+calls `tickClock`; pick hint text now ends "The run timer is paused."; build tests for the pick screen
+and the Barrier/regen stall test updated to the new rule).
 `endRun(why)` ('death' | 'time' | 'quit') sets `state = 'dead'` (the existing "run is over" state, kept
 to avoid touching every check) plus `endReason`, clears the pick and any transition, emits 'timeup'.
 Death sets `endReason = 'death'`. `earnEmbers(n)` applies `emberMul` and x2 when `inOvertime()`
