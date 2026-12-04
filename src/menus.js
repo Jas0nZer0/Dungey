@@ -291,22 +291,22 @@ export function drawSanctum(g) {
     g.TXT.font = 'small';
     const m = (t) => measureText(t, 2, FONTS.small);
     const fits = (x0, x1, base) => x0 >= VIEW.x + 4 && x1 <= VIEW.x + VIEW.w - 4 && base - 10 >= VIEW.y && base + 2 <= VIEW.y + VIEW.h;
-    const left = r.x + BOX.pad;
-    const right = r.x + r.w - BOX.pad;
-    const nameY = r.vis === 'mystery' ? r.y + Math.round((r.h + 10) / 2) : r.y + BOX.nameY; // ???? sits in the middle
+    // Centred: the name on top, then rank and cost side by side as one centred pair (???? in the middle).
+    const cx = r.x + r.w / 2;
+    const nameY = r.vis === 'mystery' ? r.y + Math.round((r.h + 10) / 2) : r.y + BOX.nameY;
     g.TXT.align = 'left';
     g.fill(dull ? '#9a9aa6' : '#fff');
-    if (r.vis === 'mystery') {
-      g.TXT.align = 'center';
-      const cx = r.x + r.w / 2;
-      if (fits(cx - m(r.label) / 2, cx + m(r.label) / 2, nameY)) g.txt(r.label, cx, nameY);
-    } else if (fits(left, left + m(r.label), nameY)) g.txt(r.label, left, nameY);
-    g.TXT.align = 'left';
-    g.fill('#cfd8ff');
-    if (lab.rank && fits(left, left + m(lab.rank), r.y + BOX.subY)) g.txt(lab.rank, left, r.y + BOX.subY);
-    g.TXT.align = 'right';
-    g.fill(STATE_COLOR[lab.state]);
-    if (lab.right && fits(right - m(lab.right), right, r.y + BOX.subY)) g.txt(lab.right, right, r.y + BOX.subY);
+    const nw = m(r.label);
+    if (fits(cx - nw / 2, cx + nw / 2, nameY)) g.txt(r.label, Math.round(cx - nw / 2), nameY);
+    const parts = [[lab.rank, '#cfd8ff'], [lab.right, STATE_COLOR[lab.state]]].filter(([t]) => t);
+    const gap = 12;
+    const total = parts.reduce((w, [t]) => w + m(t), 0) + gap * Math.max(0, parts.length - 1);
+    let x = Math.round(cx - total / 2);
+    for (const [t, c] of parts) {
+      g.fill(c);
+      if (fits(x, x + m(t), r.y + BOX.subY)) g.txt(t, x, r.y + BOX.subY);
+      x += m(t) + gap;
+    }
     g.TXT.font = 'main';
   });
   ctx.restore();

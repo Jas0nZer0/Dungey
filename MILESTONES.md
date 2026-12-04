@@ -502,7 +502,8 @@ both `design/skill-tree.md` and the config; detail they dropped stays in the doc
 (`SMALL_FONT` in `src/art/font.js`: 5-row capitals, digits, `/ ? . - + %`, uppercase only), drawn at
 2x, so 10 px capitals and still whole pixels; the 2x minimum rule holds. `txt()` picks it with
 `TXT.font = 'small'` (part of the text cache key); `measureText` and `rasterText` take a font from
-`FONTS`. Boxes are 156x40 with 10 px side padding (`BOX` in `sanctumLayout.js`); "Soon" became "SOON".
+`FONTS`. Boxes are 156x40 with 10 px side padding (`BOX` in `sanctumLayout.js`); "Soon" became "SOON". Box text is centred: the name, then rank and cost as one centred pair
+(owner, later the same day).
 A test checks the small font has every character a box can draw and that names fit with padding.
 *Fog* (`tree.js` `visibility`): 'shown' when owned or every need is met; 'mystery' (drawn as `????`,
 centred, no cost; tooltip "Hidden until you unlock what leads here.") when one step out from a shown
