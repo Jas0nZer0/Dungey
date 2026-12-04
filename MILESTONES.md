@@ -527,6 +527,14 @@ rules are untouched, and the effects pause with virtual time. `window.__dungey.s
 for `scripts/shots-sanctum.mjs`, which now also captures the buy (14-17) and the refusal (18).
 `npm test`: 357 (356 pass, 1 older skip). Bundle smoke 13/13, browser-m9 109/109.
 
+**Fix: black screen on the live Pages build.** Pages served the unbundled `src/` modules, and browsers
+cache each Pages file for 10 minutes. Just after a deploy, a browser could load cached old modules next to
+new ones, and the import then failed (reproduced: an old `font.js` next to the new `render.js` gives
+"does not provide an export named 'FONTS'"), leaving the canvas black. Pages now deploys `dist/`: one
+`game.js`, its URL versioned by commit (`BUILD_ID` in `scripts/build.mjs`, set by the workflow). It is
+still latest `main` as the dev build, and `?debug`, `?seed` and `?play` work in the bundle (M10). The M10
+test that required the unbundled copy now requires the bundle.
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).

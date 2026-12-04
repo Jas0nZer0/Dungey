@@ -25,14 +25,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: npm ci
       - run: npm test
-      - name: Stage the game files only
-        run: |
-          mkdir site
-          cp -r index.html style.css src assets site/
+      # One bundled file, not the source modules: Pages caches each file for 10 minutes, and a mix of
+      # cached old modules and new ones fails to load (a black screen) just after a deploy.
+      - name: Build the bundle
+        run: npm run build
+        env:
+          BUILD_ID: ${{ github.sha }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: dist
       - id: deployment
         uses: actions/deploy-pages@v4

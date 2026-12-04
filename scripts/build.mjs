@@ -26,7 +26,10 @@ export async function buildDist() {
     metafile: true,
   });
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const out = html.replace('src="src/main.js"', `src="${BUNDLE}"`);
+  // BUILD_ID (the Pages deploy passes the commit) goes on the bundle's URL, so a browser that cached an
+  // older game.js fetches the new one with the new index.html.
+  const id = (process.env.BUILD_ID ?? '').replace(/[^\w.-]/g, '');
+  const out = html.replace('src="src/main.js"', `src="${BUNDLE}${id ? `?v=${id}` : ''}"`);
   if (out === html) throw new Error('index.html no longer has src="src/main.js"; update scripts/build.mjs');
   fs.writeFileSync(path.join(dist, 'index.html'), out);
   fs.copyFileSync(path.join(root, 'style.css'), path.join(dist, 'style.css'));

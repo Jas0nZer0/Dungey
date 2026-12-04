@@ -51,7 +51,7 @@ Source is in `src/`. Plain-data tuning files end in `.config.js`. Edit those fir
 
 `scripts/` holds the build, release gate, Playwright harnesses (`soak.mjs`, `browser-m9.mjs`, `smoke-dist.mjs`, `memory.mjs`, `perf.mjs`, `cold-load.mjs`), floor and art viewers (`dump-floor.mjs`, `art-preview.mjs`) and the balance simulation (`sim.mjs`). Output of soak runs goes to the gitignored `soak-out/`.
 
-`.github/workflows/pages.yml` runs `npm test` and then deploys the unbundled source to GitHub Pages on every push to `main`. A failing or flaky test blocks that deploy. Timing assertions were loosened once for this reason.
+`.github/workflows/pages.yml` runs `npm test`, then `npm run build` (with `BUILD_ID` set to the commit, which goes on the bundle's URL), and deploys `dist/` to GitHub Pages on every push to `main`. A failing or flaky test blocks that deploy. Timing assertions were loosened once for this reason.
 
 ## Rules that are easy to break
 

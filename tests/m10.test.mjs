@@ -82,9 +82,15 @@ test('the dev build stays unbundled: index.html loads src/main.js and no source 
   assert.ok(/--dist/.test(read('scripts/harness-lib.mjs')), 'the browser scripts have a --dist option');
 });
 
-test('the Pages workflow still stages the unbundled source (the dev build)', () => {
+// Pages deploys the bundle, not src/: browsers cache each Pages file for 10 minutes, and old cached
+// modules mixed with new ones failed to load (a black screen) right after a deploy. The bundle's URL
+// carries the commit so a new index.html never loads an old game.js.
+test('the Pages workflow deploys the bundle, versioned by commit', () => {
   const y = read('.github/workflows/pages.yml');
-  assert.match(y, /cp -r index\.html style\.css src assets site\//);
+  assert.match(y, /npm run build/);
+  assert.match(y, /BUILD_ID: \$\{\{ github\.sha \}\}/);
+  assert.match(y, /path: dist\b/);
+  assert.ok(!/cp -r [^\n]*src/.test(y), 'src/ is not deployed');
 });
 
 // ---------- the dist audit ----------
