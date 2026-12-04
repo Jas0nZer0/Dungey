@@ -251,11 +251,12 @@ export function nodeLabels(id, ranks, embers) {
 export function tooltipLines(id, ranks, embers) {
   const n = NODE[id];
   if (!n) return [];
+  const lines = [];
+  let row = 0; // lines are laid out by row, then the rows are spread evenly down the box
   if (visibility(id, ranks) === 'mystery') {
-    return [
-      { text: MYSTERY, role: 'name', x: TIP.x + TIP.pad, y: TIP.y + 24, align: 'left' },
-      { text: 'Hidden until you unlock what leads here.', role: 'effect', x: TIP.x + TIP.pad, y: TIP.y + 44, align: 'left' },
-    ];
+    lines.push({ text: MYSTERY, role: 'name', x: TIP.x + TIP.pad, row: 0, align: 'left' });
+    lines.push({ text: 'Hidden until you unlock what leads here.', role: 'effect', x: TIP.x + TIP.pad, row: 1, align: 'left' });
+    return spread(lines, 2);
   }
   const k = 2;
   const w = TIP.w - TIP.pad * 2;
@@ -263,27 +264,34 @@ export function tooltipLines(id, ranks, embers) {
   const r = rankOf(ranks, id);
   const s = nodeState(id, ranks, embers);
   const cost = nextCost(id, ranks);
-  const lines = [];
-  let y = TIP.y + 24;
-  lines.push({ text: n.costs.length > 1 ? `${n.name}  ${r}/${n.costs.length}` : n.name, role: 'name', x: left, y, align: 'left' });
+  lines.push({ text: n.costs.length > 1 ? `${n.name}  ${r}/${n.costs.length}` : n.name, role: 'name', x: left, row, align: 'left' });
   lines.push({
-    text: s === 'maxed' ? 'Maxed' : s === 'soon' ? 'Coming soon' : `Cost: ${cost}`, role: 'status', x: TIP.x + TIP.w - TIP.pad, y, align: 'right',
+    text: s === 'maxed' ? 'Maxed' : s === 'soon' ? 'Coming soon' : `Cost: ${cost}`, role: 'status', x: TIP.x + TIP.w - TIP.pad, row, align: 'right',
   });
-  y += TIP.line + 2;
+  row++;
   const effect = wrapText(n.effect, w, k);
-  effect.forEach((t) => { lines.push({ text: t, role: 'effect', x: left, y, align: 'left' }); y += TIP.line; });
+  effect.forEach((t) => { lines.push({ text: t, role: 'effect', x: left, row, align: 'left' }); row++; });
   // The current value goes after the effect's last line when it fits there, else on its own line.
   const now = nowLine(id, ranks);
   if (now) {
     const end = left + measureText(effect[effect.length - 1], k) + 16;
-    if (end + measureText(now, k) <= left + w) lines.push({ text: now, role: 'now', x: end, y: y - TIP.line, align: 'left' });
-    else { lines.push({ text: now, role: 'now', x: left, y, align: 'left' }); y += TIP.line; }
+    if (end + measureText(now, k) <= left + w) lines.push({ text: now, role: 'now', x: end, row: row - 1, align: 'left' });
+    else { lines.push({ text: now, role: 'now', x: left, row, align: 'left' }); row++; }
   }
-  for (const t of wrapText(quipFor(id, ranks), w - 8, k)) { lines.push({ text: t, role: 'quip', x: left, y, align: 'left', slant: true }); y += TIP.line; }
+  for (const t of wrapText(quipFor(id, ranks), w - 8, k)) { lines.push({ text: t, role: 'quip', x: left, row, align: 'left', slant: true }); row++; }
   const missing = missingNeeds(id, ranks);
   let footer = '';
   if ((s === 'locked' || s === 'soon') && missing.length) footer = `Needs: ${missing.join(', ')}`;
   else if (s === 'short') footer = `Need ${cost - embers} more`;
-  if (footer) lines.push({ text: footer, role: 'footer', state: s, x: left, y, align: 'left' });
-  return lines;
+  if (footer) { lines.push({ text: footer, role: 'footer', state: s, x: left, row, align: 'left' }); row++; }
+  return spread(lines, row);
+}
+
+// Rows spread evenly from top to bottom of the tooltip (owner, 0.2.0): equal gaps above, between and
+// below. A row is the 2x main font: 18 px tall, its baseline 14 px below its top.
+const ROW_H = 18;
+const ROW_ASCENT = 14;
+function spread(lines, rows) {
+  const gap = (TIP.h - rows * ROW_H) / (rows + 1);
+  return lines.map(({ row, ...l }) => ({ ...l, y: Math.round(TIP.y + gap * (row + 1) + ROW_H * row + ROW_ASCENT) }));
 }

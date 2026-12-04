@@ -562,6 +562,15 @@ test that required the unbundled copy now requires the bundle.
 
 `npm test`: 364 (363 pass, 1 older skip).
 
+**Revision 6 (owner): softer colours, a centred Body trunk, tooltip spacing and a waving quip.**
+- The branch colours are less saturated.
+- The Body junction moved to (-200, 0), so its trunk runs straight into the middle of SKILL TREE.
+- Tooltip rows are spread evenly down the box (`spread` in `sanctumLayout.js`: equal gaps above, between and below; a row is 18 px).
+- The quip is in the branch colour and waves letter by letter (`waveText` in `menus.js`: 2 px, 4 rad/s, 0.45 rad per letter).
+- Tests check the even gaps, the wave, and the straight Body trunk.
+
+`npm test`: 367 (366 pass, 1 older skip).
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).

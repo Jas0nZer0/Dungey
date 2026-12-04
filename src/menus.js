@@ -5,7 +5,7 @@
 import { menuRects, TRACK } from './menuLayout.js';
 import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL, TEXT } from './ui.config.js';
 import { store } from './storage.js';
-import { measureText, FONTS } from './art/font.js';
+import { measureText, fontScale, FONTS } from './art/font.js';
 import {
   fxNow, prune, flashAlpha, shakeX, nodeAlpha, lineAlpha, wireProgress, floats, sparks,
 } from './sanctumFx.js';
@@ -232,6 +232,19 @@ export function sanctumFocus(rects = sanctumRects(ui.cam, store.data.ranks)) {
 
 export const SANCTUM_HINT = 'Move: WASD. Buy: Enter/Click. Pan: Drag. Zoom: Scroll/+/-. Branch: Q/E. Run: R. Exit: Esc.';
 
+// The quip in the tooltip: a wave runs along it, each letter bobbing up and down (owner, 0.2.0).
+export const WAVE = { amp: 2, speed: 4, step: 0.45 }; // px, radians a second, radians per letter
+export function waveText(g, text, x, y, t) {
+  const k = Math.max(2, fontScale(g.TXT.size));
+  const m = (str) => measureText(str, k);
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === ' ') continue;
+    const cx = x + m(text.slice(0, i + 1)) - m(ch); // where this letter starts in the whole line
+    g.txt(ch, cx, y + Math.round(Math.sin(t * WAVE.speed - i * WAVE.step) * WAVE.amp));
+  }
+}
+
 export function drawSanctum(g) {
   dim(g, 0.86);
   const { ctx } = g;
@@ -371,10 +384,12 @@ export function drawSanctum(g) {
   for (const l of tooltipLines(focus, d.ranks, d.embers)) {
     g.TXT.align = l.align;
     g.TXT.slant = !!l.slant;
+    const tint = focus === ROOT ? null : branchColor(NODE[focus]?.branch);
     g.fill({
-      name: focus === ROOT ? GOLD : branchColor(NODE[focus]?.branch), status: '#fff', effect: '#fff', now: '#9fe08a', quip: QUIP, footer: STATE_COLOR[l.state],
+      name: tint ?? GOLD, status: '#fff', effect: '#fff', now: '#9fe08a', quip: tint ?? QUIP, footer: STATE_COLOR[l.state],
     }[l.role]);
-    g.txt(l.text, l.x, l.y);
+    if (l.role === 'quip') waveText(g, l.text, l.x, l.y, t);
+    else g.txt(l.text, l.x, l.y);
   }
   g.TXT.slant = false;
   rects.forEach((r, i) => { if (r.kind === 'button') button(g, r, i === ui.sel); });

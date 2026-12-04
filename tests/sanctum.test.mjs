@@ -28,6 +28,7 @@ const selected = () => SL.sanctumRects(ui.cam, store.data.ranks)[ui.sel];
 const clickNode = (id) => { ui.cam = SL.follow(ui.cam, id, store.data.ranks); click(...mid(rectOf(id))); };
 const ALL = Object.fromEntries(TREE.map((n) => [n.id, n.costs.length])); // everything owned: no fog
 const Font = await import('../src/art/font.js');
+const Menus = await import('../src/menus.js');
 
 function fresh(embers = 0, ranks = {}) {
   loop.setPaused(false);
@@ -321,4 +322,30 @@ test('zoom: the wheel and +/- zoom the Sanctum, and the selection keeps its node
   assert.equal(UI.ui.cam.z, 0);
   assert.ok(GAME_KEYS.has('-') && GAME_KEYS.has('='));
   store.clear();
+});
+
+test('tooltip rows are spread evenly from top to bottom of the box', () => {
+  for (const [id, ranks] of [['hourglass', { skilltree: 1 }], ['skilltree', {}], ['overtime', { skilltree: 1 }], ['kindling', ALL]]) {
+    const ys = [...new Set(SL.tooltipLines(id, ranks, 0).map((l) => l.y))].sort((a, b) => a - b);
+    const tops = ys.map((y) => y - 14);
+    const gaps = [tops[0] - SL.TIP.y, ...tops.slice(1).map((y, i) => y - (tops[i] + 18)), SL.TIP.y + SL.TIP.h - (tops[tops.length - 1] + 18)];
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, `${id}: gaps ${gaps}`);
+    assert.ok(Math.min(...gaps) >= 2, `${id}: room for the wave`);
+  }
+});
+
+test('the quip waves letter by letter, lined up with the plain line, at most 2 px off it', () => {
+  const calls = [];
+  const g = { TXT: { size: 16 }, txt: (text, x, y) => calls.push({ text, x, y }) };
+  Menus.waveText(g, 'AB CD', 100, 50, 1.3);
+  assert.deepEqual(calls.map((c) => c.text), ['A', 'B', 'C', 'D']);
+  assert.equal(calls[0].x, 100);
+  assert.equal(calls[2].x, 100 + Font.measureText('AB C', 2) - Font.measureText('C', 2));
+  assert.ok(calls.every((c) => Math.abs(c.y - 50) <= Menus.WAVE.amp));
+  assert.ok(new Set(calls.map((c) => c.y)).size > 1, 'the letters are not all at one height');
+});
+
+test('the Body line meets the root level with its centre', () => {
+  const body = SL.webLines(ALL).find((l) => l.branch === 'body' && l.a[0] === 0 && l.a[1] === 0);
+  assert.ok(body.pts.every((p) => p[1] === 0), 'straight across into the middle of SKILL TREE');
 });

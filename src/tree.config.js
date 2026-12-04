@@ -23,13 +23,13 @@ export const ROOT = 'skilltree';
 // from the root to the hub, and from the hub to each node of the branch that needs nothing else on its
 // own branch. `color` is the branch's line colour on the web (owner, 0.2.0: colours, no labels).
 export const BRANCHES = [
-  { id: 'time', name: 'TIME', hub: [0, -80], color: '#6fb7ff' },
-  { id: 'horde', name: 'HORDE', hub: [200, -110], color: '#ff6b6b' },
-  { id: 'depths', name: 'DEPTHS', hub: [210, 0], color: '#b48cff' },
-  { id: 'arsenal', name: 'ARSENAL', hub: [190, 170], color: '#ffa24c' },
-  { id: 'abilities', name: 'ABILITIES', hub: [0, 90], color: '#4fd6c8' },
-  { id: 'body', name: 'BODY', hub: [-200, 20], color: '#7ddc6a' },
-  { id: 'plunder', name: 'PLUNDER', hub: [-170, -130], color: '#ff8fd0' },
+  { id: 'time', name: 'TIME', hub: [0, -80], color: '#7fa6cf' },
+  { id: 'horde', name: 'HORDE', hub: [200, -110], color: '#cf8181' },
+  { id: 'depths', name: 'DEPTHS', hub: [210, 0], color: '#a593cc' },
+  { id: 'arsenal', name: 'ARSENAL', hub: [190, 170], color: '#cfa274' },
+  { id: 'abilities', name: 'ABILITIES', hub: [0, 90], color: '#74b8b0' },
+  { id: 'body', name: 'BODY', hub: [-200, 0], color: '#8fbd84' },
+  { id: 'plunder', name: 'PLUNDER', hub: [-170, -130], color: '#c999b8' },
 ];
 
 export const TREE = [
