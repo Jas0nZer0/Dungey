@@ -351,3 +351,48 @@ test('the music is fast and driving: at least 125 bpm, a kick on every beat, sna
   assert.ok(kicks.length >= 8, `kicks ${kicks.length}`);
   for (let i = 1; i < kicks.length; i++) assert.ok(Math.abs(kicks[i] - kicks[i - 1] - beat) < 1e-6, 'kicks land on every beat');
 });
+
+// ---------- T3: Sunken Halls and Fungal Caverns ----------
+// Run one variant's whole 4-bar pattern against recording stand-ins for tone, noise and midi.
+function score(id) {
+  const notes = [];
+  const tones = [];
+  let noises = 0;
+  const stepDur = 60 / MUSIC[id].bpm / 4;
+  for (let n = 0; n < 64; n++) {
+    const midi = (k) => { notes.push(k); return 440 * 2 ** ((k - 69) / 12); };
+    MUSIC[id].play(n, n * stepDur, { tone: (o) => tones.push({ ...o, n }), noise: () => { noises++; }, midi, stepDur, bar: Math.floor(n / 16), s: n % 16, dest: null });
+  }
+  return { notes, tones, noises, stepDur };
+}
+
+test('T3: the sunken and caverns variants exist, are slower than the Keep, and play in their own keys', () => {
+  for (const id of ['sunken', 'caverns']) {
+    assert.ok(MUSIC_IDS.includes(id) && musicOf(id) === id, `${id} plays its own music`);
+    assert.ok(MUSIC[id].bpm < MUSIC.keep.bpm && MUSIC[id].bpm >= 80, `${id}: ${MUSIC[id].bpm} bpm`);
+  }
+  const keys = { sunken: [2, 4, 5, 7, 9, 11, 0], caverns: [4, 7, 9, 11, 2] }; // D Dorian; E minor pentatonic
+  for (const [id, pcs] of Object.entries(keys)) {
+    const { notes } = score(id);
+    assert.ok(notes.length > 40, `${id}: ${notes.length} pitched notes`);
+    for (const k of notes) assert.ok(pcs.includes(((k % 12) + 12) % 12), `${id}: midi ${k} is in the key`);
+    for (const b of MUSIC[id].bass) assert.ok(pcs.includes(b % 12), `${id}: bass root ${b} in key (the overtime step reuses it)`);
+  }
+  assert.ok(score('sunken').notes.includes(71) || score('sunken').notes.includes(83), 'sunken uses the Dorian B natural');
+});
+
+test('T3: sunken plucks echo twice, quieter, three sixteenths apart; caverns has wooden knocks and long pads', () => {
+  const { tones, stepDur } = score('sunken');
+  const plucks = tones.filter((o) => o.type === 'triangle' && o.dur === 0.3);
+  assert.equal(plucks.length, Object.keys(MUSIC.sunken.plucks).length);
+  for (const p of plucks) {
+    const echoes = tones.filter((o) => o.f0 === p.f0 && o.n === p.n && o !== p).sort((a, b) => a.t - b.t);
+    assert.equal(echoes.length, 2, 'two echoes');
+    assert.ok(Math.abs(echoes[0].t - p.t - 3 * stepDur) < 1e-9 && Math.abs(echoes[1].t - p.t - 6 * stepDur) < 1e-9, 'three sixteenths apart');
+    assert.ok(echoes[0].vol < p.vol && echoes[1].vol < echoes[0].vol, 'each echo quieter');
+  }
+  const c = score('caverns');
+  assert.ok(c.noises >= 6 * 4, `caverns knocks (${c.noises} noise bursts)`);
+  const pads = c.tones.filter((o) => o.attack >= 1);
+  assert.ok(pads.length >= 4 * 3 && pads.every((o) => o.dur >= 16 * c.stepDur - 1e-9), 'airy pads swell over the whole bar');
+});

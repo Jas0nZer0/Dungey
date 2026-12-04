@@ -78,11 +78,14 @@ function checkFloor(f, theme, label) {
   return cells;
 }
 
-test('T2 variants: no two touching clutter tiles show the same sprite, blocks stay one kind (200 seeds, both sets)', () => {
+// Themes that draw their own prop set (T3 added sunken and caverns); stand-ins borrow one of these.
+const DRAWN = Object.keys(A.THEMES).filter((id) => !A.THEMES[id].standIn);
+
+test('T2 variants: no two touching clutter tiles show the same sprite, blocks stay one kind (200 seeds, every drawn set)', () => {
   let cells = 0;
   for (let seed = 0; seed < 200; seed++) {
     const f = generateFloor(floorSeed(seed * 7919 + 13, 1 + (seed % 7)));
-    for (const theme of ['keep', 'crypt']) cells += checkFloor(f, theme, `seed ${seed} ${theme}`);
+    for (const theme of DRAWN) cells += checkFloor(f, theme, `seed ${seed} ${theme}`);
   }
   assert.ok(cells > 2000, `${cells} clutter cells checked`);
 });
@@ -124,7 +127,8 @@ const pixelsOf = (px, key) => {
 };
 
 test('T2 sprites: 4 variants per kind differ on screen in every drawn theme; animated kinds move, still kinds do not', () => {
-  for (const theme of ['keep', 'crypt']) {
+  assert.deepEqual(DRAWN, ['keep', 'sunken', 'crypt', 'caverns']);
+  for (const theme of DRAWN) {
     const px = art.rawPixels(theme);
     const info = D.propSetInfo(A.THEMES[theme].props);
     info.forEach((k, slot) => {
@@ -159,6 +163,7 @@ test('T2 rows join up: a row kind keeps its outer columns in every variant and f
 test('T2 every sheet shares one layout; a prop rect is 16 x PROP_H native pixels', () => {
   const keys = (list) => list.map((e) => `${e.key}:${e.pw}x${e.ph}`).join(';');
   assert.equal(keys(Sheet.entries('keep')), keys(Sheet.entries('crypt')));
+  for (const id of Object.keys(A.THEMES)) assert.equal(keys(Sheet.entries(A.THEMES[id].props, Sheet.tileSetOf(id))), keys(Sheet.entries('keep')), `${id}: same keys and sizes`);
   const r = art.layout.rects['tile:prop0_0_0'];
   assert.equal(r.w, TILE);
   assert.equal(r.h, D.PROP_H * 2);

@@ -305,7 +305,7 @@ test('free-standing clutter only draws as a free kind of the theme set; clutter 
   for (let x = 4; x < 56; x += 3) for (let y = 4; y < 56; y += 3) { if (y > 4 && y < 55 && x > 4 && x < 54) { tiles[y][x] = 'o'; free.push([x, y]); } }
   for (let x = 2; x < 58; x += 3) { tiles[1][x] = 'o'; flush.push([x, 1]); tiles[58][x] = 'o'; flush.push([x, 58]); }
   const wall = (x, y) => (tiles[y]?.[x] ?? '#') === '#';
-  for (const theme of ['keep', 'crypt']) {
+  for (const theme of Object.keys(A.THEMES).filter((id) => !A.THEMES[id].standIn)) {
     const info = D.propSetInfo(A.THEMES[theme].props);
     const kinds = computeKinds(wall, W, H, [{ x: 1, y: 1, w: 58, h: 58 }], (x, y) => tiles[y]?.[x] === 'o', theme);
     const names = (cells) => new Set(cells.map(([x, y]) => info[Math.floor((kinds[y * W + x] - K.cover) / D.PROP_VARIANTS)].name));
@@ -433,6 +433,51 @@ test('T1 atlas cache: one sheet per theme, built once, at most two kept, most re
   assert.ok(art.cachedThemes().length <= Sheet.SHEETS_KEPT);
   for (const id of Object.keys(A.THEMES)) assert.equal(art.sheet(id).rects, art.layout.rects, `${id} shares the one layout`);
   assert.throws(() => art.sheet('no-such-theme'));
+});
+
+// ---------- T3: Sunken Halls and Fungal Caverns ----------
+
+test('T3 theme data: sunken and caverns draw their own tiles, props and music; Keep and Crypt keep the classic set', () => {
+  for (const id of ['sunken', 'caverns']) {
+    const t = A.THEMES[id];
+    assert.ok(!t.standIn, `${id} has art of its own`);
+    assert.equal(t.tiles, id);
+    assert.equal(t.props, id);
+    assert.equal(t.music, id);
+    assert.ok(D.TILE_SETS.includes(t.tiles));
+  }
+  for (const id of ['keep', 'crypt']) assert.equal(Sheet.tileSetOf(id), 'classic');
+  assert.equal(A.FLOOR_THEMES[1], 'sunken');
+  assert.equal(A.FLOOR_THEMES[3], 'caverns');
+  // the T3 decal tokens are invisible in both base sets, so no other theme can show them
+  for (const k of ['pud1', 'pud2', 'alg1', 'alg2', 'drp', 'brn1', 'brn2', 'gcap1', 'gcap2', 'gstem', 'spore', 'root1', 'root2']) {
+    for (const set of ['fantasy', 'gothic']) assert.equal(A.PALETTE[set][k].slice(7), '00', `${set}.${k} has alpha 0`);
+    assert.ok(Sheet.paletteOf(k.startsWith('g') || k.startsWith('sp') || k.startsWith('ro') ? 'caverns' : 'sunken')[k][3] > 0, `${k} shows in its theme`);
+  }
+  assert.throws(() => D.tileEntries('keep', 'no-such-set'));
+});
+
+test('T3 own patterns: the sunken and caverns floor, decal and wall-face grids differ from the classic ones and from each other', () => {
+  const sets = Object.fromEntries(D.TILE_SETS.map((t) => [t, D.tileEntries('keep', t)]));
+  const grid = (e) => JSON.stringify(e.layers);
+  for (const key of ['floor0', 'floor9', 'floorD3', 'floorD12', 'wallFace0_0', 'wallFace2_0', 'wallFace3_1', 'wallFace4_2']) {
+    assert.notEqual(grid(sets.sunken[key]), grid(sets.classic[key]), `sunken ${key}`);
+    assert.notEqual(grid(sets.caverns[key]), grid(sets.classic[key]), `caverns ${key}`);
+    assert.notEqual(grid(sets.sunken[key]), grid(sets.caverns[key]), `sunken/caverns ${key}`);
+  }
+  // the decals use the theme's own tokens: puddles, algae, drips, barnacles; glowing caps, spores, roots
+  const tokensOf = (set) => { const used = new Set(); for (let c = 0; c < D.FLOOR_CELLS ** 2; c++) { const e = sets[set][`floorD${c}`]; for (const ch of e.layers.at(-1).join('')) if (ch !== '.') used.add(e.legend[ch]); } return used; };
+  for (const k of ['pud1', 'pud2', 'alg1', 'alg2', 'drp', 'brn1', 'brn2']) assert.ok(tokensOf('sunken').has(k), `sunken decals use ${k}`);
+  for (const k of ['gcap1', 'gcap2', 'gstem', 'spore', 'root1', 'root2']) assert.ok(tokensOf('caverns').has(k), `caverns decals use ${k}`);
+  for (const set of D.TILE_SETS) assert.deepEqual(Object.keys(sets[set]), Object.keys(sets.classic), `${set} fills the same keys`);
+});
+
+test('T3: Keep and Crypt sheets are pixel-identical to T2 (SHA-1 of the raw atlas)', async () => {
+  const { createHash } = await import('node:crypto');
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
+  assert.equal(sha('keep'), 'bd7e1c43dbbe29f911ec03e9ff8c46e0a69b7f3e');
+  assert.equal(sha('crypt'), '62052e923ed595dd2b2fb8f42e6629aba385dc3b');
 });
 
 // ---------- placeholders ----------
