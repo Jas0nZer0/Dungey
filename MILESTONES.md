@@ -412,7 +412,7 @@ Status: done (look of the tree needs a person)
 - [x] `src/tree.config.js` with every node from `design/skill-tree.md`.
 - [x] Sanctum screen from the title and the end screen: buy ranks, needs and costs enforced, saved.
 - [x] Tooltip: NAME, effect, slanted muted quip. Text tiers, no overlap at 960x540 (text tests).
-- [ ] `needs human`: look of the tree. Screenshots: `node scripts/shots-sanctum.mjs <outdir>`.
+- [ ] `needs human`: look of the tree (now a web, see the revision below). Screenshots: `node scripts/shots-sanctum.mjs <outdir>`.
 
 **Decisions (owner, P2 session).** Nodes whose effect is not in a run yet are shown as "Coming soon"
 and cannot be bought (each later phase switches its nodes on). Every finished run goes to the Sanctum:
@@ -474,6 +474,29 @@ keyboard).
 overtime cue). The run history screen and the title run list still do not show embers. With only
 Time and Kindling live, how many 20 s runs a new save needs for Hourglass I (10 embers) is not
 measured yet (P7 sim).
+
+**Revision (owner, same day): the web.** The tabs are gone. The Sanctum is a web around a new root
+node, SKILL TREE (id `skilltree`, 5 embers, live): it is the first purchase, and every node that lists
+no needs now needs it (`tree.js` `needsOf` adds it; the config and the design doc do not write it).
+A save that already owns ranks gets `skilltree` free on load (`storage.js`). Each branch has a labelled
+hub (`BRANCHES[].hub`); lines run root to hub, hub to each node with no need on its own branch, and node
+to node within a branch (`webLines`). Nodes sit at `web: [x, y]` (pixels from the root, replacing
+`pos`). The web window is y 44 to 404 (`VIEW`); `ui.cam` is the web point at its centre (starts on the
+root, kept between visits, `clampCam` to the web's bounds). A drag that starts on empty web pans it
+(`ui.pan`); clicks on nodes buy; keyboard selection scrolls the minimum needed (`follow`); Q and E jump
+to the first node of the previous or next branch and centre the view on that branch. Text inside a box
+shows line by line when that line fits inside the window, so a box cut off by the edge keeps what is
+readable. Tooltip (x 16 to 712, y 412 to 518) and New run / Title (right of it) sit under the web.
+`tests/tree.test.mjs` adds a geometry test: no two boxes or hubs overlap and no line runs through a
+box it does not join (move a node, run it). Moving nodes: edit `web` and rerun `npm test`.
+*Text (owner): shorter and more direct.* Key hints are "Action: Key" (Sanctum: "Move: Arrows/WASD. Buy:
+Enter/Click. Pan: Drag. Branch: Q/E. Run: R. Exit: Esc."; title, settings, pause, play hint, map
+caption, end screen "Continue: R/Enter/Esc/Click", pick hint), storage and fullscreen notices are
+trimmed, how-to-play rows are short (and `PAGE.md` and the README match), the how-to-play goal no longer
+mentions 10:00, the overtime banner reads "OVERTIME: x2 embers". Node effect lines are shorter in
+both `design/skill-tree.md` and the config; detail they dropped stays in the doc on "Detail:" lines
+(the test's parser ignores them). Quips are unchanged.
+`npm test`: 350 (349 pass, 1 older skip). Bundle smoke 13/13, browser-m9 109/109.
 
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
