@@ -181,8 +181,30 @@ test('Esc from the Sanctum goes to the title, whose run behind it also has the n
   assert.equal(ui.screen, 'title');
   assert.equal(game.timeLimit, HOURGLASS[1]);
   click(...mid(L.menuRects('title').find((x) => x.id === 'play')));
+  assert.equal(ui.screen, 'sanctum', 'a returning player goes through the Sanctum');
+  click(...mid(SL.BUTTONS.find((x) => x.id === 'newrun')));
   assert.equal(ui.screen, null);
   assert.equal(game.timeLimit, HOURGLASS[1]);
+});
+
+test('Play on the title: straight into a run on a fresh save, the Sanctum once there is a save', () => {
+  fresh(0, {});
+  store.clear();
+  assert.equal(UI.hasSave(), false);
+  UI.toTitle();
+  click(...mid(L.menuRects('title').find((x) => x.id === 'play')));
+  assert.equal(ui.screen, null, 'fresh save: the run starts');
+  assert.equal(game.state, 'playing');
+  for (const d of [{ runs: [{}] }, { lifetimeEmbers: 3 }, { ranks: { skilltree: 1 } }]) {
+    store.clear();
+    Object.assign(store.data, d);
+    assert.equal(UI.hasSave(), true, JSON.stringify(d));
+  }
+  UI.toTitle();
+  click(...mid(L.menuRects('title').find((x) => x.id === 'play')));
+  assert.equal(ui.screen, 'sanctum');
+  assert.equal(SL.sanctumRects(ui.cam, store.data.ranks)[ui.sel].id, 'newrun', 'New run is selected, so Enter, Enter starts');
+  store.clear();
 });
 
 test('end of a run: R, Enter, Space or Esc all lead to the Sanctum, which shows what was banked', () => {

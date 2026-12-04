@@ -595,6 +595,10 @@ test that required the unbundled copy now requires the bundle.
 
 `npm test`: 371 (370 pass, 1 older skip).
 
+**Revision 9 (owner): Play goes through the Sanctum for a returning player.** Play on the title opens the
+Sanctum (with New run selected) when `hasSave()` is true: any finished run, any ember ever earned, or
+any rank owned. A fresh save goes straight into a run, as before. `npm test`: 372 (371 pass, 1 older skip).
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).

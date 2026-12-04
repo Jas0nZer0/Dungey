@@ -42,7 +42,8 @@ for (let i = 0; i < 7; i++) { // E: the first node of each branch in turn, the w
 for (let i = 0; i < 4; i++) await key('ArrowRight'); // along a chain
 await shot('10-chain');
 await key('Escape');
-await key('Enter'); // Play
+await key('Enter'); // Play: a returning player lands in the Sanctum, New run selected
+await key('Enter'); // New run
 await t(60);
 await page.evaluate(() => { const d = __dungey; d.game.embers = 17; d.game.iframes = 0; d.game.hp = 0; d.spawnEnemy(d.player.x, d.player.y); });
 await t(30);

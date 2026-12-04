@@ -613,6 +613,7 @@ test('the global key handler: Esc, Tab, M and F work through one entry point, re
 
 test('title menu: keyboard (arrows or W/S, Enter or Space) and mouse both reach every button', () => {
   reset();
+  S.store.clear(); // a first-time player: Play goes straight into a run
   UI.initUi({ skipTitle: false });
   assert.equal(ui.sel, 0);
   press('ArrowDown');

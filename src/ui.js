@@ -174,6 +174,12 @@ export function openSanctum(from = 'title') {
   if (!NODE[ui.focus]) ui.focus = ROOT;
 }
 
+// Has this player played before? Any finished run, any ember earned or any rank owned. Play on the title
+// then opens the Sanctum first (owner, 0.2.0); a first-time player goes straight into a run.
+export function hasSave(d = store.data) {
+  return d.runs.length > 0 || d.lifetimeEmbers > 0 || Object.values(d.ranks).some((r) => r > 0);
+}
+
 // New run from the Sanctum: a fresh seed and the rules from the ranks owned now.
 export function newRunFromSanctum() {
   setPaused(false);
@@ -282,7 +288,7 @@ function activate(rect) {
   }
   audio.sfx('pickchoose');
   switch (rect.id) {
-    case 'play': startPlay(); break;
+    case 'play': if (hasSave()) openSanctum('title'); else startPlay(); break; // a returning player goes via the Sanctum
     case 'howto': case 'settings': case 'history': open(rect.id); break;
     case 'sanctum': openSanctum('title'); break;
     case 'newrun': newRunFromSanctum(); break;
