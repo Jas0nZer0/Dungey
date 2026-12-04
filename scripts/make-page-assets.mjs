@@ -45,7 +45,7 @@ async function boot(floorSetup) {
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
   await page.addInitScript(VIRTUAL, SEED * 7919 + 1);
-  await page.goto(`${GAME_ORIGIN}/?play&seed=${SEED}&shake=0`);
+  await page.goto(`${GAME_ORIGIN}/?play&unlock=all&seed=${SEED}&shake=0`);
   await page.waitForFunction(() => window.__dungey, null, { polling: 50 });
   const t = (n) => page.evaluate((k) => window.__tick(k), n);
   await t(3);

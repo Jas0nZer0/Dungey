@@ -79,7 +79,7 @@ function hostPage({ w, h, mode }) {
   const allow = mode === 'nofs' ? 'autoplay; gamepad' : 'autoplay; fullscreen; gamepad';
   const fs_ = mode === 'nofs' ? '' : ' allowfullscreen';
   return `<!doctype html><html><body style="margin:0;background:#222"><div style="padding:24px"><h3 style="color:#ccc;font:14px sans-serif">harness: ${mode} ${w}x${h}</h3>
-<iframe id="g" src="${GAME_ORIGIN}/?play&seed=9" width="${w}" height="${h}" frameborder="0" scrolling="no"${fs_} allow="${allow}"${sandbox}></iframe></div></body></html>`;
+<iframe id="g" src="${GAME_ORIGIN}/?play&unlock=all&seed=9" width="${w}" height="${h}" frameborder="0" scrolling="no"${fs_} allow="${allow}"${sandbox}></iframe></div></body></html>`;
 }
 
 async function newContext(opts = {}) {
@@ -187,7 +187,7 @@ async function openGame(query, { viewport = { width: 960, height: 540 }, dpr = 1
 // ---------- C. resize, pixel ratio, crispness ----------
 results.dpr = {};
 for (const [dpr, vw, vh] of [[1, 960, 540], [1, 1920, 1080], [1.5, 1280, 720], [2, 1280, 720], [3, 1000, 600], [1.25, 1366, 768], [2, 700, 400]]) {
-  const { ctx, page } = await openGame('?play&seed=4&theme=fantasy', { viewport: { width: vw, height: vh }, dpr, label: `dpr${dpr}` });
+  const { ctx, page } = await openGame('?play&unlock=all&seed=4&theme=fantasy', { viewport: { width: vw, height: vh }, dpr, label: `dpr${dpr}` });
   await page.keyboard.down('d'); await sleep(400); await page.keyboard.up('d');
   const geo = await page.evaluate(() => { const r = document.getElementById('game').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height, dpr: devicePixelRatio, iw: innerWidth, ih: innerHeight }; });
   const devW = geo.w * geo.dpr;
@@ -211,7 +211,7 @@ for (const [dpr, vw, vh] of [[1, 960, 540], [1, 1920, 1080], [1.5, 1280, 720], [
 
 // resize mid-run: window resize keeps the mouse mapping exact
 {
-  const { ctx, page } = await openGame('?play&seed=5', { label: 'resize' });
+  const { ctx, page } = await openGame('?play&unlock=all&seed=5', { label: 'resize' });
   let worst = 0;
   for (const [w, h] of [[960, 540], [1280, 720], [800, 600], [777, 333], [1920, 1080], [320, 200], [960, 540]]) {
     await page.setViewportSize({ width: w, height: h });
@@ -260,7 +260,7 @@ async function setHidden(page, hidden) {
 }
 results.visibility = {};
 {
-  const { ctx, page } = await openGame('?play&seed=6', { label: 'visibility' });
+  const { ctx, page } = await openGame('?play&unlock=all&seed=6', { label: 'visibility' });
   await page.mouse.click(480, 270);
   await page.evaluate(() => { __dungey.game.iframes = 1e9; __dungey.game.spawnCd = 1e9; });
   await sleep(300);
@@ -304,7 +304,7 @@ results.visibility = {};
 }
 // pick screen and death screen and title
 {
-  const { ctx, page } = await openGame('?play&seed=8', { label: 'visibility-pick' });
+  const { ctx, page } = await openGame('?play&unlock=all&seed=8', { label: 'visibility-pick' });
   await page.mouse.click(480, 500);
   await page.evaluate(() => { const d = __dungey; d.game.iframes = 1e9; d.game.spawnCd = 1e9; d.game.pickQueue.push('level'); });
   await sleep(400);
@@ -321,7 +321,7 @@ results.visibility = {};
   await ctx.close();
 }
 {
-  const { ctx, page } = await openGame('?play&seed=8', { label: 'visibility-dead' });
+  const { ctx, page } = await openGame('?play&unlock=all&seed=8', { label: 'visibility-dead' });
   await page.evaluate(() => { const d = __dungey; d.game.iframes = 0; d.game.hp = 0; d.spawnEnemy(d.player.x, d.player.y); });
   await sleep(400);
   const dead0 = await page.evaluate(() => ({ s: __dungey.game.state, paused: __dungey.isPaused() }));
@@ -354,7 +354,7 @@ results.visibility = {};
 
 // ---------- E. real fullscreen resize (if the browser allows it headless) ----------
 {
-  const { ctx, page } = await openGame('?play&seed=3', { label: 'fullscreen' });
+  const { ctx, page } = await openGame('?play&unlock=all&seed=3', { label: 'fullscreen' });
   await page.mouse.click(480, 270);
   await page.keyboard.press('f'); await sleep(800);
   const on = await page.evaluate(() => ({ fs: !!(document.fullscreenElement || document.webkitFullscreenElement), enabled: document.fullscreenEnabled, w: innerWidth, h: innerHeight, notice: __dungey.ui.notice }));
@@ -371,7 +371,7 @@ results.visibility = {};
 
 // ---------- F. the crash screen ----------
 {
-  const { ctx, page } = await openGame('?play&seed=2', { label: 'crash' });
+  const { ctx, page } = await openGame('?play&unlock=all&seed=2', { label: 'crash' });
   await sleep(300);
   const before = await page.evaluate(() => __dungey.stats.updates);
   await page.evaluate(() => { __dungey.game.enemies = null; }); // the next update throws a TypeError
@@ -386,7 +386,7 @@ results.visibility = {};
   const crashEvents = rec.events.filter((e) => e.frame === 'crash');
   rec.events.splice(0, rec.events.length, ...rec.events.filter((e) => e.frame !== 'crash')); // the deliberate errors are expected; remove them from the judged set
   await ctx.close();
-  const c2 = await openGame('?play&seed=2', { label: 'crash2' });
+  const c2 = await openGame('?play&unlock=all&seed=2', { label: 'crash2' });
   await c2.page.evaluate(() => { Promise.reject(new Error('deliberate rejection')); });
   await sleep(500);
   const r = await c2.page.evaluate(() => __dungey.crashed());

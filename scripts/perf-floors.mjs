@@ -13,7 +13,7 @@ const cdp = await ctx.newCDPSession(page);
 await cdp.send('Performance.enable');
 const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value;
 for (const floor of [1, 2, 3]) {
-  await page.goto(`${GAME_ORIGIN}/?play&seed=3`);
+  await page.goto(`${GAME_ORIGIN}/?play&unlock=all&seed=3`);
   await page.waitForFunction(() => window.__dungey);
   await page.evaluate((f) => {
     const d = window.__dungey;

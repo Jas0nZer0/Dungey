@@ -72,7 +72,7 @@ const report = {};
 
 // ---------- a run: minimap, overlay, pause, death ----------
 {
-  const { page, ctx } = await open('?play&seed=7&theme=fantasy');
+  const { page, ctx } = await open('?play&unlock=all&seed=7&theme=fantasy');
   await wait(page, 300);
   await shot(page, '04-first-seconds-hint');
   await page.keyboard.down('d'); await page.mouse.move(700, 200); await wait(page, 1500); await page.keyboard.up('d');
@@ -103,7 +103,7 @@ const report = {};
 
 // ---------- gothic mood ----------
 {
-  const { page, ctx } = await open('?play&seed=7&theme=gothic');
+  const { page, ctx } = await open('?play&unlock=all&seed=7&theme=gothic');
   await page.keyboard.down('d'); await wait(page, 1500); await page.keyboard.up('d');
   await key(page, 'Tab'); await wait(page, 200);
   await shot(page, '09-map-overlay-gothic');
@@ -124,7 +124,7 @@ const report = {};
 
 // ---------- minimap cost at 160 enemies, on a real canvas ----------
 {
-  const { page, ctx } = await open('?play&seed=11&theme=fantasy&debug');
+  const { page, ctx } = await open('?play&unlock=all&seed=11&theme=fantasy&debug');
   await page.evaluate(() => {
     const d = __dungey;
     d.game.iframes = 1e9; d.game.hp = 99;

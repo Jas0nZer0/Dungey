@@ -96,7 +96,7 @@ const goldPixels = (page) => page.evaluate((read) => {
 
 // ---- 4. crash screen (a deliberate error; kept out of the console verdict) ----
 {
-  const { page, ctx } = await open('?play&seed=3', { record: false });
+  const { page, ctx } = await open('?play&unlock=all&seed=3', { record: false });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.evaluate(() => { __dungey.game.enemies = null; });
   await sleep(700);

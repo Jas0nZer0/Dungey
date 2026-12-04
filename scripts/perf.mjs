@@ -83,7 +83,7 @@ if (what === 'frames') {
   await page.addInitScript(RECORDER_INIT);
   await page.addInitScript(FRAMES_INIT);
   const cdp = await ctx.newCDPSession(page);
-  await page.goto(`${GAME_ORIGIN}/?play&seed=${seed}`);
+  await page.goto(`${GAME_ORIGIN}/?play&unlock=all&seed=${seed}`);
   await page.waitForFunction(() => window.__dungey);
   await sleep(500);
   // the 160 cap: director clock past 15:00, player invulnerable so the cap is held for the whole run

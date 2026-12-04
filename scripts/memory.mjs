@@ -34,7 +34,7 @@ await page.addInitScript(() => { // count every canvas the game makes (atlas var
 });
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('HeapProfiler.enable');
-await page.goto(`${GAME_ORIGIN}/?seed=${seed}`);
+await page.goto(`${GAME_ORIGIN}/?unlock=all&seed=${seed}`);
 await page.waitForFunction(() => window.__dungey);
 await sleep(500);
 

@@ -26,7 +26,7 @@ for (const [from, to] of [[1, 2], [2, 3]]) {
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   await page.addInitScript(VIRTUAL);
-  await page.goto(`${GAME_ORIGIN}/?play&seed=7&shake=0&debug`);
+  await page.goto(`${GAME_ORIGIN}/?play&unlock=all&seed=7&shake=0&debug`);
   await page.waitForFunction(() => window.__dungey, null, { polling: 50 });
   const tick = (n) => page.evaluate((k) => window.__tick(k), n);
   await tick(3);

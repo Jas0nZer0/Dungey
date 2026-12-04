@@ -34,7 +34,7 @@ const rec = createRecorder();
 rec.attach(page);
 await page.addInitScript(RECORDER_INIT);
 await page.addInitScript(FRAMES_INIT);
-await page.goto(`${GAME_ORIGIN}/?seed=${seed}`);
+await page.goto(`${GAME_ORIGIN}/?unlock=all&seed=${seed}`);
 await page.waitForFunction(() => window.__dungey);
 await sleep(500);
 

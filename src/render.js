@@ -9,7 +9,7 @@ import { player } from './entities.js';
 import { camera } from './camera.js';
 import { fitCanvas, mapToGame } from './viewport.js';
 import { mouse } from './input.js';
-import { game, runSummary, clockTime, bossTimeLeft, fadeLevel } from './game.js';
+import { game, runSummary, clockTime, bossTimeLeft, fadeLevel, timeLeft } from './game.js';
 import { styleMap } from './roomstyle.js';
 import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
@@ -550,6 +550,9 @@ const clock = (sec) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+const HUD_TIMER_WARN = 5; // s left when the timer starts to flash
+const EMBER_COLOR = '#ffb347';
+
 const rgba = (c, a = c[3] / 255) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 // Level, XP bar and the build, bottom left: weapon and upgrade icons with their stack counts.
@@ -665,16 +668,26 @@ function drawHud(colors) {
   const maxHp = build.stats.maxHp;
   for (let i = 0; i < maxHp; i++) blit(`icon:${i < game.hp ? 'heart' : 'heartEmpty'}:2`, 12 + (i % 12) * 18, 8 + Math.floor(i / 12) * 18);
   const row = 30 + Math.floor((maxHp - 1) / 12) * 18;
+  // The run timer counts down; past it (Overtime) it counts the time beyond, in red.
+  const left = timeLeft();
   blit('icon:clock:2', 12, row);
-  txt(clock(game.time), 34, row + 13);
+  if (left <= 0) fill('#ff5a5a');
+  else if (left <= HUD_TIMER_WARN) fill(Math.floor(game.time * 4) % 2 === 0 ? '#ff5a5a' : text);
+  txt(clock(left > 0 ? Math.ceil(left) : game.time - game.timeLimit), 34, row + 13);
+  fill(text);
   blit('icon:skull:2', 92, row);
   txt(String(game.kills), 114, row + 13);
   blit('icon:coin:2', 172, row);
   txt(String(Math.floor(game.score)), 194, row + 13);
+  fill(EMBER_COLOR);
+  txt(`Embers ${Math.floor(game.embers)}`, 280, row + 13);
+  fill(text);
   TXT.align = 'right';
   blit('icon:stairs:2', VIEW_W - 12 - 16, 8);
   txt(`Floor ${game.floor}   Seed ${game.seed}`, VIEW_W - 36, 22);
-  if (game.layout.exit) {
+  // Hidden when the run timer ends before the boss would appear (short runs before P4's lairs).
+  const bossTooLate = !game.rules.overtime && !game.boss && !game.bossDefeated && bossTimeLeft() >= timeLeft();
+  if (game.layout.exit && !bossTooLate) {
     let line = 'Boss slain: stairs open';
     if (!game.exitUnlocked) line = game.boss ? 'Kill the boss to unlock the stairs' : `The boss appears in ${clock(Math.ceil(bossTimeLeft()))}`;
     fill(game.exitUnlocked ? '#8fe3ff' : text);
@@ -838,15 +851,16 @@ export function render(paused) {
   drawCrosshair();
 
   if (game.state === 'dead') {
-    fill('rgba(80,0,0,0.65)');
+    fill(game.endReason === 'time' ? 'rgba(40,24,0,0.7)' : 'rgba(80,0,0,0.65)');
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     const r = runSummary();
     fill('#fff');
     TXT.align = 'center';
     TXT.size = TEXT.title;
-    txt('YOU DIED', VIEW_W / 2, VIEW_H / 2 - 70);
+    txt(r.endReason === 'time' ? "TIME'S UP" : 'YOU DIED', VIEW_W / 2, VIEW_H / 2 - 70);
     TXT.size = TEXT.body;
     const rows = [
+      ['Embers', `+${ui.banked}   (bank ${store.data.embers})`],
       ['Survived', clock(r.time)],
       ['Kills', String(r.kills)],
       ['Score', String(r.score)],
@@ -854,7 +868,7 @@ export function render(paused) {
     ];
     if (r.reachedOvertime) rows.push(['Overtime', clock(r.overtime)]);
     rows.forEach(([k, v], i) => {
-      const y = VIEW_H / 2 - 28 + i * 24;
+      const y = VIEW_H / 2 - 40 + i * 22;
       TXT.align = 'right';
       txt(k, VIEW_W / 2 - 10, y);
       TXT.align = 'left';

@@ -47,6 +47,9 @@ export function drawTitle(g) {
   g.TXT.size = TEXT.body;
   g.fill('#aaa');
   g.txt(VERSION_LABEL, g.VIEW_W - 16, 28);
+  g.TXT.align = 'left';
+  g.fill('#ffb347');
+  g.txt(`Embers ${store.data.embers}`, 16, 28);
   heading(g, 'DUNGEY', 120, TEXT.title, GOLD);
   heading(g, 'Survive the dungeon. Level up. Find the stairs.', 150, TEXT.small, '#ccc');
   buttons(g, 'title');

@@ -38,7 +38,7 @@ await s.key('Escape');
 for (let i = 0; i < 3; i++) await s.key('ArrowDown'); await s.key('Enter'); await s.shot('04-settings');
 await s.page.close();
 s = await open('?seed=7', { saved: false }); await s.shot('01b-title-fresh'); await s.page.close();
-s = await open('?play&seed=7&shake=0', { saved: false });
+s = await open('?play&unlock=all&seed=7&shake=0', { saved: false });
 await s.shot('05-hud-first-run');
 await s.key('Escape'); await s.shot('06-pause'); await s.key('Escape');
 await s.page.evaluate(async () => {
@@ -68,6 +68,6 @@ await s.page.evaluate(() => { const g = __dungey.game; g.hp = 0; g.state = 'dead
 await s.t(10); await s.shot('11-death');
 await s.page.evaluate(() => { __dungey.game.debug = true; }); await s.t(2);
 await s.page.close();
-s = await open('?play&seed=7&debug', { saved: false }); await s.t(5); await s.shot('12-debug-hud'); await s.page.close();
+s = await open('?play&unlock=all&seed=7&debug', { saved: false }); await s.t(5); await s.shot('12-debug-hud'); await s.page.close();
 console.log('screens in', out, '| console problems:', problems.length, problems.slice(0, 5));
 await browser.close();
