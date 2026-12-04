@@ -20,7 +20,7 @@ Dungey is a browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no 
 ```bash
 python3 -m http.server 8080   # dev build, open http://localhost:8080 (ES modules need a server, file:// fails)
 npm install                   # once, installs esbuild (dev dependency only)
-npm test                      # 390 tests (389 pass, 1 old skip), no browser needed, about 25 s
+npm test                      # 391 tests (390 pass, 1 old skip), no browser needed, about 25 s
 npm run build                 # src/ -> dist/ (one minified game.js, index.html, style.css)
 npm run package               # build, audit, write release/dungey-<version>.zip
 npm run release               # the gate: tests, package, bundle smoke, iframe harness, 3-minute soak

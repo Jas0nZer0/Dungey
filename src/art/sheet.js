@@ -3,7 +3,7 @@
 // per thing from a single source. Pure of the DOM except the injected `makeCanvas(w, h)`, so tests
 // pass a fake canvas and Node can build the atlas without a browser.
 import {
-  PALETTE, SCALE, SPRITE_SIZE, THEMES, CREATURE_SHADOW,
+  PALETTE, SCALE, SPRITE_SIZE, THEMES, CREATURE_SHADOW, PLAYER_LOOK,
 } from '../art.config.js';
 import { VIEW_W, VIEW_H } from '../config.js';
 import {
@@ -214,6 +214,12 @@ function vignetteCanvas(makeCanvas, rgb) {
 
 export const SHEETS_KEPT = 2;
 
+// Entries drawn in PLAYER_LOOK's colours on every sheet: the player and the mage kept for a character
+// select (every pose, flash and facing), the player's shots (bolt, scatter pellet, lance, orbit blade)
+// and the reticle.
+export const PLAYER_KEYS = /^(player:|mage:|bolt:|pellet:|lance:|blade:|cursor:)/;
+const colorsFor = (key, colors) => (PLAYER_KEYS.test(key) ? paletteOf(PLAYER_LOOK) : colors);
+
 // The atlas cache. `sheet(themeId)` builds on first use; only the current and the last theme stay in
 // memory (a floor change builds the next one while the screen is black).
 export function createArt({ makeCanvas }) {
@@ -230,7 +236,7 @@ export function createArt({ makeCanvas }) {
     const img = ctx.createImageData(lay.width, lay.height);
     for (const e of list) {
       const r = lay.rects[e.key];
-      stamp(img.data, lay.width, e, r.x, r.y, colors);
+      stamp(img.data, lay.width, e, r.x, r.y, colorsFor(e.key, colors));
     }
     ctx.putImageData(img, 0, 0);
     const hatchCanvas = makeCanvas(16, 16);
@@ -274,7 +280,7 @@ export function createArt({ makeCanvas }) {
       const buf = new Uint8ClampedArray(lay.width * lay.height * 4);
       for (const e of entries(THEMES[theme].props, tileSetOf(theme))) {
         const r = lay.rects[e.key];
-        stamp(buf, lay.width, e, r.x, r.y, colors);
+        stamp(buf, lay.width, e, r.x, r.y, colorsFor(e.key, colors));
       }
       return { data: buf, width: lay.width, height: lay.height };
     },

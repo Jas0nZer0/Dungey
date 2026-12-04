@@ -772,10 +772,14 @@ Status: done (the look and sound check needs a person)
   spore and root decals; 10 prop kinds (2 wooden, 5 animated); E minor pentatonic at 104 bpm, airy pads, wooden knocks.
 - [x] Clutter tests (set size, wooden and free kinds, half animated, no matching touching sprites over 200 seeds and
   dense shapes, rows join, 4 differing variants, frames move) now run over every drawn set.
-- [x] Keep and Crypt are pixel-identical to T2 (SHA-1 `bd7e1c43...` and `62052e92...`, 1024x658, pinned in
-  `tests/art.test.mjs`); their music is unchanged. The atlas layout and keys are shared by every theme (tested).
+- [x] Keep is pixel-identical to T2 (SHA-1 `bd7e1c43...`); Crypt differs from T2 (`62052e92...`) only inside the
+  player, mage, player-shot and reticle rectangles (now `b5db2c88...`, checked rect by rect), both 1024x658 and
+  pinned in `tests/art.test.mjs`; their music is unchanged.
+- [x] Owner follow-up (2026-12-04): the player, the player's shots (bolt, scatter, lance, orbit blades) and the reticle
+  look the same on every floor: always drawn in the Keep colours (`PLAYER_LOOK`), pixel-identical on all seven
+  sheets and readable on every theme's floor (`tests/art.test.mjs`, "the player, the player's shots and the reticle"). The atlas layout and keys are shared by every theme (tested).
 - [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff. `npm test` green after
-  every commit (389 pass, 1 old skip). Chromium walk of floors 1 to 5: no console errors, the right theme on each floor.
+  every commit (390 pass, 1 old skip). Chromium walk of floors 1 to 5: no console errors, the right theme on each floor.
 - [ ] `needs human`: look and sound (`?play&seed=1&theme=sunken|caverns`; `node scripts/art-scene.mjs <dir>` and
   `node scripts/art-props.mjs <dir>` draw them without a browser).
 
@@ -789,10 +793,12 @@ layer over the fill, chars s/d/l/h on the fSeam/fDark/fLite/fHi tokens), its own
 cached per pair; `tileSetOf(theme)`. **Palette:** 13 new tokens in both base sets with alpha 00 (`pud1 pud2 alg1 alg2
 drp brn1 brn2` for Sunken, `gcap1 gcap2 gstem spore root1 root2` for Caverns), set only by those themes. Each theme
 overrides floor, wall, rim, material (wood, stone, iron, leaf, ooze, cap, flame), stairs, glow and map tokens, plus
-the creature ramps, skin and hair: the "themes differ" test compares creature sprites, and the player is mostly
-skin, hair and outline, so a theme's light tints them too. Sunken turns the Keep ramps about 20 degrees cooler (the
-player to teal); Caverns lifts and saturates the Crypt ramps. The creature values were made by a hue/saturation/
-lightness shift of the base ramps and pasted as literals. Caverns wall tops are lighter than its near-black floor (the
+the enemy ramps (never the player's). Sunken turns the Keep ramps about 20 to 45 degrees cooler; Caverns lifts and
+saturates the Crypt ramps. The values were made by a hue/saturation/lightness shift of the base ramps and pasted as
+literals. **Player look:** `PLAYER_LOOK` = 'keep' in `src/art.config.js`; `PLAYER_KEYS` in `src/art/sheet.js`
+(`player:`, `mage:`, `bolt:`, `pellet:`, `lance:`, `blade:`, `cursor:`) are stamped with that theme's palette on every
+sheet, whatever the floor. The "themes differ" test compares chaser, shooter, boss and summoner sprites (not the
+player). Enemy shots (`ebolt`), XP orbs, telegraphs and the HUD still follow the theme. Caverns wall tops are lighter than its near-black floor (the
 rock catches the glow, the floor is the pit): the wall test needs 25 luminance between them and a near-black floor
 leaves no room below. Vignettes: sunken 0.3 teal, caverns 0.6. **Props** (`src/art/props.js`): `PROP_SETS.sunken` =
 crate (wood), pier (wood, row), well (liquid), kelp (plant), statue, pillar, chains (hanging), clams (liquid), coral
@@ -807,8 +813,8 @@ data", "T3 own patterns", "T3: Keep and Crypt ... SHA-1"; `tests/audio.test.mjs`
 note in D Dorian / E minor pentatonic) and "T3: ... echo"; the clutter and art tests that listed keep and crypt now
 take every theme without `standIn`. **For T4 and T5:** add a tile set (a floor function, decals, a face function and
 its decor) to `TILE_SETS` and `tileEntries`, new decal tokens with alpha 00 in both base sets, `PROP_SETS.<id>`, a
-`MUSIC` entry, then `tiles`, `props`, `music` and colours in `THEMES` and drop `standIn`. If a pair fails the
-"themes differ" test on creatures, tint skin and hair as well as the ramps. Known: the coral's green variant reads
+`MUSIC` entry, then `tiles`, `props`, `music` and colours in `THEMES` and drop `standIn`. Never tint the player: a
+new theme's creature overrides cover the enemy ramps only. Known: the coral's green variant reads
 close to kelp, the puffball is small, and Caverns floor detail is faint at 1x; judge in play.
 
 ### T4. Ember Forge and The Abyss

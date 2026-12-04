@@ -195,7 +195,8 @@ test('the atlas layout has no overlapping or out-of-bounds rectangles and is sma
   assert.ok(lay.width * lay.height * 4 < 3 * 1024 * 1024);
 });
 
-// Themes with art of their own (not `standIn`) must differ from each other on every pair.
+// Themes with art of their own (not `standIn`) must differ from each other on every pair. The player,
+// their shots and the reticle are the exception: they never change (the PLAYER_LOOK test below).
 const drawnThemes = Object.keys(A.THEMES).filter((id) => !A.THEMES[id].standIn);
 test('themes with their own art actually differ: the palette distance on floor, wall, props and creatures is large', () => {
   assert.ok(drawnThemes.includes('keep') && drawnThemes.includes('crypt'));
@@ -221,8 +222,34 @@ function themePair(art, ta, tb) {
   };
   for (const key of ['tile:floor0', 'tile:floor9', 'tile:wallFace0_0', 'tile:wallFace3_1']) assert.ok(dist(key) > 25, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
   for (const key of ['tile:prop0_0_0', 'tile:prop1_0_0', 'tile:prop4_1_0', 'tile:prop7_2_0']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
-  for (const key of ['chaser:walk0', 'player:walk0', 'boss:walk0', 'summoner:walk0']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['chaser:walk0', 'shooter:walk0', 'boss:walk0', 'summoner:walk0']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
 }
+
+test('the player, the player\'s shots and the reticle are pixel-identical on every floor and readable on each floor', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const keys = Object.keys(art.layout.rects).filter((k) => Sheet.PLAYER_KEYS.test(k));
+  for (const want of ['player:walk0', 'player:idle1:Lf', 'bolt:0', 'pellet:1', 'lance:0', 'blade:3', 'cursor:0', 'mage:walk0']) assert.ok(keys.includes(want), `${want} is a fixed key`);
+  assert.ok(!keys.some((k) => /^(chaser|ebolt|orb|tile|icon)/.test(k)), 'enemies, their shots, pickups and tiles still follow the theme');
+  const px = Object.fromEntries(Object.keys(A.THEMES).map((id) => [id, art.rawPixels(id)]));
+  const rectOf = (p, key) => { const r = art.layout.rects[key]; const o = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const i = (y * p.width + x) * 4; o.push(p.data[i], p.data[i + 1], p.data[i + 2], p.data[i + 3]); } return o; };
+  for (const key of keys) {
+    const ref = rectOf(px[A.PLAYER_LOOK], key).join();
+    for (const id of Object.keys(A.THEMES)) assert.equal(rectOf(px[id], key).join(), ref, `${id}: ${key} looks as on floor 1`);
+  }
+  // readable on every floor: as the enemy rule, most fill pixels contrast with the floor and part is lighter
+  const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  for (const id of Object.keys(A.THEMES)) {
+    const opaque = (key) => { const a = rectOf(px[id], key); const o = []; for (let i = 0; i < a.length; i += 4) if (a[i + 3] === 255) o.push([a[i], a[i + 1], a[i + 2]]); return o; };
+    const fp = opaque('tile:floor5');
+    const floorRgb = [0, 1, 2].map((k) => fp.reduce((s, c) => s + c[k], 0) / fp.length);
+    const floor = lum(floorRgb);
+    const ink = Sheet.paletteOf(A.PLAYER_LOOK).ink;
+    const p = opaque('player:walk0').filter((c) => !(c[0] === ink[0] && c[1] === ink[1] && c[2] === ink[2]));
+    const contrast = p.filter((c) => Math.hypot(c[0] - floorRgb[0], c[1] - floorRgb[1], c[2] - floorRgb[2]) >= 45).length / p.length;
+    const bright = p.filter((c) => lum(c) >= floor + 25).length / p.length;
+    assert.ok(contrast >= 0.5 && bright >= 0.2, `${id}: player contrast ${contrast.toFixed(2)}, lighter ${bright.toFixed(2)}`);
+  }
+});
 
 test('the five enemies keep distinct hues and stay readable on the floor of every theme', () => {
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
@@ -472,12 +499,12 @@ test('T3 own patterns: the sunken and caverns floor, decal and wall-face grids d
   for (const set of D.TILE_SETS) assert.deepEqual(Object.keys(sets[set]), Object.keys(sets.classic), `${set} fills the same keys`);
 });
 
-test('T3: Keep and Crypt sheets are pixel-identical to T2 (SHA-1 of the raw atlas)', async () => {
+test('T3: the Keep sheet is pixel-identical to T2; Crypt differs only where the player, shots and reticle now wear the Keep look (SHA-1)', async () => {
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
   assert.equal(sha('keep'), 'bd7e1c43dbbe29f911ec03e9ff8c46e0a69b7f3e');
-  assert.equal(sha('crypt'), '62052e923ed595dd2b2fb8f42e6629aba385dc3b');
+  assert.equal(sha('crypt'), 'b5db2c882ae598e721a2657252974a8700b79826'); // T2's 62052e92... with the player, mage, shots and reticle in the Keep look
 });
 
 // ---------- placeholders ----------
