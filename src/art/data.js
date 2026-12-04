@@ -529,13 +529,14 @@ const IC = {
   r: 'uiRed', R: 'uiRed2', d: 'uiRed0', b: 'uiBlue', B: 'uiBlue2', e: 'uiBlue0', y: 'uiGold', Y: 'uiGold2', z: 'uiGold0',
   n: 'uiGreen', N: 'uiGreen2', g: 'uiGreen0', p: 'uiPurple', P: 'uiPurple2', h: 'uiPurple0',
 };
-export const HUD_ICONS = ['heart', 'heartEmpty', 'clock', 'skull', 'coin', 'stairs'];
+export const HUD_ICONS = ['heart', 'heartEmpty', 'clock', 'skull', 'coin', 'stairs', 'ember'];
 export const ICONS = {
   heart: ['.oo.oo..', 'oRRorro.', 'oRrrrdo.', 'orrrrdo.', '.orrdo..', '..odo...', '...o....', '........'],
   heartEmpty: ['.oo.oo..', 'o11o11o.', 'o1kkk1o.', 'o1kkk1o.', '.o1k1o..', '..o1o...', '...o....', '........'],
   clock: ['..oooo..', '.o3333o.', 'o33o332o', 'o33oo32o', 'o333332o', '.o2222o.', '..oooo..', '........'],
   skull: ['..oooo..', '.o3333o.', 'o333332o', 'o3kk3kko', 'o3kk3kko', '.o3332o.', '.o2o2oo.', '..oooo..'],
   coin: ['..oooo..', '.oYYyyo.', 'oYyzyyzo', 'oYyzyyzo', 'oyyzyyzo', '.oyyzzo.', '..oooo..', '........'],
+  ember: ['...oo...', '..oYo...', '..oYyo..', '.oyYyro.', '.oyYYro.', 'oryYYyro', 'oRryyrRo', '.oooooo.'],
   stairs: ['ooo.....', 'o3ooo...', 'o233ooo.', 'o22233oo', 'o222223o', 'o111111o', 'oooooooo', '........'],
   w_bolt: ['............', '........ooo.', '.......oYwYo', '......oyYYYo', '.....oyyYyo.', '....ozyyoo..', '...ozyo.....', '..ozzo......', '.ozo........', '.oo.........', '............', '............'],
   w_scatter: ['........ooo.', '......zoYwYo', '....zz.oyyyo', '..zz....ooo.', '.z......ooo.', 'zzzzzzzoYwYo', '.z.....oyyyo', '..zz....ooo.', '....zz..ooo.', '......zoYwYo', '.......oyyyo', '........ooo.'],

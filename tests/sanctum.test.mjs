@@ -381,3 +381,12 @@ test('MAP unlocks the corner map and Tab; without it Tab does nothing', () => {
   ui.mapOpen = false;
   assert.match(read('src/render.js'), /game\.state === 'playing' && game\.rules\.map\) minimap\.draw/);
 });
+
+test('HUD: level bar bottom centre at 3x the old width with Level N above; build in a left-middle column; embers have an icon', () => {
+  assert.equal(R.LEVEL_BAR.w, 480);
+  assert.ok(R.LEVEL_BAR.h > 8);
+  const src = read('src/render.js');
+  assert.match(src, /txt\(`Level \$\{build\.level\}`, VIEW_W \/ 2, y - 8\)/);
+  assert.match(src, /blit\('icon:ember:2'/);
+  assert.match(src, /const top = Math\.round\(VIEW_H \/ 2 - \(rows \* BUILD_COL\.step\) \/ 2\)/);
+});

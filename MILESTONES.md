@@ -582,6 +582,19 @@ test that required the unbundled copy now requires the bundle.
 
 `npm test`: 368 (367 pass, 1 older skip).
 
+**Revision 8 (owner): gameplay gates and a new HUD.**
+- *Tooltip:* the cost is red when the bank cannot pay it (the status line carries the node state).
+- *XP by touch:* XP is collected only by touching it (`XP.orb.pickupRadius` 16 px, was 26). Pull comes from MAGNET, now live: 140 px at rank 1, 210 px at rank 2 (`MAGNET` in `meta.config.js`, `rules.pullRadius`).
+- *Map:* there is no map until the new MAP node is bought. It is in Depths at (400, -80): 15 embers, no needs, live. Without it there is no corner map, and Tab does nothing (`rules.map`). The first-run hint no longer mentions Tab, and the how-to row reads "Map (once you buy MAP)". MAP is node 43, added to the design doc as well.
+- `FULL` (tests, `?unlock=all`) keeps the 0.1.1 shape: map on, 140 px pull.
+- *HUD:*
+  - The XP bar is bottom centre (`LEVEL_BAR`: 480x14), with "Level N" above it, a two-tone violet fill, a shimmer sweeping along the filled part, a pulsing glow and sparks at the tip.
+  - The boss bar moved to the top centre, under the timer.
+  - Weapons and upgrades sit in a left-middle column (`BUILD_COL`, 10 per column), with synergies under it.
+  - The embers have a new 8x8 `ember` icon and sit at the top right; "Floor N" sits to their left once floors are unlocked.
+
+`npm test`: 371 (370 pass, 1 older skip).
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).

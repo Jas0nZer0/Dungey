@@ -490,7 +490,7 @@ function drawBossBar() {
   if (!b) return;
   const w = 360;
   const x = (VIEW_W - w) / 2;
-  const y = VIEW_H - 34;
+  const y = 88; // top centre, under the timer (the level bar has the bottom)
   fill('rgba(0,0,0,0.6)');
   ctx.fillRect(x - 3, y - 3, w + 6, 20);
   fill(b.phase === 2 ? '#d83a3a' : '#e0b030');
@@ -565,37 +565,72 @@ const EMBER_COLOR = '#ffb347';
 
 const rgba = (c, a = c[3] / 255) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
-// Level, XP bar and the build, bottom left: weapon and upgrade icons with their stack counts.
-function drawBuildHud() {
+// The XP bar, bottom centre (owner, 0.2.0): three times the old width, with "Level N" above it, a
+// two-tone violet fill, a shimmer that sweeps along the filled part, a soft pulse and sparks at its tip.
+export const LEVEL_BAR = { w: 480, h: 14, bottom: 16 };
+function drawLevelBar() {
   const need = xpForLevel(build.level);
-  const w = 160;
-  fill('rgba(0,0,0,0.5)');
-  ctx.fillRect(12, VIEW_H - 22, w, 8);
-  fill('#7fd36b');
-  ctx.fillRect(12, VIEW_H - 22, Math.min(w, (build.xp / need) * w), 8);
-  fill('#fff');
-  TXT.size = TEXT.body;
-  txt(`Lv ${build.level}`, 12 + w + 8, VIEW_H - 13);
-  let x = 12;
-  let y = VIEW_H - 52;
-  const icon = (key, count) => { // 12x12 icons drawn at x2 (24 px)
-    if (x > 520) { x = 12; y -= 28; }
-    blit(`icon:${key}:2`, x, y);
-    x += 26;
-    if (count > 1) {
-      TXT.size = TEXT.small;
-      fill('#fff');
-      txt(`x${count}`, x - 3, y + 22);
-      x += 30;
+  const { w, h } = LEVEL_BAR;
+  const x = Math.round((VIEW_W - w) / 2);
+  const y = VIEW_H - LEVEL_BAR.bottom - h;
+  const f = Math.round(Math.min(w, (build.xp / need) * w));
+  fill('rgba(12,6,28,0.8)');
+  ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+  const pulse = 0.5 + 0.5 * Math.sin(T * 3);
+  if (f > 0) {
+    fill(`rgba(160,130,255,${(0.12 + 0.12 * pulse).toFixed(3)})`); // the glow round the filled part
+    ctx.fillRect(x - 3, y - 3, f + 6, h + 6);
+    fill('#6a4ce0');
+    ctx.fillRect(x, y, f, h);
+    fill('#9c84ff');
+    ctx.fillRect(x, y, f, Math.round(h / 2));
+    fill('#d6ccff');
+    ctx.fillRect(x, y, f, 2);
+    const band = 40; // the shimmer, clipped to the filled part
+    const sx = x + ((T * 140) % (w + band)) - band;
+    const s0 = Math.max(x, sx);
+    const s1 = Math.min(x + f, sx + band);
+    if (s1 > s0) { fill('rgba(255,255,255,0.28)'); ctx.fillRect(s0, y, s1 - s0, h); }
+    for (let i = 0; i < 4; i++) { // sparks rising off the tip
+      const p = (T * 1.6 + i / 4) % 1;
+      const px = x + f - 2 + Math.round(Math.sin((T + i) * 7) * 4);
+      const py = y + h / 2 - Math.round(p * 16);
+      fill(i % 2 ? '#fff3c4' : '#c8b8ff');
+      ctx.globalAlpha = 1 - p;
+      ctx.fillRect(px, py, 2, 2);
     }
-  };
-  for (const id of build.weapons) icon(`w_${id}`, 1);
-  for (const [id, n] of Object.entries(build.upgrades)) icon(`u_${id}`, n);
+    ctx.globalAlpha = 1;
+  }
+  ctx.strokeStyle = `rgba(190,170,255,${(0.6 + 0.3 * pulse).toFixed(3)})`;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5);
+  TXT.size = TEXT.body;
+  TXT.align = 'center';
+  fill('#e8e0ff');
+  txt(`Level ${build.level}`, VIEW_W / 2, y - 8);
+  TXT.align = 'left';
+}
+
+// The build, left middle (owner, 0.2.0): weapon and upgrade icons in a column centred on the screen's
+// height, a second column when it is full, then the active synergies under it.
+export const BUILD_COL = { x: 12, w: 72, step: 28, max: 10 };
+function drawBuildHud() {
+  drawLevelBar();
+  const items = [...build.weapons.map((id) => [`w_${id}`, 1]), ...Object.entries(build.upgrades).map(([id, n]) => [`u_${id}`, n])];
+  const rows = Math.min(BUILD_COL.max, items.length);
+  const top = Math.round(VIEW_H / 2 - (rows * BUILD_COL.step) / 2);
+  TXT.size = TEXT.small;
+  TXT.align = 'left';
+  items.forEach(([key, count], i) => { // 12x12 icons drawn at x2 (24 px)
+    const x = BUILD_COL.x + Math.floor(i / BUILD_COL.max) * BUILD_COL.w;
+    const y = top + (i % BUILD_COL.max) * BUILD_COL.step;
+    blit(`icon:${key}:2`, x, y);
+    if (count > 1) { fill('#fff'); txt(`x${count}`, x + 28, y + 18); }
+  });
   if (build.active.length) {
-    TXT.size = TEXT.small;
     fill('#7fd36b');
-    const lines = wrapPx(`Synergy: ${build.active.map((id) => SYNERGIES.find((sy) => sy.id === id).name).join(', ')}`, 640, fontScale(TXT.size));
-    lines.forEach((l, n) => txt(l, 12, y - 10 - (lines.length - 1 - n) * 18));
+    const lines = wrapPx(`Synergy: ${build.active.map((id) => SYNERGIES.find((sy) => sy.id === id).name).join(', ')}`, 200, fontScale(TXT.size));
+    lines.forEach((l, n) => txt(l, BUILD_COL.x, top + rows * BUILD_COL.step + 14 + n * 18));
   }
   TXT.size = TEXT.body;
 }
@@ -690,13 +725,17 @@ function drawHud(colors) {
   fill(text);
   blit('icon:skull:2', 12, row);
   txt(String(game.kills), 34, row + 13);
-  fill(EMBER_COLOR);
-  txt(`Embers ${Math.floor(game.embers)}`, 100, row + 13);
-  fill(text);
+  // Top right: the run's embers with their icon, then the floor (once floors are unlocked) to its left.
   TXT.align = 'right';
+  const emberText = String(Math.floor(game.embers));
+  fill(EMBER_COLOR);
+  txt(emberText, VIEW_W - 12, 22);
+  const ex = VIEW_W - 12 - measureText(emberText, 2) - 6 - 16;
+  blit('icon:ember:2', ex, 8);
+  fill(text);
   if (floorsShown(store.data.ranks)) {
-    blit('icon:stairs:2', VIEW_W - 12 - 16, 8);
-    txt(`Floor ${game.floor}`, VIEW_W - 36, 22);
+    txt(`Floor ${game.floor}`, ex - 16, 22);
+    blit('icon:stairs:2', ex - 16 - measureText(`Floor ${game.floor}`, 2) - 6 - 16, 8);
   }
   // Hidden when the run timer ends before the boss would appear (short runs before P4's lairs).
   const bossTooLate = !game.rules.overtime && !game.boss && !game.bossDefeated && bossTimeLeft() >= timeLeft();
