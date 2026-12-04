@@ -13,6 +13,7 @@ export const GAME_KEYS = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd',
   'r', 'Enter', // restart after death
   '1', '2', '3', // pick a card on the level-up screen
+  'q', 'e', // Sanctum: previous and next tab
   'm', // mute toggle (handled by ui.js onKeyDown so it also works while paused)
   'Tab', // full-map overlay (ui.js onKeyDown); listed so the browser does not move focus
   'f', // fullscreen (ui.js onKeyDown)

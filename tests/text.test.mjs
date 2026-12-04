@@ -75,7 +75,7 @@ test('render: no string is asked for below the minimum scale on any screen', () 
   R.textScaleAsked(true);
   const draw = () => R.render(loop.isPaused());
   const { ui } = UI;
-  for (const screen of ['title', 'howto', 'settings', 'history']) { ui.screen = screen; draw(); }
+  for (const screen of ['title', 'howto', 'settings', 'history', 'sanctum']) { ui.screen = screen; draw(); }
   ui.screen = null; ui.from = 'pause'; ui.screen = 'howto'; draw(); ui.screen = null;
   draw(); // the run: HUD
   G.game.debug = true; draw(); G.game.debug = false;
@@ -155,6 +155,87 @@ test('overflow: pause, how to play, settings, history (20 rows), hint and map ca
   }
   const hint = record(); Menus.drawHint(hint.g); check('hint', hint.calls);
   const cap = record(); Menus.drawMapCaptions(cap.g, { x: 112, y: 28, w: 736, h: 480 }); check('map captions', cap.calls);
+});
+
+test('overflow: the Sanctum, every tab and every node in the tooltip, worst-case numbers, no overlap', async () => {
+  const SL = await import('../src/sanctumLayout.js');
+  const { BRANCHES, TREE } = await import('../src/tree.config.js');
+  const { ui } = UI;
+  const states = [
+    { ranks: {}, embers: 0, banked: 0 },
+    { ranks: Object.fromEntries(TREE.map((n) => [n.id, n.costs.length - 1])), embers: 99999999, banked: 99999999 }, // one short of max everywhere
+    { ranks: Object.fromEntries(TREE.map((n) => [n.id, n.costs.length])), embers: 99999999, banked: 5 }, // everything maxed
+  ];
+  const realNotice = S.store.notice;
+  try {
+    for (const [si, st] of states.entries()) {
+      for (const blocked of [false, true]) {
+        S.store.notice = () => (blocked ? 'Saving is off here: scores and settings last for this session only.' : '');
+        S.store.clear();
+        Object.assign(S.store.data, { ranks: st.ranks, embers: st.embers });
+        ui.banked = st.banked;
+        ui.sanctumFrom = 'run';
+        for (let t = 0; t < BRANCHES.length; t++) {
+          ui.tab = t;
+          const rects = SL.sanctumRects(t);
+          for (const n of TREE.filter((x) => x.branch === BRANCHES[t].id)) {
+            ui.focus = n.id;
+            for (const sel of [0, rects.findIndex((r) => r.id === n.id)]) {
+              ui.sel = sel;
+              const { g, calls } = record();
+              Menus.drawSanctum(g);
+              const name = `sanctum state ${si}${blocked ? ' blocked' : ''} ${BRANCHES[t].id}/${n.id}`;
+              check(name, calls);
+              const inside = (c, r) => c.left >= r.x && c.right <= r.x + r.w && c.top >= r.y && c.bottom <= r.y + r.h;
+              for (const c of calls) {
+                for (const r of rects) {
+                  const rr = { left: r.x, right: r.x + r.w, top: r.y, bottom: r.y + r.h };
+                  if (!overlap(c, rr)) continue;
+                  // text on a box must be that box's own text, fully inside it
+                  assert.ok(inside(c, r), `${name}: "${c.text}" crosses the edge of ${r.id}`);
+                  if (r.kind !== 'node') assert.equal(c.text, r.label, `${name}: "${c.text}" sits on ${r.id}`);
+                }
+                const tip = { x: SL.TIP.x, y: SL.TIP.y, w: SL.TIP.w, h: SL.TIP.h };
+                const tr = { left: tip.x, right: tip.x + tip.w, top: tip.y, bottom: tip.y + tip.h };
+                if (overlap(c, tr)) assert.ok(inside(c, { ...tip, x: tip.x + 8, w: tip.w - 16 - 6 }), `${name}: "${c.text}" leaves the tooltip (6 px kept for the slant)`);
+              }
+            }
+          }
+        }
+      }
+    }
+  } finally {
+    S.store.notice = realNotice;
+    S.store.clear();
+    ui.tab = 0;
+  }
+});
+
+test('the Sanctum layout: tabs, nodes, tooltip and buttons do not overlap and stay on screen', async () => {
+  const SL = await import('../src/sanctumLayout.js');
+  const { BRANCHES } = await import('../src/tree.config.js');
+  for (let t = 0; t < BRANCHES.length; t++) {
+    const rects = SL.sanctumRects(t);
+    const boxes = [...rects, { id: 'tooltip', ...SL.TIP }];
+    for (const r of boxes) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 960 && r.y + r.h <= 540, `${r.id} on screen`);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]; const b = boxes[j];
+      assert.ok(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), `${BRANCHES[t].id}: ${a.id} overlaps ${b.id}`);
+    }
+    rects.forEach((r, i) => assert.equal(SL.sanctumItemAt(t, r.x + r.w / 2, r.y + r.h / 2), i));
+    assert.equal(SL.sanctumItemAt(t, 1, 1), -1);
+    // every rectangle is reachable from New run with the arrow keys
+    const seen = new Set();
+    const queue = [rects.findIndex((r) => r.id === 'newrun')];
+    while (queue.length) {
+      const i = queue.pop();
+      if (seen.has(i)) continue;
+      seen.add(i);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) queue.push(SL.moveSel(rects, i, dx, dy));
+    }
+    assert.equal(seen.size, rects.length, `${BRANCHES[t].id}: every item reachable by keyboard`);
+  }
+  assert.ok(SL.SANCTUM_HINT_Y + 2 <= 540 && SL.SANCTUM_HINT_Y - 14 > SL.sanctumRects(0).at(-1).y + 40, 'the hint line sits under the buttons');
 });
 
 test('overflow: every pick card (all weapons and upgrades, worst synergy lines) fits inside its card', () => {

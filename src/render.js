@@ -34,7 +34,7 @@ import { createMinimap } from './minimap.js';
 import { ui, context } from './ui.js';
 import { store } from './storage.js';
 import {
-  drawTitle, drawPause, drawHowto, drawSettings, drawHistory, drawHint, drawMapCaptions,
+  drawTitle, drawPause, drawHowto, drawSettings, drawHistory, drawSanctum, drawHint, drawMapCaptions,
 } from './menus.js';
 
 const canvas = document.getElementById('game');
@@ -426,7 +426,7 @@ function drawEnemyProjectiles() {
 // font size. Each distinct string (with its scale and colour) is rasterised once into a small
 // canvas and cached, so a frame draws one image per string. TXT holds the size, colour and
 // alignment the way ctx.font, ctx.fillStyle and ctx.textAlign did.
-const TXT = { size: 16, color: '#ffffff', align: 'left' };
+const TXT = { size: 16, color: '#ffffff', align: 'left', slant: false }; // slant: draw the next strings slanted (quips)
 const TEXT_CACHE_MAX = 400; // the clock and score make a new string every second or so; the oldest are dropped one at a time
 const textCache = new Map();
 export const textCacheSize = () => textCache.size; // tests
@@ -470,7 +470,14 @@ function txt(value, x, y) {
   let dx = x;
   if (TXT.align === 'center') dx = x - c.w / 2;
   else if (TXT.align === 'right') dx = x - c.w;
-  ctx.drawImage(c.canvas, Math.round(dx), Math.round(y - FONT_ASCENT * k));
+  const top = Math.round(y - FONT_ASCENT * k);
+  if (TXT.slant) { // slanted (the font has no italics): each native pixel row shifts right the higher it sits
+    const rows = c.canvas.height / k;
+    for (let r = 0; r < rows; r++) {
+      const shift = Math.round(((FONT_ASCENT - r) * k) / 3);
+      ctx.drawImage(c.canvas, 0, r * k, c.canvas.width, k, Math.round(dx) + shift, top + r * k, c.canvas.width, k);
+    }
+  } else ctx.drawImage(c.canvas, Math.round(dx), top);
   textCount++;
 }
 
@@ -824,6 +831,7 @@ export function render(paused) {
     if (ui.screen === 'title') drawTitle(gfx);
     else if (ui.screen === 'howto') drawHowto(gfx);
     else if (ui.screen === 'history') drawHistory(gfx);
+    else if (ui.screen === 'sanctum') drawSanctum(gfx);
     else drawSettings(gfx);
     drawCrosshair();
     if (typeof performance !== 'undefined') debugInfo.ms = debugInfo.ms * 0.9 + (performance.now() - t0) * 0.1;
@@ -885,7 +893,7 @@ export function render(paused) {
     TXT.size = TEXT.body;
     txt(`High score ${b.score}   Best time ${clock(b.time)}   Most kills ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
     fill('#fff');
-    txt('Press R or Enter to restart. Esc for the title.', VIEW_W / 2, VIEW_H / 2 + 158);
+    txt('R, Enter or a click: on to the Sanctum. Esc too.', VIEW_W / 2, VIEW_H / 2 + 158);
     drawCrosshair();
   }
 

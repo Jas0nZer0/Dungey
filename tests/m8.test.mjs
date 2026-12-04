@@ -424,7 +424,7 @@ test('how-to-play: every key it lists is in GAME_KEYS or handled by the global k
   }
   // the keys the real code reads: the pick screen and the restart keys in main.js, movement in entities.js
   assert.match(main, /k === '1' \|\| k === '2' \|\| k === '3'/);
-  assert.match(main, /presses\.includes\('r'\) \|\| presses\.includes\('Enter'\)/);
+  assert.match(main, /presses\.some\(\(k\) => k === 'r' \|\| k === 'Enter' \|\| k === ' '\)\) openSanctum\('run'\)/);
   const ent = read('src/entities.js');
   assert.match(ent, /axis\('a', 'd'\)/);
   assert.match(ent, /ArrowRight/);
@@ -569,16 +569,19 @@ test('Esc in settings or how-to-play opened from the pause menu returns to the p
   assert.equal(loop.isPaused(), false);
 });
 
-test('Esc on the death screen goes to the title with a fresh floor; R or Enter stays a restart (main.js)', () => {
+test('Esc on the death screen goes to the Sanctum (0.2.0), and Esc there to the title with a fresh floor', () => {
   reset();
   game.state = 'dead';
   const seed = game.seed;
+  assert.equal(UI.escape(), 'sanctum');
+  assert.equal(ui.screen, 'sanctum');
+  assert.equal(ui.runRecorded, true, 'the run was recorded on the way');
   assert.equal(UI.escape(), 'title');
   assert.equal(ui.screen, 'title');
   assert.equal(game.state, 'playing');
   assert.notEqual(game.seed, seed);
   assert.equal(loop.isPaused(), false);
-  assert.match(read('src/main.js'), /presses\.includes\('r'\) \|\| presses\.includes\('Enter'\)\) \{ startRun\(\); newRun\(\); \}/);
+  assert.match(read('src/main.js'), /openSanctum\('run'\)/);
 });
 
 test('a window blur never pauses on a menu or the death screen (main.js guard)', () => {
@@ -619,9 +622,13 @@ test('title menu: keyboard (arrows or W/S, Enter or Space) and mouse both reach 
   press('ArrowDown');
   assert.equal(ui.sel, 3);
   press('ArrowDown');
+  assert.equal(ui.sel, 4, 'Sanctum is the fifth button (0.2.0)');
+  press('ArrowDown');
   assert.equal(ui.sel, 0, 'wraps');
   press('w');
-  assert.equal(ui.sel, 3, 'W goes up (Run history was added as the third button in the cleanup, Settings is now the fourth)');
+  assert.equal(ui.sel, 4, 'W goes up and wraps to Sanctum');
+  press('w');
+  assert.equal(ui.sel, 3, 'Settings is the fourth button');
   press(' ');
   assert.equal(ui.screen, 'settings', 'Space selects');
   press('Escape'); // not a menu key: ignored by the menu, handled by onKeyDown

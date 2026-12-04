@@ -22,7 +22,7 @@ import { overtimeCue } from './overtime.js';
 import { store } from './storage.js';
 import { isFullscreen } from './fullscreen.js';
 import {
-  ui, initUi, resetRun, isModal, context, onKeyDown, sync, handleMenuInput, onDeath, newRun, tickHint, applySavedSettings,
+  ui, initUi, resetRun, isModal, context, onKeyDown, sync, handleMenuInput, onDeath, tickHint, applySavedSettings, openSanctum,
 } from './ui.js';
 
 const mark = (name) => { try { performance.mark(`dungey:${name}`); } catch (err) { /* marks are for profiling only */ } };
@@ -61,7 +61,9 @@ function update(dt) {
   const clicks = drainClicks(); // always drained, so a click made before a pick opens is not kept
   onDeath(); // saves the run once, the tick the player dies
   if (game.state === 'dead') {
-    if (presses.includes('r') || presses.includes('Enter')) { startRun(); newRun(); } // a restart rolls a new seed
+    // Every finished run goes to the Sanctum; its New run button (or R) starts the next one.
+    // Movement keys do not count, so a key tapped as the player dies cannot skip the summary.
+    if (clicks.length || presses.some((k) => k === 'r' || k === 'Enter' || k === ' ')) openSanctum('run');
     return;
   }
   if (game.pick) {

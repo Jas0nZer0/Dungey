@@ -50,7 +50,8 @@ key press or click.
 | Esc | Pause, or go back |
 | M | Mute |
 | F | Fullscreen |
-| R or Enter | New run after you die |
+| R or Enter | After a run: the Sanctum, then a new run |
+| Q and E | Sanctum: change tab |
 
 **Features**
 
@@ -102,7 +103,7 @@ not meant for phones or tablets.
 ## Controls text (for the page's own "controls" field, if the form has one)
 
 WASD or arrow keys: move. Mouse: aim, weapons fire on their own. Click a card or press 1 2 3: take a level-up card.
-Tab: map. Esc: pause or go back. M: mute. F: fullscreen. R or Enter: new run after you die.
+Tab: map. Esc: pause or go back. M: mute. F: fullscreen. R or Enter: after a run, the Sanctum, then a new run. Q and E: Sanctum tabs.
 
 ## Page settings
 

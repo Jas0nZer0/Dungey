@@ -331,7 +331,8 @@ results.visibility = {};
   await page.keyboard.up('d');
   const dead1 = await page.evaluate(() => ({ s: __dungey.game.state, paused: __dungey.isPaused(), time: __dungey.game.time }));
   check('death screen: blur and hide leave it as it was (no pause, still dead, restartable)', dead0.s === 'dead' && dead1.s === 'dead' && !dead1.paused, JSON.stringify({ dead0, dead1 }));
-  await page.keyboard.press('r'); await sleep(300);
+  await page.keyboard.press('r'); await sleep(200); // the end screen goes to the Sanctum (0.2.0)
+  await page.keyboard.press('r'); await sleep(300); // R there starts the new run
   const restarted = await page.evaluate(() => ({ s: __dungey.game.state, time: __dungey.game.time, px: __dungey.player.x }));
   await sleep(700);
   const moved = await page.evaluate(() => __dungey.player.x);

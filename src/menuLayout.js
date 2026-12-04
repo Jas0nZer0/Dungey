@@ -10,6 +10,7 @@ export const MENUS = {
     { id: 'howto', label: 'How to play', kind: 'button' },
     { id: 'history', label: 'Run history', kind: 'button' },
     { id: 'settings', label: 'Settings', kind: 'button' },
+    { id: 'sanctum', label: 'Sanctum', kind: 'button' }, // last, so the older menu paths keep their indexes
   ],
   pause: [
     { id: 'resume', label: 'Resume', kind: 'button' },
@@ -30,7 +31,7 @@ export const MENUS = {
   ],
 };
 
-const TOP = { title: 184, pause: 228, howto: 478, history: 488 };
+const TOP = { title: 164, pause: 228, howto: 478, history: 488 };
 const ROW_TOP = 112;
 const ROW_GAP = 44;
 export const TRACK = { x: 400, w: 300 };

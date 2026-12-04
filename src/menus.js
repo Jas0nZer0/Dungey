@@ -6,8 +6,13 @@ import { menuRects, TRACK } from './menuLayout.js';
 import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL, TEXT } from './ui.config.js';
 import { store } from './storage.js';
 import { ui, settingValue, currentNotice } from './ui.js';
+import { BRANCHES } from './tree.config.js';
+import {
+  sanctumRects, connectors, nodeLabels, tooltipLines, TIP, SANCTUM_HINT_Y,
+} from './sanctumLayout.js';
 
 const GOLD = '#ffd86b';
+const EMBER = '#ffb347';
 const TITLE_RUNS = 3; // the full list is on the Run history screen
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 
@@ -48,21 +53,21 @@ export function drawTitle(g) {
   g.fill('#aaa');
   g.txt(VERSION_LABEL, g.VIEW_W - 16, 28);
   g.TXT.align = 'left';
-  g.fill('#ffb347');
+  g.fill(EMBER);
   g.txt(`Embers ${store.data.embers}`, 16, 28);
   heading(g, 'DUNGEY', 120, TEXT.title, GOLD);
   heading(g, 'Survive the dungeon. Level up. Find the stairs.', 150, TEXT.small, '#ccc');
   buttons(g, 'title');
-  heading(g, 'Arrows or W and S to choose. Enter, Space or a click to select.', 412, TEXT.small, '#999');
+  heading(g, 'Arrows or W and S to choose. Enter, Space or a click to select.', 432, TEXT.small, '#999');
   const d = store.data;
   if (d.best.score > 0 || d.runs.length) {
-    heading(g, `High score ${d.best.score}    Best time ${clock(d.best.time)}    Most kills ${d.best.kills}`, 442, TEXT.small, '#fff');
+    heading(g, `High score ${d.best.score}    Best time ${clock(d.best.time)}    Most kills ${d.best.kills}`, 456, TEXT.small, '#fff');
     const rows = d.runs.slice(0, TITLE_RUNS);
     g.TXT.size = TEXT.small;
     g.TXT.align = 'center';
     g.fill('#bbb');
     rows.forEach((r, i) => {
-      g.txt(`${i + 1}.  Score ${r.score}   ${clock(r.time)}   ${r.kills} kills   floor ${r.floor}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 468 + i * 20);
+      g.txt(`${i + 1}.  Score ${r.score}   ${clock(r.time)}   ${r.kills} kills   floor ${r.floor}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 478 + i * 18);
     });
   }
   storageNotice(g, 536);
@@ -203,4 +208,92 @@ export function drawMapCaptions(g, rect) {
   g.TXT.size = TEXT.body;
   g.fill('#ccc');
   g.txt('Tab or Esc closes the map. The game keeps running.', g.VIEW_W / 2, rect.y + rect.h + 22);
+}
+
+// ---------- the Sanctum (skill tree) ----------
+// Colours per node state: the box's cost text, and the tooltip footer.
+const STATE_COLOR = {
+  available: GOLD, short: '#e07a6a', locked: '#8a8a96', soon: '#8a8a96', maxed: '#8fe08a',
+};
+const QUIP = '#a89cc4'; // muted lilac, drawn slanted
+
+// The focused node: the one under the selection, else the last node looked at on this tab.
+export function sanctumFocus(rects = sanctumRects(ui.tab)) {
+  const r = rects[ui.sel];
+  if (r?.kind === 'node') return r.id;
+  return rects.some((x) => x.id === ui.focus) ? ui.focus : rects.find((x) => x.kind === 'node')?.id;
+}
+
+export function drawSanctum(g) {
+  dim(g, 0.86);
+  const { ctx } = g;
+  const d = store.data;
+  const rects = sanctumRects(ui.tab);
+  const branch = BRANCHES[ui.tab].id;
+  heading(g, 'SANCTUM', 38, TEXT.heading, GOLD);
+  g.TXT.align = 'left';
+  g.TXT.size = TEXT.body;
+  g.fill(EMBER);
+  g.txt(`Embers ${d.embers}`, 28, 30);
+  if (ui.sanctumFrom === 'run' && ui.banked > 0) {
+    g.TXT.align = 'right';
+    g.fill('#ccc');
+    g.txt(`+${ui.banked} from that run`, g.VIEW_W - 28, 30);
+  }
+  // connectors behind the boxes
+  ctx.lineWidth = 2;
+  for (const c of connectors(branch, d.ranks)) {
+    ctx.strokeStyle = c.met ? GOLD : 'rgba(255,255,255,0.25)';
+    ctx.beginPath();
+    c.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+  }
+  const focus = sanctumFocus(rects);
+  rects.forEach((r, i) => {
+    const selected = i === ui.sel;
+    if (r.kind === 'button') { button(g, r, selected); return; }
+    if (r.kind === 'tab') {
+      const on = r.tab === ui.tab;
+      g.panel(r.x, r.y, r.w, r.h, on ? 'panel:1' : 'panel:0');
+      if (selected) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6); }
+      g.TXT.align = 'center';
+      g.TXT.size = TEXT.small;
+      g.fill(on || selected ? GOLD : '#bbb');
+      g.txt(r.label, r.x + r.w / 2, r.y + 21);
+      return;
+    }
+    const lab = nodeLabels(r.id, d.ranks, d.embers);
+    const dull = lab.state === 'locked' || lab.state === 'soon';
+    g.panel(r.x, r.y, r.w, r.h, lab.state === 'maxed' || selected ? 'panel:1' : 'panel:0');
+    if (dull) { g.fill('rgba(0,0,0,0.45)'); ctx.fillRect(r.x, r.y, r.w, r.h); }
+    if (selected || r.id === focus) {
+      ctx.strokeStyle = selected ? GOLD : 'rgba(255,216,107,0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
+    }
+    g.TXT.size = TEXT.small;
+    g.TXT.align = 'left';
+    g.fill(dull ? '#9a9aa6' : '#fff');
+    g.txt(r.label, r.x + 10, r.y + 20);
+    if (lab.rank) { g.fill('#cfd8ff'); g.txt(lab.rank, r.x + 10, r.y + 39); }
+    g.TXT.align = 'right';
+    g.fill(STATE_COLOR[lab.state]);
+    g.txt(lab.right, r.x + r.w - 10, r.y + 39);
+  });
+  // tooltip
+  g.panel(TIP.x, TIP.y, TIP.w, TIP.h, 'panel:0');
+  g.TXT.size = TEXT.body;
+  for (const l of tooltipLines(focus, d.ranks, d.embers)) {
+    g.TXT.align = l.align;
+    g.TXT.slant = !!l.slant;
+    g.fill({
+      name: GOLD, status: '#fff', effect: '#fff', quip: QUIP, footer: STATE_COLOR[l.state],
+    }[l.role]);
+    g.txt(l.text, l.x, l.y);
+  }
+  g.TXT.slant = false;
+  // When saving is blocked the notice takes the hint's line (purchases then last only this visit).
+  const n = store.notice();
+  if (n) heading(g, n, SANCTUM_HINT_Y, TEXT.small, EMBER);
+  else heading(g, 'Arrows move. Enter buys. Q and E change tab. R starts a run. Esc: title', SANCTUM_HINT_Y, TEXT.small, '#999');
 }

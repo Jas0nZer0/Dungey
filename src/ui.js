@@ -1,15 +1,18 @@
 // Menus, screen flow and onboarding state. No DOM import: the keyboard handler is given events, the
 // renderer reads `ui`, and tests drive both directly.
 //
-// Screens: `ui.screen` is null while a run is on screen, else 'title' | 'howto' | 'settings'.
+// Screens: `ui.screen` is null while a run is on screen, else 'title' | 'howto' | 'settings' | 'history'
+// | 'sanctum'. The Sanctum (skill tree) opens from the title, and every finished run goes there: the
+// end screen's keys and clicks all lead to it, and its New run button starts the next run.
 // The pause menu is not a screen of its own: it is what shows when the loop is paused during a run.
 //
 // ESC RULES (one place, `escape()` below). First match wins:
 //   1. settings or how-to-play open  -> go back (to the title, or to the pause menu if opened from it)
 //   2. title screen                  -> nothing
-//   3. full map open                 -> close the map only (it does not pause)
-//   4. dead                          -> back to the title
-//   5. otherwise (playing, pick, paused) -> toggle pause, as before
+//   3. Sanctum                       -> the title (with a fresh run behind it, using the new ranks)
+//   4. full map open                 -> close the map only (it does not pause)
+//   5. dead                          -> the Sanctum
+//   6. otherwise (playing, pick, paused) -> toggle pause, as before
 // So Esc from the map never pauses; Esc from settings opened in the pause menu returns to the pause
 // menu and a second Esc resumes. The pick screen pauses like any frame of play (the clock stops with
 // the loop, which is the existing pause, not a new one).
@@ -23,6 +26,9 @@ import { store } from './storage.js';
 import { setShakeScale, shake } from './shake.js';
 import { toggleFullscreen, isFullscreen, fullscreenMessage } from './fullscreen.js';
 import { menuRects, itemAt, sliderValue } from './menuLayout.js';
+import { sanctumRects, sanctumItemAt, moveSel } from './sanctumLayout.js';
+import { BRANCHES } from './tree.config.js';
+import { buy } from './tree.js';
 import { HINT } from './ui.config.js';
 import { mouse } from './input.js';
 import { player } from './entities.js';
@@ -31,7 +37,10 @@ import { updateCamera } from './camera.js';
 export const ui = {
   unlockAll: false, // ?unlock=all: every run uses the FULL rules (developers, soak and harness scripts)
   banked: 0, // embers the last finished run added to the bank (the end screen shows it)
-  screen: null, // null (a run) | 'title' | 'howto' | 'settings' | 'history'
+  screen: null, // null (a run) | 'title' | 'howto' | 'settings' | 'history' | 'sanctum'
+  tab: 0, // Sanctum: the branch on show (index into BRANCHES); kept between visits
+  focus: null, // Sanctum: the node the tooltip describes (the last node selected)
+  sanctumFrom: 'title', // 'title' | 'run' (opened from the end screen: shows what the run banked)
   from: 'title', // where how-to-play or settings was opened from: 'title' | 'pause'
   mapOpen: false,
   sel: 0, // selected item on the current menu
@@ -46,7 +55,7 @@ export const ui = {
 // Keys handled by `onKeyDown` below (main.js installs it), beside the ones input.js queues.
 export const GLOBAL_KEYS = ['Escape', 'm', 'f', 'Tab'];
 
-// Which menu is up: 'title' | 'howto' | 'settings' | 'history' | 'pause' | null.
+// Which menu is up: 'title' | 'howto' | 'settings' | 'history' | 'sanctum' | 'pause' | null.
 export function context() {
   if (ui.screen) return ui.screen;
   if (isPaused() && game.state === 'playing') return 'pause';
@@ -145,6 +154,36 @@ export function initUi({ skipTitle }) {
   if (skipTitle) { ui.screen = null; newRun(); } else { ui.screen = 'title'; ui.sel = 0; }
 }
 
+// The Sanctum. From the end screen (`from` 'run') the run is recorded first, so its embers are in the
+// bank even if Esc reached here before the update loop saw the death. The selection starts on New run,
+// so Enter, Enter (or R, R) from the end screen is a quick restart.
+export function openSanctum(from = 'title') {
+  if (from === 'run') onDeath();
+  setPaused(false);
+  ui.screen = 'sanctum';
+  ui.sanctumFrom = from;
+  ui.mapOpen = false;
+  ui.hint.active = false;
+  const rects = sanctumRects(ui.tab);
+  ui.sel = rects.findIndex((r) => r.id === 'newrun');
+  if (!rects.some((r) => r.id === ui.focus)) ui.focus = rects.find((r) => r.kind === 'node')?.id ?? null;
+}
+
+// New run from the Sanctum: a fresh seed and the rules from the ranks owned now.
+export function newRunFromSanctum() {
+  setPaused(false);
+  resetRun();
+  updateCamera(player);
+  startPlay();
+}
+
+function setTab(i) {
+  ui.tab = (i + BRANCHES.length) % BRANCHES.length;
+  const rects = sanctumRects(ui.tab);
+  ui.focus = rects.find((r) => r.kind === 'node')?.id ?? null;
+  ui.sel = rects.findIndex((r) => r.id === `tab:${BRANCHES[ui.tab].id}`);
+}
+
 function open(id) {
   ui.from = ui.screen === 'title' ? 'title' : 'pause';
   ui.screen = id;
@@ -174,8 +213,9 @@ export function onDeath() {
 export function escape() {
   if (ui.screen === 'howto' || ui.screen === 'settings' || ui.screen === 'history') { back(); return 'back'; }
   if (ui.screen === 'title') return 'none';
+  if (ui.screen === 'sanctum') { toTitle(); return 'title'; }
   if (ui.mapOpen) { ui.mapOpen = false; return 'map-closed'; }
-  if (game.state === 'dead') { toTitle(); return 'title'; }
+  if (game.state === 'dead') { openSanctum('run'); return 'sanctum'; }
   togglePause();
   return isPaused() ? 'paused' : 'resumed';
 }
@@ -215,10 +255,19 @@ function adjust(rect, dir) {
 }
 
 function activate(rect) {
+  if (rect.kind === 'tab') { audio.sfx('pickchoose'); setTab(rect.tab); return; }
+  if (rect.kind === 'node') { // buying: a chime when it works, a dull hit when it cannot
+    ui.focus = rect.id;
+    audio.sfx(buy(store, rect.id) ? 'levelup' : 'hit');
+    return;
+  }
   audio.sfx('pickchoose');
   switch (rect.id) {
     case 'play': startPlay(); break;
     case 'howto': case 'settings': case 'history': open(rect.id); break;
+    case 'sanctum': openSanctum('title'); break;
+    case 'newrun': newRunFromSanctum(); break;
+    case 'title': toTitle(); break;
     case 'back': back(); break;
     case 'resume': setPaused(false); break;
     case 'quit': // a run abandoned from the pause menu still banks its embers
@@ -240,6 +289,7 @@ let lastMy = -1;
 export function handleMenuInput(presses, clicks) {
   const ctx = context();
   if (!ctx) return false;
+  if (ctx === 'sanctum') return handleSanctumInput(presses, clicks);
   const rects = menuRects(ctx);
   ui.sel = Math.max(0, Math.min(rects.length - 1, ui.sel));
   if (mouse.x !== lastMx || mouse.y !== lastMy) { // hover moves the selection, only when the mouse moves
@@ -274,6 +324,39 @@ export function handleMenuInput(presses, clicks) {
   if (ui.drag) {
     if (mouse.down) { const r = rects.find((x) => x.id === ui.drag); if (r) setSetting(r.id, sliderValue(r, mouse.x)); }
     else ui.drag = null;
+  }
+  return true;
+}
+
+// The Sanctum's input: arrows (or WASD) move to the nearest item that way, Enter or Space activates
+// (a tab shows its branch, a node buys a rank, a button acts), Q and E change tab, R starts a run.
+// A hovered node is focused (the tooltip follows the mouse); a click acts like Enter.
+const DIRS = {
+  ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0],
+};
+function handleSanctumInput(presses, clicks) {
+  const rects = () => sanctumRects(ui.tab);
+  const focusSel = () => { const r = rects()[ui.sel]; if (r?.kind === 'node') ui.focus = r.id; };
+  ui.sel = Math.max(0, Math.min(rects().length - 1, ui.sel));
+  if (mouse.x !== lastMx || mouse.y !== lastMy) {
+    lastMx = mouse.x;
+    lastMy = mouse.y;
+    const h = sanctumItemAt(ui.tab, mouse.x, mouse.y);
+    if (h >= 0) { ui.sel = h; focusSel(); }
+  }
+  for (const k of presses) {
+    if (context() !== 'sanctum') return true; // a button left the Sanctum: drop the rest
+    if (DIRS[k]) { ui.sel = moveSel(rects(), ui.sel, ...DIRS[k]); focusSel(); } else if (k === 'q') setTab(ui.tab - 1);
+    else if (k === 'e') setTab(ui.tab + 1);
+    else if (k === 'r') newRunFromSanctum();
+    else if (k === 'Enter' || k === ' ') activate(rects()[ui.sel]);
+  }
+  for (const c of clicks) {
+    if (context() !== 'sanctum') break;
+    const i = sanctumItemAt(ui.tab, c.x, c.y);
+    if (i < 0) continue;
+    ui.sel = i;
+    activate(rects()[i]);
   }
   return true;
 }

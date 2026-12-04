@@ -53,7 +53,8 @@ export const HOWTO = [
   { keys: ['Escape'], label: 'Esc', does: 'Pause, or go back' },
   { keys: ['m'], label: 'M', does: 'Mute' },
   { keys: ['f'], label: 'F', does: 'Fullscreen' },
-  { keys: ['r', 'Enter'], label: 'R or Enter', does: 'New run after you die' },
+  { keys: ['r', 'Enter'], label: 'R or Enter', does: 'After a run: the Sanctum, then a new run' },
+  { keys: ['q', 'e'], label: 'Q and E', does: 'Sanctum: change tab' },
 ];
 export const HOWTO_GOAL = [
   'Survive. Kill the boss, then take the stairs. Follow the arrow.',
