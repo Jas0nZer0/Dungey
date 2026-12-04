@@ -16,7 +16,7 @@ import {
 import { wrapText, measureText } from './art/font.js';
 
 export const VIEW = { x: 0, y: 44, w: 960, h: 360 };
-export const BOX = { w: 156, h: 40, pad: 10, nameY: 17, subY: 32 }; // node text: the small font at 2x
+export const BOX = { w: 180, h: 50, pad: 14, nameY: 22, subY: 38 }; // node text: the small font at 2x
 export const MYSTERY = '????';
 export const TIP = { x: 16, y: 412, w: 696, h: 106, pad: 14, line: 18 };
 export const SANCTUM_HINT_Y = 536;
