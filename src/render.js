@@ -34,6 +34,7 @@ import { createMinimap } from './minimap.js';
 import { ui, context } from './ui.js';
 import { store } from './storage.js';
 import { floorsShown } from './tree.js';
+import { sceneOf, curtainAt } from './curtain.js';
 import {
   drawTitle, drawPause, drawHowto, drawSettings, drawHistory, drawSanctum, drawHint, drawMapCaptions,
 } from './menus.js';
@@ -806,7 +807,36 @@ const gfx = {
 
 let warmed = false;
 
+// Screen transitions: on a change of scene, keep the old screen's last frame and fade it out, then
+// fade the new screen in from black (src/curtain.js).
+const curtain = { scene: null, t0: 0, snap: null };
+const nowS = () => (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+function curtainBefore() {
+  const scene = sceneOf(ui);
+  if (curtain.scene !== null && scene !== curtain.scene) {
+    curtain.snap ??= makeCanvas(VIEW_W, VIEW_H);
+    const sc = curtain.snap.getContext('2d');
+    sc.drawImage?.(canvas, 0, 0); // the canvas still holds the old screen's last frame
+    curtain.t0 = nowS();
+    curtain.active = true;
+  }
+  curtain.scene = scene;
+}
+function curtainAfter() {
+  if (!curtain.active) return;
+  const c = curtainAt(nowS() - curtain.t0);
+  if (!c) { curtain.active = false; return; }
+  if (c.old > 0) ctx.drawImage(curtain.snap, 0, 0);
+  if (c.black > 0) { fill(`rgba(0,0,0,${c.black.toFixed(3)})`); ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+}
+
 export function render(paused) {
+  curtainBefore();
+  renderScene(paused);
+  curtainAfter();
+}
+
+function renderScene(paused) {
   if (!warmed) { // build the edge images now (about 12 ms each) so the first hit or gothic frame does not stutter
     warmed = true;
     getArt().vignette('dark');
