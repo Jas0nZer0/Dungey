@@ -22,6 +22,8 @@ import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
 import { player, syncView } from './entities.js';
 import { emit } from './fx.js';
+import { FULL } from './meta.js';
+import { EMBERS } from './meta.config.js';
 
 // Render-only effects (sparks, puffs). Capped so a crowd of hits cannot grow the list without bound.
 const MAX_EFFECTS = 160;
@@ -37,7 +39,11 @@ const flow = createFlowField(); // one shared BFS from the player's tile (src/fl
 export { flow };
 
 export const game = {
-  state: 'playing', // 'playing' | 'dead'
+  state: 'playing', // 'playing' | 'dead' (the run is over: see endReason)
+  endReason: null, // null while playing, then 'death' | 'time' (the timer ran out) | 'quit'
+  rules: FULL, // run rules from the skill tree (src/meta.js)
+  timeLimit: FULL.timeLimit, // s; the run ends here unless rules.overtime
+  embers: 0, // earned this run (fractions add up; the bank takes the floor)
   time: 0, // seconds survived this run
   timeOffset: 0, // seconds added to the clock the director reads; an extension or "part 2" can set it
   kills: 0,
@@ -139,6 +145,7 @@ export function bossTimeLeft() {
 // this directly: they call beginDescend(), which fades out, swaps at full black, then fades in.
 export function descend() {
   loadFloor(game.floor + 1);
+  earnEmbers(EMBERS.perFloor);
   emit('descend');
 }
 
@@ -185,11 +192,12 @@ function updateTransition(dt) {
 
 // Start a new run. `seed` fixes the layout of every floor (random when omitted).
 // `arena: true` loads the hand-built test arena instead of a generated floor.
-export function resetGame({ seed = randomSeed(), arena = false } = {}) {
+export function resetGame({ seed = randomSeed(), arena = false, rules = FULL } = {}) {
   resetEnemySerial();
   resetBuild(); // permadeath: nothing of the previous build, XP or pending picks survives
   Object.assign(game, {
     overtimeStarted: false, transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
+    rules, timeLimit: rules.timeLimit, endReason: null, embers: 0,
     seed: seed >>> 0, floor: 1, bladeAngle: 0, pick: null, shield: false, shieldT: 0, regenAcc: 0, healAcc: 0,
   });
   game.weaponCd = {};
@@ -206,6 +214,44 @@ export function resetGame({ seed = randomSeed(), arena = false } = {}) {
   } else {
     loadFloor(1);
   }
+}
+
+// Past the run timer: only reachable with the Overtime node (otherwise the run has ended).
+export function inOvertime() {
+  return game.time >= game.timeLimit;
+}
+
+// Add embers earned now; past the timer they count overtimeMul times. Kindling applies to all.
+function earnEmbers(n) {
+  game.embers += n * game.rules.emberMul * (inOvertime() ? EMBERS.overtimeMul : 1);
+}
+
+// Seconds left on the run timer (0 once it has run out).
+export function timeLeft() {
+  return Math.max(0, game.timeLimit - game.time);
+}
+
+// End the run. `why` is 'death' | 'time' | 'quit'. Ignored once the run is over.
+export function endRun(why) {
+  if (game.state !== 'playing') return;
+  game.state = 'dead';
+  game.endReason = why;
+  game.pick = null;
+  game.transition = null;
+  if (why === 'time') emit('timeup');
+}
+
+// Advance the run clock and the per-second score. Returns false when the timer ran out and ended the
+// run (never with Overtime: the run then goes on past the timer).
+function tickClock(dt) {
+  game.time += dt;
+  if (!game.rules.overtime && game.time >= game.timeLimit) {
+    game.time = game.timeLimit;
+    endRun('time');
+    return false;
+  }
+  game.score += DIFFICULTY.score.perSecond * dt;
+  return true;
 }
 
 // Run clock plus the extension offset. Overtime and the run summary read this.
@@ -249,6 +295,8 @@ export function runSummary() {
     time: game.time,
     kills: game.kills,
     score: Math.floor(game.score),
+    embers: Math.floor(game.embers),
+    endReason: game.endReason,
     reachedOvertime: over > 0,
     overtime: Math.min(over, game.time),
   };
@@ -426,7 +474,10 @@ function reapDead() {
     emit('kill', { x: e.x, y: e.y, type: e.type, big: e.w >= 22 });
     game.score += sc.perEnemyHp * e.maxHp * mult;
     if (e.owner) e.owner.minions = Math.max(0, e.owner.minions - 1);
-    else dropOrb(e.x, e.y, XP.byType[e.type] ?? 1);
+    else {
+      dropOrb(e.x, e.y, XP.byType[e.type] ?? 1);
+      earnEmbers(e === game.boss ? EMBERS.boss : (EMBERS.perKill[e.type] ?? 1));
+    }
     const st = build.stats;
     if (st.healPerKill > 0) {
       game.healAcc += st.healPerKill;
@@ -522,8 +573,7 @@ export function choosePick(index) {
 // run clock and the per-second score keep counting, so stalling on the screen gains nothing. The
 // first card is taken when the time limit runs out.
 function updatePick(dt) {
-  game.time += dt;
-  game.score += DIFFICULTY.score.perSecond * dt;
+  if (!tickClock(dt)) return;
   game.pick.timeLeft -= dt;
   if (game.pick.timeLeft <= 0) choosePick(0);
 }
@@ -561,7 +611,7 @@ function hurtPlayer(dmg) {
   }
   game.hp -= dmg;
   game.iframes = build.stats.iframes;
-  if (game.hp <= 0) game.state = 'dead';
+  if (game.hp <= 0) { game.state = 'dead'; game.endReason = 'death'; }
   emit(game.state === 'dead' ? 'death' : 'hurt', { dmg });
   return true;
 }
@@ -707,8 +757,7 @@ export function updateGame(dt) {
     updatePick(dt);
     return;
   }
-  game.time += dt;
-  game.score += DIFFICULTY.score.perSecond * dt;
+  if (!tickClock(dt)) return;
   game.floorTime += dt;
   if (!game.overtimeStarted && clockTime() >= DIFFICULTY.softCap) { // once per run, the tick overtime begins
     game.overtimeStarted = true;

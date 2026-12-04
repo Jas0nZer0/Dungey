@@ -83,13 +83,16 @@ test('score counts survival time and kills, and kills pay more in overtime', () 
   assert.ok(Math.abs(pts - base * DIFFICULTY.score.overtimeMultiplier) < 1e-6);
 });
 
-test('runSummary reports time, kills, score and overtime', () => {
+test('runSummary reports time, kills, score, embers, end reason and overtime', () => {
   game.time = SOFT + 30;
   game.kills = 7;
   game.score = 1234.9;
+  game.embers = 12.7;
+  game.endReason = 'death';
   assert.deepEqual(runSummary(), {
-    time: SOFT + 30, kills: 7, score: 1234, reachedOvertime: true, overtime: 30,
+    time: SOFT + 30, kills: 7, score: 1234, embers: 12, endReason: 'death', reachedOvertime: true, overtime: 30,
   });
+  game.endReason = null;
   game.time = 100;
   assert.equal(runSummary().reachedOvertime, false);
   assert.equal(runSummary().overtime, 0);
