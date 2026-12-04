@@ -887,7 +887,7 @@ the Abyss dead tree and coffin are dark on the pale floor; the forge chains reus
 the Crypt grid, with new variants; judge in play.
 
 ### T5. Hell
-Status: done (the look and sound check needs a person)
+Status: done, signed off by the owner on 2026-12-04
 - [x] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music; `standIn` removed, so no
   theme is a stand-in and the "themes differ", readability, wall and clutter tests hold Hell to every other drawn theme.
 - [x] Hell (floor 7 and deeper): crimson and black with sulphur-yellow fire; cracked crimson brimstone plates with
@@ -908,7 +908,7 @@ Status: done (the look and sound check needs a person)
 - [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff; no RNG call order changed.
   `npm test` green after every commit (407 pass, 1 old skip). Chromium walk of floors 1 to 8 (served through
   `scripts/harness-lib.mjs`): no console errors, the right theme and music on each floor, Hell on 7 and 8.
-- [ ] `needs human`: look and sound (`?play&seed=1&theme=hell`; `node scripts/art-scene.mjs <dir>` and
+- [~] `needs human`: look and sound. Closed by the owner's sign-off of T5 on 2026-12-04 (`?play&seed=1&theme=hell`; `node scripts/art-scene.mjs <dir>` and
   `node scripts/art-props.mjs <dir>` draw it without a browser).
 
 **Handoff:** Layout: `TILE_SETS` gains `hell`; its grids sit in `src/art/data.js` under "T5 tile set": `hellFloor` (a
