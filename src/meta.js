@@ -3,7 +3,7 @@
 //
 // `FULL` is everything unlocked with the 0.1.1 run shape (10:00, then overtime). Tests and `?unlock=all`
 // use it, so the existing tests keep checking the full game.
-import { HOURGLASS, EMBERS } from './meta.config.js';
+import { HOURGLASS, EMBERS, MAGNET } from './meta.config.js';
 
 export const MAX_HOURGLASS = HOURGLASS.length - 1;
 
@@ -11,6 +11,8 @@ export const FULL = Object.freeze({
   timeLimit: HOURGLASS[MAX_HOURGLASS],
   overtime: true,
   emberMul: 1,
+  map: true,
+  pullRadius: MAGNET[1], // the 0.1.1 pull
 });
 
 const rank = (ranks, id, max) => {
@@ -25,5 +27,7 @@ export function rulesFrom(ranks = {}) {
     timeLimit: HOURGLASS[hg],
     overtime: hg === MAX_HOURGLASS && rank(ranks, 'overtime', 1) === 1,
     emberMul: 1 + EMBERS.kindlingPerRank * rank(ranks, 'kindling', 3),
+    map: rank(ranks, 'map', 1) === 1, // the corner map and Tab
+    pullRadius: MAGNET[rank(ranks, 'magnet', MAGNET.length - 1)],
   };
 }

@@ -49,7 +49,7 @@ export const HOWTO = [
   { keys: ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], label: 'WASD/Arrows', does: 'Move' },
   { keys: ['mouse'], label: 'Mouse', does: 'Aim (weapons fire automatically)' },
   { keys: ['1', '2', '3'], label: 'Click/1-3', does: 'Pick a card' },
-  { keys: ['Tab'], label: 'Tab', does: 'Map' },
+  { keys: ['Tab'], label: 'Tab', does: 'Map (once you buy MAP)' },
   { keys: ['Escape'], label: 'Esc', does: 'Pause/Back' },
   { keys: ['m'], label: 'M', does: 'Mute' },
   { keys: ['f'], label: 'F', does: 'Fullscreen' },

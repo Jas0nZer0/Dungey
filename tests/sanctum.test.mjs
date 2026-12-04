@@ -28,6 +28,8 @@ const selected = () => SL.sanctumRects(ui.cam, store.data.ranks)[ui.sel];
 const clickNode = (id) => { ui.cam = SL.follow(ui.cam, id, store.data.ranks); click(...mid(rectOf(id))); };
 const ALL = Object.fromEntries(TREE.map((n) => [n.id, n.costs.length])); // everything owned: no fog
 const Font = await import('../src/art/font.js');
+import fs from 'node:fs';
+const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const Menus = await import('../src/menus.js');
 
 function fresh(embers = 0, ranks = {}) {
@@ -100,6 +102,8 @@ test('keyboard: arrows move by position and the web follows, Q and E jump branch
   assert.equal(TREE.find((n) => n.id === ui.focus).branch, 'horde');
   Object.assign(store.data.ranks, { hourglass: 9, bosslair: 1, stairs: 1, floor2: 1, floor3: 1, floor4: 1, floor5: 1 }); // see the whole Depths chain
   press('e');
+  assert.equal(ui.focus, 'map', 'MAP heads the Depths branch');
+  press('ArrowDown');
   assert.equal(ui.focus, 'bosslair');
   for (let i = 0; i < 6; i++) press('ArrowRight');
   assert.equal(ui.focus, 'endless', 'right along the Depths chain to the end');
@@ -356,4 +360,24 @@ test('boxes show four statuses by border colour; tooltips have no "Needs" line',
   for (const n of TREE) for (const ranks of [{}, { skilltree: 1 }, ALL]) {
     for (const l of SL.tooltipLines(n.id, ranks, 0)) assert.ok(!/^Needs?\b/.test(l.text), `${n.id}: ${l.text}`);
   }
+});
+
+test('tooltip: the cost carries the node state, so a cost the bank cannot pay is drawn red', () => {
+  const st = SL.tooltipLines('hourglass', { skilltree: 1 }, 3).find((l) => l.role === 'status');
+  assert.equal(st.text, 'Cost: 10');
+  assert.equal(st.state, 'short');
+  assert.equal(SL.tooltipLines('hourglass', { skilltree: 1 }, 50).find((l) => l.role === 'status').state, 'available');
+  assert.match(read('src/menus.js'), /status: l\.state === 'short' \? STATE_COLOR\.short/);
+});
+
+test('MAP unlocks the corner map and Tab; without it Tab does nothing', () => {
+  G.resetGame({ seed: 5, rules: { ...G.game.rules, map: false } });
+  ui.screen = null;
+  assert.equal(UI.tab(), false);
+  assert.equal(ui.mapOpen, false);
+  G.resetGame({ seed: 5, rules: { ...G.game.rules, map: true } });
+  assert.equal(UI.tab(), true);
+  assert.equal(ui.mapOpen, true);
+  ui.mapOpen = false;
+  assert.match(read('src/render.js'), /game\.state === 'playing' && game\.rules\.map\) minimap\.draw/);
 });

@@ -30,7 +30,7 @@ beforeEach(() => arena(FULL));
 // ---------- rules ----------
 
 test('rules: nothing bought is a 20 s run with no overtime', () => {
-  assert.deepEqual(rulesFrom({}), { timeLimit: 20, overtime: false, emberMul: 1 });
+  assert.deepEqual(rulesFrom({}), { timeLimit: 20, overtime: false, emberMul: 1, map: false, pullRadius: 0 });
   assert.deepEqual(rulesFrom(), rulesFrom({}));
   assert.equal(HOURGLASS[0], 20);
 });

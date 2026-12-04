@@ -202,7 +202,7 @@ export function drawHint(g) {
   g.txt('Move: WASD/Arrows     Aim: Mouse', g.VIEW_W / 2, y + 22);
   g.TXT.size = TEXT.body;
   g.fill('#ccc');
-  g.txt('Weapons fire automatically. Map: Tab. Pause: Esc.', g.VIEW_W / 2, y + 48);
+  g.txt('Weapons fire automatically. Pause: Esc.', g.VIEW_W / 2, y + 48);
 }
 
 // Captions around the full map (the map itself is drawn by minimap.js).
@@ -406,7 +406,7 @@ export function drawSanctum(g) {
     g.TXT.slant = !!l.slant;
     const tint = focus === ROOT ? null : branchColor(NODE[focus]?.branch);
     g.fill({
-      name: tint ?? GOLD, status: '#fff', effect: '#fff', now: '#9fe08a', quip: tint ?? QUIP,
+      name: tint ?? GOLD, status: l.state === 'short' ? STATE_COLOR.short : '#fff', effect: '#fff', now: '#9fe08a', quip: tint ?? QUIP,
     }[l.role]);
     if (l.role === 'quip') waveText(g, l.text, l.x, l.y, t);
     else g.txt(l.text, l.x, l.y);

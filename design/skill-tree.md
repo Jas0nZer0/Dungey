@@ -68,6 +68,11 @@ Adds summoners. They raise minions.
 
 ## DEPTHS
 
+**MAP** (15)
+The corner map, and the full map on Tab.
+*Turns out the dungeon had a layout all along.*
+Detail: without it there is no map at all (owner, 0.2.0).
+
 **BOSS LAIR** (60, needs Hourglass III)
 A boss sleeps on every floor. Kill it for a pick and embers.
 *Congratulations on poking the bear. The bear has a sword.*
@@ -196,7 +201,8 @@ Applied once at the start of a run. Stats never change with depth or time.
 *Learning from your mistakes is good. Learning from theirs is better.*
 
 **MAGNET** (2 ranks: 30 / 80)
-+50% pickup range per rank.
+XP orbs drift to you. Rank 2: from further away.
+Detail: without it you collect XP only by touching it (owner, 0.2.0). Pull radius 140 px, then 210 px.
 *Wisdom comes to those who wait. Now it comes a bit faster.*
 
 **HEAD START** (2 ranks: 300 / 800)

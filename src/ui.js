@@ -238,7 +238,7 @@ export function escape() {
 }
 
 export function tab() {
-  if (ui.screen || isPaused() || game.state !== 'playing' || game.pick) return false;
+  if (ui.screen || isPaused() || game.state !== 'playing' || game.pick || !game.rules.map) return false; // MAP unlocks it
   ui.mapOpen = !ui.mapOpen;
   return true;
 }

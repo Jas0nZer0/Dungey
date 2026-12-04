@@ -8,7 +8,7 @@ const root = new URL('..', import.meta.url).pathname;
 const { TREE, NODE, BRANCHES } = await import('../src/tree.config.js');
 const T = await import('../src/tree.js');
 const { createStore } = await import('../src/storage.js');
-const { HOURGLASS } = await import('../src/meta.config.js');
+const { HOURGLASS, MAGNET } = await import('../src/meta.config.js');
 const { rulesFrom, MAX_HOURGLASS } = await import('../src/meta.js');
 
 // ---------- the design document, parsed ----------
@@ -60,7 +60,7 @@ function needOf(text) {
 const design = parseDesign();
 
 test('design: the parser found every node in design/skill-tree.md', () => {
-  assert.equal(design.length, 42);
+  assert.equal(design.length, 43); // 42, plus MAP (owner, 0.2.0)
   for (const d of design) {
     assert.ok(d.effect, `${d.name}: effect`);
     assert.ok(d.quips.length >= 1, `${d.name}: quip`);
@@ -105,11 +105,14 @@ test('config: the ids meta.js reads exist, and Hourglass ranks match the timer t
   assert.equal(HOURGLASS.length, NODE.hourglass.costs.length + 1);
   assert.equal(NODE.overtime.costs.length, 1);
   assert.equal(NODE.kindling.costs.length, 3);
-  assert.deepEqual(rulesFrom({ hourglass: 9, overtime: 1, kindling: 3 }), { timeLimit: 600, overtime: true, emberMul: 1.3 });
+  assert.deepEqual(rulesFrom({ hourglass: 9, overtime: 1, kindling: 3 }), { timeLimit: 600, overtime: true, emberMul: 1.3, map: false, pullRadius: 0 });
+  assert.equal(NODE.magnet.costs.length, MAGNET.length - 1);
+  assert.deepEqual([0, 1, 2].map((r) => rulesFrom({ magnet: r }).pullRadius), MAGNET);
+  assert.equal(rulesFrom({ map: 1 }).map, true);
 });
 
 test('config: only nodes a run reads are live (the rest are Coming soon until P3 to P6)', () => {
-  assert.deepEqual(TREE.filter((n) => n.live).map((n) => n.id).sort(), ['hourglass', 'kindling', 'overtime', 'skilltree']);
+  assert.deepEqual(TREE.filter((n) => n.live).map((n) => n.id).sort(), ['hourglass', 'kindling', 'magnet', 'map', 'overtime', 'skilltree']);
 });
 
 test('config: the tree has no cycles (every node is reachable from nodes with no needs)', () => {
@@ -191,7 +194,7 @@ test('buy: spends the right cost, saves, and refuses short, locked, soon and max
   assert.equal(s.rank('hourglass'), 9);
   assert.equal(T.nodeState('hourglass', s.data.ranks, s.data.embers), 'maxed');
   assert.equal(T.buy(s, 'overtime'), true);
-  assert.deepEqual(rulesFrom(s.data.ranks), { timeLimit: 600, overtime: true, emberMul: 1 });
+  assert.deepEqual(rulesFrom(s.data.ranks), { timeLimit: 600, overtime: true, emberMul: 1, map: false, pullRadius: 0 });
   assert.equal(saved.ranks.skilltree, 1);
 });
 

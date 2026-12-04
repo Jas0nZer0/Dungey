@@ -513,7 +513,7 @@ function dropOrb(x, y, xp) {
 function updateOrbs(dt) {
   const list = game.orbs;
   const r2 = XP.orb.pickupRadius ** 2;
-  const pull2 = XP.orb.pullRadius ** 2;
+  const pull2 = (game.rules?.pullRadius ?? 0) ** 2; // Magnet; without it orbs only come by touch
   let w = 0;
   for (let i = 0; i < list.length; i++) {
     const o = list[i];

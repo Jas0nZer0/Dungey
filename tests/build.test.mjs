@@ -483,7 +483,17 @@ test('orbs: collected only when touched, pulled in from a distance, and Scholar 
   game.fireCd = 1e9;
   player.x = 40 * TILE; // the open right-hand room: no pillar in the orb's way
   player.y = 17.5 * TILE;
-  const R = XP.orb;
+  const R = { pullRadius: game.rules.pullRadius }; // Magnet (the full rules pull from 140 px)
+  assert.equal(R.pullRadius, 140);
+  // Without Magnet an orb waits to be touched, however close.
+  const rules = game.rules;
+  game.rules = { ...rules, pullRadius: 0 };
+  const near = { x: player.x + XP.orb.pickupRadius + 10, y: player.y, xp: 1, t: 99 };
+  game.orbs.push(near);
+  run(30);
+  assert.ok(game.orbs.includes(near) && near.x === player.x + XP.orb.pickupRadius + 10, 'no Magnet: it stays put');
+  game.orbs.length = 0;
+  game.rules = rules;
   const far = { x: player.x + R.pullRadius + 40, y: player.y, xp: 1, t: 99 };
   const mid = { x: player.x, y: player.y + R.pullRadius - 10, xp: 1, t: 99 };
   game.orbs.push(far, mid);

@@ -46,7 +46,7 @@ key press or click.
 | WASD/Arrows | Move |
 | Mouse | Aim (weapons fire automatically) |
 | Click/1-3 | Pick a card |
-| Tab | Map |
+| Tab | Map (once you buy MAP) |
 | Esc | Pause/Back |
 | M | Mute |
 | F | Fullscreen |

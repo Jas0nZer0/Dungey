@@ -62,8 +62,8 @@ export const XP = {
   byType: { chaser: 1, shooter: 1.5, swarmer: 0.4, tank: 3, summoner: 3, boss: 0 },
   // A kill drops an orb worth the enemy's xp; the player collects it by touching it (xpMul applies then).
   orb: {
-    pickupRadius: 26, // px from the player's centre
-    pullRadius: 140, // orbs inside this drift towards the player...
+    pickupRadius: 16, // px from the player's centre: touching (half the hitbox plus the orb)
+    // Orbs inside the run's pull radius (Magnet, meta.config.js MAGNET) drift towards the player...
     pullSpeed: 240, // ...at this px/s (faster than the player walks, so a nearby orb cannot be outrun)
     life: 40, // s before an uncollected orb fades away
     max: 250, // alive at once; past this the oldest orb merges its xp into the newest, so no xp is lost

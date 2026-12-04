@@ -100,6 +100,12 @@ export const TREE = [
   // ---------- DEPTHS ----------
   // Laid out as a snake so the chain to Endless Depths fits four columns.
   {
+    id: 'map', name: 'MAP', branch: 'depths', web: [400, -80], live: true,
+    costs: [15],
+    effect: 'The corner map, and the full map on Tab.',
+    quips: ['Turns out the dungeon had a layout all along.'],
+  },
+  {
     id: 'bosslair', name: 'BOSS LAIR', branch: 'depths', web: [380, 30],
     costs: [60], needs: [['hourglass', 3]],
     effect: 'A boss sleeps on every floor. Kill it for a pick and embers.',
@@ -268,9 +274,9 @@ export const TREE = [
     quips: ['Learning from your mistakes is good. Learning from theirs is better.'],
   },
   {
-    id: 'magnet', name: 'MAGNET', branch: 'body', web: [-560, 90],
+    id: 'magnet', name: 'MAGNET', branch: 'body', web: [-560, 90], live: true,
     costs: [30, 80],
-    effect: '+50% pickup range per rank.',
+    effect: 'XP orbs drift to you. Rank 2: from further away.',
     quips: ['Wisdom comes to those who wait. Now it comes a bit faster.'],
   },
   {

@@ -266,7 +266,7 @@ export function tooltipLines(id, ranks, embers) {
   const cost = nextCost(id, ranks);
   lines.push({ text: n.costs.length > 1 ? `${n.name}  ${r}/${n.costs.length}` : n.name, role: 'name', x: left, row, align: 'left' });
   lines.push({
-    text: s === 'maxed' ? 'Maxed' : s === 'soon' ? 'Coming soon' : `Cost: ${cost}`, role: 'status', x: TIP.x + TIP.w - TIP.pad, row, align: 'right',
+    text: s === 'maxed' ? 'Maxed' : s === 'soon' ? 'Coming soon' : `Cost: ${cost}`, role: 'status', state: s, x: TIP.x + TIP.w - TIP.pad, row, align: 'right',
   });
   row++;
   const effect = wrapText(n.effect, w, k);

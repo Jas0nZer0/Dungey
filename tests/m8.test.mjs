@@ -1026,7 +1026,7 @@ test('2x help text: every help line fits inside the view and the lines in one bl
   const lines = [
     'Choose: Arrows/W/S. Select: Enter/Click.',
     'Choose: W/S. Adjust: A/D. Back: Esc.',
-    'Weapons fire automatically. Map: Tab. Pause: Esc.',
+    'Weapons fire automatically. Pause: Esc.',
     'Close: Tab/Esc. The game keeps running.',
     'Saving is off: progress lasts this session only.',
     'Resume: Esc',

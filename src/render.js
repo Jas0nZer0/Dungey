@@ -882,7 +882,7 @@ function renderScene(paused) {
   const mapTimer = typeof performance !== 'undefined' ? performance.now() : 0;
   minimap.setColors(level, colors);
   minimap.track(game.mapVersion, game.layout, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
-  if (!ui.mapOpen && game.state === 'playing') minimap.draw(ctx, player, game.enemies);
+  if (!ui.mapOpen && game.state === 'playing' && game.rules.map) minimap.draw(ctx, player, game.enemies); // MAP unlocks it
   debugInfo.mapMs = debugInfo.mapMs * 0.9 + ((typeof performance !== 'undefined' ? performance.now() : 0) - mapTimer) * 0.1;
   if (ui.hint.active && !game.pick && !paused && game.state === 'playing') drawHint(gfx);
   if (game.pick && game.state === 'playing') drawPick();
