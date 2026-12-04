@@ -42,9 +42,9 @@ export const zoomOf = (cam) => ZOOMS[cam?.z ?? DEFAULT_ZOOM] ?? ZOOMS[DEFAULT_ZO
 export const MYSTERY = '????';
 export const TIP = { x: 16, y: 412, w: 696, h: 106, pad: 14, line: 18 };
 export const SANCTUM_HINT_Y = 536;
+// One button (owner, 0.2.0): New run, as tall as the tooltip beside it. Esc still goes to the title.
 export const BUTTONS = [
-  { id: 'newrun', label: 'New run', kind: 'button', x: 728, y: 412, w: 216, h: 40 },
-  { id: 'title', label: 'Title', kind: 'button', x: 728, y: 464, w: 216, h: 40 },
+  { id: 'newrun', label: 'New run', kind: 'button', x: 728, y: TIP.y, w: 216, h: TIP.h },
 ];
 const MARGIN = 24; // the camera keeps a selected node this far inside the view
 

@@ -412,3 +412,14 @@ test('HUD: level bar bottom centre at 3x the old width with Level N above; build
   assert.match(src, /blit\('icon:ember:2'/);
   assert.match(src, /const top = Math\.round\(VIEW_H \/ 2 - \(rows \* BUILD_COL\.step\) \/ 2\)/);
 });
+
+test('the Sanctum has one button, New run, as tall as the tooltip beside it; Esc still reaches the title', () => {
+  assert.deepEqual(SL.BUTTONS.map((b) => b.id), ['newrun']);
+  const b = SL.BUTTONS[0];
+  assert.equal(b.y, SL.TIP.y);
+  assert.equal(b.h, SL.TIP.h);
+  assert.ok(b.x >= SL.TIP.x + SL.TIP.w + 8 && b.x + b.w <= 960 - 8);
+  fresh(0, {});
+  UI.openSanctum('title');
+  assert.equal(UI.escape(), 'title');
+});

@@ -292,7 +292,6 @@ function activate(rect) {
     case 'howto': case 'settings': case 'history': open(rect.id); break;
     case 'sanctum': openSanctum('title'); break;
     case 'newrun': newRunFromSanctum(); break;
-    case 'title': toTitle(); break;
     case 'back': back(); break;
     case 'resume': setPaused(false); break;
     case 'quit': // a run abandoned from the pause menu still banks its embers

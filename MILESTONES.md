@@ -599,6 +599,10 @@ test that required the unbundled copy now requires the bundle.
 Sanctum (with New run selected) when `hasSave()` is true: any finished run, any ember ever earned, or
 any rank owned. A fresh save goes straight into a run, as before. `npm test`: 372 (371 pass, 1 older skip).
 
+**Revision 10 (owner): one Sanctum button.** The Title button is gone; New run is as tall as the
+tooltip beside it (`BUTTONS` in `sanctumLayout.js`, y and h from `TIP`). Esc still goes to the title.
+`npm test`: 373 (372 pass, 1 older skip).
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).
