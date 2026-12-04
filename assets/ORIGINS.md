@@ -31,12 +31,12 @@ Set at the start of M7 and tightened in the art pass; the same text heads `src/a
 - Dithering: none. A shadow is a flat alpha band.
 - Clusters: no lone pixels except eye, gem and spark glints. Floor detail is small clusters on a
   low-contrast ground, so creatures and shots stand out.
-- Themes: fantasy and gothic share every grid. Tokens with alpha 0 in one theme carry theme-only
-  detail: fantasy has irregular flagstones, small bricks, moss, grass and ivy; gothic has large
-  slabs, ashlar blocks, cracks, blood, cobwebs, skulls and engraved crosses. These one-theme tokens
-  change over in sequence (`SWAP` in `src/art/sheet.js`): fantasy-only tokens fade out between blend
-  0.35 and 0.5, then gothic-only tokens fade in between 0.5 and 0.65, so the two sets of stonework
-  never sit on top of each other.
+- Themes: each floor wears one theme (`THEMES` and `FLOOR_THEMES` in `src/art.config.js`), and the
+  atlas is built once per theme. A theme starts from the fantasy or the gothic token set and
+  overrides tokens. The two sets share every grid; tokens with alpha 0 in one set carry its own
+  detail: fantasy (Keep) has irregular flagstones, small bricks, moss, grass and ivy; gothic (Crypt)
+  has large slabs, ashlar blocks, cracks, blood, cobwebs, skulls and engraved crosses. The two sets
+  never blend.
 - Palette: a small shared base, a fantasy set and a gothic set with the same token names, all in
   `src/art.config.js` (`PALETTE`). Sprite sizes (`SPRITE_SIZE`), creature loops (`CREATURE_ANIM`),
   other frame counts and timings (`ANIM`), the theme rule (`THEME`), shake (`SHAKE`) and audio
@@ -66,8 +66,8 @@ each map cell draws is decided in `src/tiles.js`.
 | Cursor | `src/art/data.js` (`CURSOR`) | corner brackets around a dot |
 | Font | `src/art/font.js` (`FONT`, `rasterText`) | the pixel font for all on-screen text: proportional glyphs, 7-row capitals with descenders, drawn at 1x, 2x, 4x or 5x with a dark drop shadow and cached per string by `render.js` |
 | Sound effects | `src/audio.js` (`SFX` table) | oscillators and filtered noise with envelopes, synthesised when played |
-| Music | `src/audio.js` (`FANTASY`, `GOTHIC` pattern data and `scheduleStep`) | a step sequencer: fantasy in C major, gothic in A harmonic minor, crossfaded by the theme blend |
-| Theme rule | `src/theme.js` and `src/art.config.js` (`THEME`) | not an asset; documents the shift |
+| Music | `src/audio.js` (`MUSIC`: one variant per theme, each with a tempo, bass roots and a `play` pattern) | a step sequencer: Keep in D minor, Crypt in A harmonic minor; a floor change crossfades to the new theme's variant |
+| Theme rule | `src/theme.js` and `src/art.config.js` (`THEMES`, `FLOOR_THEMES`) | not an asset; which theme each floor wears |
 
 ## How to regenerate or change anything
 
@@ -79,18 +79,17 @@ To look at the art without running the game:
 
     node scripts/art-preview.mjs <output-folder> 3
 
-This writes `atlas-fantasy.png`, `atlas-mid.png` and `atlas-gothic.png` (the atlas at three theme
-levels, 3x zoom) into the folder you name. To see the art in a real room:
+This writes `atlas-<theme>.png` for every theme (3x zoom) into the folder you name. To see the art in a real room:
 
     node scripts/art-scene.mjs <output-folder> [seed] [zoom]
 
 This draws a generated floor around its most cluttered room with every creature, a few shots and
-pickups, at the same three theme levels (`scene-fantasy.png`, `scene-mid.png`, `scene-gothic.png`).
+pickups, once per theme (`scene-<theme>.png`).
 Both are viewing aids; their output is not committed or used by the game.
 
-URL checks while the game runs: `?theme=fantasy`, `?theme=gothic`, `?theme=split` (left half
-fantasy, right half gothic), `?theme=0.5` (any blend from 0 to 1), `?shake=0` (no screen shake),
-`?debug` (frame time and the current blend in the HUD).
+URL checks while the game runs: `?theme=<id>` (keep, sunken, crypt, caverns, forge, abyss, hell;
+`fantasy` and `gothic` still work for keep and crypt), `?shake=0` (no screen shake), `?debug` (frame
+time and the current theme in the HUD).
 
 ## What is flat on purpose
 

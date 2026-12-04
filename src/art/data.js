@@ -1,7 +1,6 @@
 // M7 art data: every sprite, tile, icon and effect in the game is a palette-indexed text grid in
 // this file, or is built here from short deterministic rules. It is the recorded origin of all art
-// (see assets/ORIGINS.md). src/art/sheet.js turns it into one atlas canvas at load, for the
-// current theme blend.
+// (see assets/ORIGINS.md). src/art/sheet.js turns it into one atlas canvas per floor theme.
 //
 // ---------- STYLE GUIDE ----------
 // Resolution  2x pixel art: a native pixel is 2x2 screen pixels, a tile is 16x16 native (32 px).
