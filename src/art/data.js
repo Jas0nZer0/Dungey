@@ -1457,7 +1457,7 @@ function voronoi(pts, sy = 1) {
 }
 
 // Forge: columnar basalt seen from above, six-sided columns on a staggered grid. Seams are dark, the
-// pixel under or right of one is lit; some columns sit lower (darker). About one joint in seven has split
+// pixel under or right of one is lit; some columns sit lower (darker). About one joint in twelve has split
 // open and lava glows in it: a hot core, a red rim, now and then a white-hot fleck.
 function forgeFloor() {
   const rnd = lcg(5153);
@@ -1466,8 +1466,8 @@ function forgeFloor() {
   const pts = [];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push([(i * step + (j % 2) * step * 0.5 + step * (0.25 + rnd() * 0.5)) % MACRO, j * step + step * (0.25 + rnd() * 0.5), rnd()]);
   const { id, at } = voronoi(pts);
-  const open = new Set(); // the joints between columns that have split open: about one in seven
-  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) if (rnd() < 0.15) open.add(a * 64 + b);
+  const open = new Set(); // the joints between columns that have split open: about one in twelve
+  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) if (rnd() < 0.08) open.add(a * 64 + b);
   const joint = (a, b) => open.has(Math.min(a, b) * 64 + Math.max(a, b));
   const lava = (x, y) => { const k = at(x, y); const r = at(x + 1, y); const d = at(x, y + 1); return (k !== r && joint(k, r)) || (k !== d && joint(k, d)); };
   const g = blank(MACRO, MACRO);
@@ -1488,9 +1488,9 @@ function forgeFloor() {
   const out = g.map((r) => r.slice());
   for (let y = 0; y < MACRO; y++) {
     for (let x = 0; x < MACRO; x++) {
-      if (g[y][x] === 'E') { if (rnd() < 0.18) out[y][x] = 'F'; continue; }
+      if (g[y][x] === 'E') { if (rnd() < 0.08) out[y][x] = 'F'; continue; }
       const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[(y + dy + MACRO) % MACRO][(x + dx + MACRO) % MACRO] === 'E');
-      if (near && rnd() < 0.55) out[y][x] = 'e';
+      if (near && rnd() < 0.25) out[y][x] = 'e';
     }
   }
   return out;
@@ -1509,7 +1509,7 @@ function abyssFloor() {
   const glow = wrapNoise(rnd, 16);
   const lost = 6; // the slab that fell into the void
   const g = blank(MACRO, MACRO);
-  const isGap = (x, y) => { const xx = (x + MACRO) % MACRO; const yy = (y + MACRO) % MACRO; return gap[yy][xx] < 2.2 || id[yy][xx] === lost; };
+  const isGap = (x, y) => { const xx = (x + MACRO) % MACRO; const yy = (y + MACRO) % MACRO; return gap[yy][xx] < 1.5 || id[yy][xx] === lost; };
   for (let y = 0; y < MACRO; y++) {
     for (let x = 0; x < MACRO; x++) {
       const k = id[y][x];
@@ -1518,7 +1518,7 @@ function abyssFloor() {
         c = 's';
         const v = glow(x, y);
         if (id[y][x] === lost) c = v > 0.55 ? 'i' : 's';
-        else if (v > 0.6) c = v > 0.72 ? 'I' : 'i';
+        else if (v > 0.66) c = v > 0.78 ? 'I' : 'i';
       } else if (isGap(x - 1, y) || isGap(x, y - 1)) c = pts[k][2] < 0.3 ? 'l' : 'h';
       else if (isGap(x + 1, y) || isGap(x, y + 1)) c = 'd';
       else if (pts[k][2] < 0.3) c = 'd';

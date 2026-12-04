@@ -519,8 +519,8 @@ test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can pro
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('forge'), '73dbbfb2881d60b87ebf947fa572a4e3064286f5');
-  assert.equal(sha('abyss'), '915821b8cbf4720453353a3fd3991139485fef48');
+  assert.equal(sha('forge'), 'c03bf18a9a7b70d0a52477c58bbc2fc8eff18d97');
+  assert.equal(sha('abyss'), '288245b73b1538447e47d88e4bfdc8a3c402f0a1');
 });
 
 test('T4 theme data: forge and abyss draw their own tiles, props and music; only Hell still borrows', () => {
