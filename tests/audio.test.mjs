@@ -415,3 +415,31 @@ test('T4: Keep, Crypt, Sunken Halls and Fungal Caverns sound exactly as in T3 (S
   assert.equal(sha('caverns'), 'fc1b9c2d71e86f66728465dccef1b1073bf114f3');
   for (const id of ['keep', 'crypt', 'sunken', 'caverns']) assert.equal(MUSIC[id].bpm, { keep: AUDIO.bpm, crypt: AUDIO.bpm, sunken: 96, caverns: 104 }[id]);
 });
+
+test('T4: Ember Forge plays E Phrygian, faster than the Keep, with a kick on every beat and the flat second', () => {
+  assert.ok(MUSIC_IDS.includes('forge') && musicOf('forge') === 'forge');
+  assert.ok(MUSIC.forge.bpm > MUSIC.keep.bpm && MUSIC.forge.bpm <= 150, `${MUSIC.forge.bpm} bpm`);
+  const pcs = [4, 5, 7, 9, 11, 0, 2]; // E F G A B C D
+  const { notes, tones, noises } = score('forge');
+  for (const k of notes) assert.ok(pcs.includes(((k % 12) + 12) % 12), `forge: midi ${k} is in E Phrygian`);
+  for (const b of MUSIC.forge.bass) assert.ok(pcs.includes(b % 12), `forge: bass root ${b} in key`);
+  assert.ok(notes.some((k) => k % 12 === 5), 'forge uses the Phrygian F natural');
+  const kicks = tones.filter((o) => o.f0 === 120).map((o) => o.n % 16);
+  for (let s = 0; s < 16; s += 4) assert.ok(kicks.includes(s), `a kick on step ${s}`);
+  assert.ok(tones.length > score('keep').tones.length && noises > 0, `more pitched hits than the Keep (${tones.length})`);
+  assert.ok(tones.filter((o) => o.type === 'square' && o.f0 < 100).length >= 32, 'a sub-octave chug under the bass');
+});
+
+test('T4: The Abyss is a sparse drone in C Locrian: slow, a drone over every bar, few events, the tritone', () => {
+  assert.ok(MUSIC_IDS.includes('abyss') && musicOf('abyss') === 'abyss');
+  assert.ok(MUSIC.abyss.bpm <= 70, `${MUSIC.abyss.bpm} bpm`);
+  const pcs = [0, 1, 3, 5, 6, 8, 10]; // C Db Eb F Gb Ab Bb
+  const { notes, tones, stepDur } = score('abyss');
+  for (const k of notes) assert.ok(pcs.includes(((k % 12) + 12) % 12), `abyss: midi ${k} is in C Locrian`);
+  for (const b of MUSIC.abyss.bass) assert.ok(pcs.includes(b % 12), `abyss: bass root ${b} in key`);
+  assert.ok(notes.some((k) => k % 12 === 6), 'abyss sounds the flat fifth (Gb)');
+  const drones = tones.filter((o) => o.dur >= 16 * stepDur - 1e-9 && o.attack >= 1);
+  assert.ok(drones.length >= 4 * 3, 'a long swelling drone every bar');
+  const perBar = events('abyss').length / 4;
+  assert.ok(perBar < 15 && perBar * 3 < events('crypt').length / 4, `sparse: ${perBar} events a bar`);
+});

@@ -137,6 +137,66 @@ export const MUSIC = {
       }
     },
   },
+  // Ember Forge: E Phrygian (the flat second, F natural, is its colour), i bII i VII at 140 bpm, a step
+  // faster and heavier than the Keep. A kick on every beat with a double kick before bars' ends, palm-muted
+  // sixteenth chugs on the low E, an anvil ring for the backbeat over the snare, power-chord hits and a
+  // harsh square lead.
+  forge: {
+    bpm: 140,
+    bass: [40, 41, 40, 38], // E2 F2 E2 D2
+    stab: [52, 53, 52, 50],
+    stabSteps: [0, 7, 10],
+    chug: [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14], // the muted sixteenths
+    lead: { 0: 64, 3: 65, 6: 64, 8: 71, 22: 72, 24: 71, 28: 69, 32: 64, 35: 65, 38: 67, 40: 65, 52: 62, 56: 64, 60: 65 },
+    play(n, t, { tone, noise, midi: m, stepDur, bar, s, dest: f }) {
+      if (s % 4 === 0 || s === 14 || (bar === 3 && s === 15)) { // kick, doubled before the bar line
+        tone({ type: 'sine', f0: 120, f1: 36, t, dur: 0.18, vol: 0.6, dest: f });
+        noise({ t, dur: 0.02, vol: 0.14, type: 'lowpass', f0: 2600, dest: f });
+      }
+      if (s === 4 || s === 12) { // snare and the anvil ring
+        noise({ t, dur: 0.14, vol: 0.28, type: 'bandpass', f0: 1700, q: 0.8, dest: f });
+        noise({ t, dur: 0.05, vol: 0.12, type: 'bandpass', f0: 3400, q: 12, dest: f });
+        tone({ type: 'square', f0: 1318, t, dur: 0.22, vol: 0.035, attack: 0.001, dest: f });
+        tone({ type: 'sine', f0: 1318 * 2.7, t, dur: 0.12, vol: 0.03, attack: 0.001, dest: f });
+      }
+      if (s % 2 === 1) noise({ t, dur: 0.025, vol: 0.03, type: 'highpass', f0: 7500, dest: f });
+      if (this.chug.includes(s)) { // palm-muted chug, the octave below under it
+        const note = this.bass[bar];
+        tone({ type: 'sawtooth', f0: m(note), t, dur: stepDur * 0.8, vol: 0.19, attack: 0.002, dest: f });
+        tone({ type: 'square', f0: m(note - 12), t, dur: stepDur * 0.8, vol: 0.15, attack: 0.002, dest: f });
+      }
+      if (this.stabSteps.includes(s)) {
+        for (const iv of [0, 7, 12]) tone({ type: 'sawtooth', f0: m(this.stab[bar] + iv), t, dur: stepDur * 2.2, vol: 0.06, attack: 0.003, detune: iv === 7 ? 8 : -8, dest: f });
+      }
+      const l = this.lead[n];
+      if (l) tone({ type: 'square', f0: m(l), t, dur: stepDur * 2.5, vol: 0.05, attack: 0.004, detune: 5, dest: f });
+    },
+  },
+  // The Abyss: C Locrian (a flat second and a flat fifth over the root, so it never settles), 60 bpm and
+  // almost empty: a low C drone under a diminished pad (C Eb Gb) that swells in over the bar, the tritone
+  // humming above the drone, a far-off thud and a few high notes that fall into the dark. A cold wind.
+  abyss: {
+    bpm: 60,
+    bass: [36, 36, 37, 36], // C2 C2 Db2 C2
+    pad: [[48, 51, 54], [48, 51, 54], [49, 53, 56], [46, 51, 54]], // Cdim, Cdim, Db, Bb-Eb-Gb
+    bells: { 6: 75, 22: 78, 41: 73, 58: 70 },
+    play(n, t, { tone, noise, midi: m, stepDur, bar, s, dest: d }) {
+      if (s === 0) {
+        const bd = stepDur * 16;
+        tone({ type: 'sine', f0: m(this.bass[bar]), t, dur: bd, vol: 0.2, attack: 1.5, dest: d });
+        tone({ type: 'triangle', f0: m(this.bass[bar] - 12), t, dur: bd, vol: 0.12, attack: 2, dest: d });
+        tone({ type: 'sine', f0: m(54), t, dur: bd, vol: 0.025, attack: 2.5, dest: d, detune: 9 }); // the tritone (Gb) hum
+        for (const p of this.pad[bar]) tone({ type: 'sawtooth', f0: m(p), t, dur: bd, vol: 0.016, attack: 2.4, dest: d, detune: p % 2 ? 6 : -6 });
+        noise({ t, dur: bd, vol: 0.02, type: 'bandpass', f0: 500, f1: 260, q: 0.5, dest: d }); // wind
+      }
+      if (s === 0 || (s === 10 && bar % 2 === 1)) tone({ type: 'sine', f0: 62, f1: 30, t, dur: 0.5, vol: 0.32, dest: d }); // a far-off thud
+      const b = this.bells[n];
+      if (b) {
+        tone({ type: 'sine', f0: m(b), f1: m(b) * 0.97, t, dur: 2.4, vol: 0.06, attack: 0.01, dest: d });
+        tone({ type: 'sine', f0: m(b) * 2.76, t, dur: 0.7, vol: 0.015, attack: 0.01, dest: d });
+      }
+    },
+  },
 };
 export const MUSIC_IDS = Object.keys(MUSIC);
 // The music variant a floor theme plays (an unknown theme plays the first variant).

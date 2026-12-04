@@ -311,7 +311,7 @@ export const THEMES = {
     },
   },
   forge: {
-    name: 'EMBER FORGE', base: 'fantasy', tiles: 'forge', props: 'forge', music: 'keep', vignette: 0.45, vignetteColor: [14, 4, 2],
+    name: 'EMBER FORGE', base: 'fantasy', tiles: 'forge', props: 'forge', music: 'forge', vignette: 0.45, vignetteColor: [14, 4, 2],
     colors: {
       // T4 Ember Forge: black basalt columns with lava glowing in the joints, iron-banded walls, soot and
       // slag; blackened iron, charred wood, molten metal for liquid, a hot orange flame.
@@ -349,7 +349,7 @@ export const THEMES = {
     },
   },
   abyss: {
-    name: 'THE ABYSS', base: 'gothic', tiles: 'abyss', props: 'abyss', music: 'crypt', vignette: 0.5, vignetteColor: [24, 20, 34],
+    name: 'THE ABYSS', base: 'gothic', tiles: 'abyss', props: 'abyss', music: 'abyss', vignette: 0.5, vignetteColor: [24, 20, 34],
     colors: {
       // T4 The Abyss: washed-out grey and pale violet; broken black slabs over a void that glows through the
       // gaps, pale crumbling walls, bone; grey dead wood, void for liquid, a pale violet soul flame.

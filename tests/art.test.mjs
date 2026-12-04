@@ -515,6 +515,58 @@ test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (
   assert.equal(sha('caverns'), 'e423cb52210afba8a6e2fbc19387eea9884e7ea7');
 });
 
+test('T4 theme data: forge and abyss draw their own tiles, props and music; only Hell still borrows', () => {
+  for (const id of ['forge', 'abyss']) {
+    const t = A.THEMES[id];
+    assert.ok(!t.standIn, `${id} has art of its own`);
+    assert.equal(t.tiles, id);
+    assert.equal(t.props, id);
+    assert.equal(t.music, id);
+    assert.ok(D.TILE_SETS.includes(t.tiles) && D.PROP_SETS[t.props]);
+  }
+  assert.equal(A.FLOOR_THEMES[4], 'forge');
+  assert.equal(A.FLOOR_THEMES[5], 'abyss');
+  assert.deepEqual(Object.keys(A.THEMES).filter((id) => A.THEMES[id].standIn), ['hell']);
+  assert.equal(A.THEMES.forge.base, 'fantasy');
+  assert.equal(A.THEMES.abyss.base, 'gothic');
+  // the T4 tokens are invisible in both base sets, so no other theme can show them
+  const own = { forge: ['lava1', 'lava2', 'lava3', 'soot', 'slag1', 'slag2'], abyss: ['void1', 'void2', 'void3'] };
+  for (const [id, ks] of Object.entries(own)) {
+    for (const k of ks) {
+      for (const set of ['fantasy', 'gothic']) assert.equal(A.PALETTE[set][k].slice(7), '00', `${set}.${k} has alpha 0`);
+      assert.ok(Sheet.paletteOf(id)[k][3] > 0, `${k} shows in ${id}`);
+      for (const other of Object.keys(A.THEMES)) if (other !== id) assert.equal(Sheet.paletteOf(other)[k][3], 0, `${k} is hidden in ${other}`);
+    }
+  }
+  // the player is never tinted: no theme overrides a player token
+  for (const id of ['forge', 'abyss']) assert.ok(!Object.keys(A.THEMES[id].colors).some((k) => /^(player|hair|skin)/.test(k)), `${id} leaves the player alone`);
+});
+
+test('T4 own patterns: the forge and abyss floor, decal and wall-face grids differ from every other set; lava, soot, slag, void and bone in their decals', () => {
+  const sets = Object.fromEntries(D.TILE_SETS.map((t) => [t, D.tileEntries('keep', t)]));
+  const grid = (e) => JSON.stringify(e.layers);
+  for (const key of ['floor0', 'floor9', 'floorD3', 'floorD12', 'wallFace0_0', 'wallFace2_0', 'wallFace3_1', 'wallFace4_2']) {
+    for (const a of ['forge', 'abyss']) for (const b of D.TILE_SETS) if (a !== b) assert.notEqual(grid(sets[a][key]), grid(sets[b][key]), `${a}/${b} ${key}`);
+  }
+  const tokensOf = (set, prefix) => { const used = new Set(); for (const [key, e] of Object.entries(sets[set])) { if (!key.startsWith(prefix)) continue; for (const l of e.layers) for (const ch of l.join('')) if (ch !== '.') used.add(e.legend[ch]); } return used; };
+  for (const k of ['lava1', 'lava2', 'lava3', 'soot', 'slag1', 'slag2']) assert.ok(tokensOf('forge', 'floor').has(k), `forge floor uses ${k}`);
+  for (const k of ['void1', 'void2', 'void3', 'bone1', 'bone2', 'bone3']) assert.ok(tokensOf('abyss', 'floor').has(k), `abyss floor uses ${k}`);
+  for (const k of ['iron1', 'iron2', 'iron3']) assert.ok(tokensOf('forge', 'wallFace').has(k), `forge walls are iron-banded (${k})`);
+  for (const k of ['void1', 'void2', 'void3', 'bone2']) assert.ok(tokensOf('abyss', 'wallFace').has(k), `abyss walls show ${k}`);
+  // lava runs in the forge floor's joints, not only in decals; the abyss floor has void in its gaps
+  const plain = (set) => new Set(Array.from({ length: D.FLOOR_CELLS ** 2 }, (_, c) => [...tokensOf(set, `floor${c}`)]).flat());
+  assert.ok(plain('forge').has('lava2') && plain('abyss').has('void2'));
+  for (const set of D.TILE_SETS) assert.deepEqual(Object.keys(sets[set]), Object.keys(sets.classic), `${set} fills the same keys`);
+});
+
+test('T4 props: the forge set leans to forge gear and the abyss set to statues, bones, urns and tombs', () => {
+  const names = (id) => D.propSetInfo(id).map((k) => k.name);
+  for (const k of ['anvil', 'bellows', 'brazier', 'weaponrack', 'crucible', 'ingots', 'slag']) assert.ok(names('forge').includes(k), `forge has ${k}`);
+  for (const k of ['statue', 'bones', 'urn', 'tomb']) assert.ok(names('abyss').includes(k), `abyss has ${k}`);
+  assert.equal(names('forge').length, 11);
+  assert.equal(names('abyss').length, 10);
+});
+
 // ---------- placeholders ----------
 
 const fnBody = (src, name) => {
