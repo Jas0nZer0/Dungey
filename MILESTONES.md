@@ -316,6 +316,86 @@ M9's unbundled figures were 171 ms and 485 ms. This machine is noisy (another 5-
 
 **What the owner does next.** (1) Open the itch.io project page, go to Edit game, Uploads, and upload `release/dungey-0.1.1.zip` over the old file (delete the 0.1 file so only one HTML build is left, then tick "This file will be played in the browser" on the new one again if it is not ticked). (2) Re-check the viewport 960x540 and the fullscreen button settings stayed. (3) Replace `04-boss.png` and `05-pick-screen.png` on the page with the new ones from `release/itch/screenshots/`. (4) Paste the devlog line from `PAGE.md`. (5) Open the draft or live page and run the "What to check in the draft" list, especially a floor change with the fade (nothing should shift when the fade ends) and the pick screen text. (6) `needs human`: whether the bigger text looks right to you, and whether the three recent runs on the title are enough.
 
+## 0.2.0 incremental loop
+
+The owner's goal: play like an incremental game. Progress carries over between runs through a skill
+tree bought with a currency. Node names, effects, costs and quips are in `design/skill-tree.md` (the
+source for the tree config; costs are first guesses until P7).
+
+**Decisions (owner, 2026-12-04).**
+- Currency **Embers**, spent in the **Sanctum** (the skill tree screen). Release as **0.2.0**.
+- A run has a **timer** that starts at **20 s**. Hourglass ranks raise it to 10:00. At 0:00 the run ends
+  ("time's up"). The fixed 10:00 soft cap goes; **Overtime** is a late node (needs the 10:00 rank): the
+  run goes on past 0:00 with exponential difficulty and x2 embers, and ends on death.
+- **Death and the timer both keep every ember earned.** Quitting from pause also banks them (closes the
+  old gap where an abandoned run recorded nothing).
+- Permadeath stays: the run's build is always lost.
+- Embers come mostly from kills, weighted by enemy type, plus bosses and floors. Unlocking harder
+  content raises income.
+- **Seeds stay stable.** `floorgen.js` and its RNG order do not change. Boss room and stairs room are
+  generated as today; without the Stairs node the stairs tile is not drawn and does nothing.
+- One boss per floor. With Boss Lair it sleeps in its room and wakes when the player enters (no more
+  2:00 spawn). Its death opens the stairs if Stairs is owned.
+- Abilities: passive (automatic) and active (Space or left click; Second Slot on right click), all
+  added to the level-up roster once unlocked. Second Slot is in 0.2.0.
+- Breakable clutter (Plunder branch) uses the existing props; the brazier stands in for a candelabra.
+- Tree text format: NAME, short effect, quip. No "Achievement unlocked" wording.
+- Player stats still never change with depth or time: tree bonuses are applied once at run start
+  through `build.js`.
+- Tests keep checking the full game: `resetGame()` defaults to the everything-unlocked rules (`FULL`),
+  which reproduce 0.1.1 exactly. `?unlock=all` does the same in the browser (soak and harness scripts).
+
+**Phases** (one session each; each ends with `npm test` green and a Handoff line).
+
+### P1. Core loop: embers, timer, storage v2
+Status: in progress
+- [ ] Run rules object (`src/meta.js`): built from owned ranks; `FULL` reproduces 0.1.1.
+- [ ] Run timer from Hourglass; time's up ends the run (state `timeup`) unless Overtime is owned.
+- [ ] Embers earned live during a run (per kill by type, boss, floor; x2 in overtime) and banked on
+      death, time's up and quit. Shown on the HUD, the end screen and the title.
+- [ ] Storage v2 with a migration from v1 (bests, runs, settings, hint kept). Tests for migration and
+      the existing stub cases.
+- [ ] `?unlock=all` dev parameter.
+- [ ] Tests updated or added; stats invariant test unchanged and passing.
+
+### P2. Sanctum: tree data and screen
+Status: not started
+- [ ] `src/tree.config.js` with every node from `design/skill-tree.md`.
+- [ ] Sanctum screen from the title and the end screen: buy ranks, needs and costs enforced, saved.
+- [ ] Tooltip: NAME, effect, slanted muted quip. Text tiers, no overlap at 960x540 (text tests).
+- [ ] `needs human`: look of the tree.
+
+### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
+Status: not started
+- [ ] Enemy types and spawn rate follow the tree; starting pool is chasers only.
+- [ ] Weapon and card pools follow the tree; starting card pool is 4 cards.
+- [ ] Body nodes applied through `build.js` at run start; stats invariant holds with ranks.
+
+### P4. Bosses, stairs, floors
+Status: not started
+- [ ] Sleeping boss in its lair (Boss Lair), wakes on entry or damage; Trophies.
+- [ ] Stairs hidden and inert without the Stairs node; floor nodes cap the depth; Endless Depths.
+- [ ] Overtime node; overtime cue fires at the timer's end when owned.
+- [ ] Seeds unchanged (floorgen tests untouched).
+
+### P5. Plunder: breakable clutter
+Status: not started
+- [ ] Wood props break (hidden HP), stone props with Stone Breaker; drops XP, embers, relics.
+- [ ] Map, flow field, minimap and collision update when a prop breaks.
+
+### P6. Abilities
+Status: not started
+- [ ] Passive: Nova, Frost Aura, Chain Spark, Borrowed Time. Active: Dash, Bomb, Ward Pulse, Time Stop.
+- [ ] Active slot on Space or left click, Second Slot on right click. HUD cooldowns.
+
+### P7. Balance and release 0.2.0
+Status: not started
+- [ ] `scripts/sim.mjs` plays with a given set of ranks; reports embers per run and runs to full tree.
+- [ ] Costs tuned: first unlock after 1 to 2 runs, full tree in about 3 hours.
+- [ ] `FULL` rules sim matches the 0.1.1 baseline.
+- [ ] Version 0.2.0, release gate, page kit, `HANDOVER.md` updated.
+- [ ] `needs human`: progression feel.
+
 ## Out of scope for v1
 
 - Global leaderboard (needs separate hosting).
