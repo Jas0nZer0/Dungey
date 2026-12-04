@@ -818,8 +818,64 @@ new theme's creature overrides cover the enemy ramps only. Known: the coral's gr
 close to kelp, the puffball is small, and Caverns floor detail is faint at 1x; judge in play.
 
 ### T4. Ember Forge and The Abyss
-Status: not started
-- [ ] As T3.
+Status: done (the look and sound check needs a person)
+- [x] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music for each; `standIn`
+  removed (only Hell keeps it); the "themes differ" and readability tests pass for every pair of the six drawn themes.
+- [x] Ember Forge (floor 5): black basalt with orange and red; columnar basalt floor with lava in about one joint in
+  seven; iron-banded wall faces; ember crack, soot and slag decals; 11 prop kinds (4 wooden, 6 animated); E Phrygian
+  at 140 bpm (Keep 132), heavier: double kick, palm-muted chugs with a sub octave, an anvil ring on the backbeat.
+- [x] The Abyss (floor 6): washed-out grey and pale violet; pale broken slabs over black gaps where the void glows
+  violet; dark crumbling wall faces; void crack and scattered bone decals; 10 prop kinds (2 wooden, 5 animated);
+  a sparse C Locrian drone at 60 bpm (about 10 events a bar, under a third of the Crypt's).
+- [x] Clutter tests (set size, wooden and free kinds, half animated, no matching touching sprites over 200 seeds and
+  dense shapes, rows join, 4 differing variants, frames move) run over both new sets.
+- [x] Keep (`bd7e1c43...`), Sunken Halls (`9b403d24...`), Crypt (`b5db2c88...`) and Fungal Caverns (`e423cb52...`)
+  are pixel-identical (SHA-1 pins in `tests/art.test.mjs`, Sunken and Caverns pinned first, before any T4 change); their
+  music is pinned by a SHA-1 of every scheduled event (`tests/audio.test.mjs`) and unchanged. The player look is
+  identical on all seven sheets; the atlas layout and keys are shared (tested).
+- [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff. `npm test` green after
+  every commit (398 pass, 1 old skip). Chromium walk of floors 1 to 8: no console errors, the right theme on each floor.
+- [ ] `needs human`: look and sound (`?play&seed=1&theme=forge|abyss`; `node scripts/art-scene.mjs <dir>` and
+  `node scripts/art-props.mjs <dir>` draw them without a browser).
+
+**Handoff:** Layout: `TILE_SETS` gains `forge` and `abyss`; their grids sit in `src/art/data.js` under "T4 tile sets":
+`forgeFloor` (Voronoi columns on a staggered 6x6 grid; a hashed 15% of the joints between two columns carry lava,
+char E, white-hot F flecks, a glow e on the stone beside it), `abyssFloor` (4x4 Voronoi slabs, a gap where the
+second-nearest centre is within 2.2 px, one slab lost to the void, faint void glow i/I in the gaps by a wrapping value
+noise, hairline cracks), shared helpers `wrapNoise` and `voronoi`, `T4_DECALS` and `T4_FLOOR_DECOR`, `forgeFace` (two
+courses of big blocks between two iron bands with rivets, soot at the plinth) with `FORGE_FACE_DECOR` (lava seep,
+furnace mouth behind a grate, tongs and hammer), `abyssFace` (ashlar, a crack, chunks broken off the foot) with
+`ABYSS_FACE_DECOR` (skull and bones, soul-flame sconce, void rift), `t4FaceTile`, `T4_FLOOR_LEGEND` and
+`T4_WALL_LEGEND`. `tileEntries` picks T4 grids for those two sets; the T3 path is unchanged. **Palette:** 9 new tokens,
+alpha 00 in both base sets: `lava1 lava2 lava3 soot slag1 slag2` (Forge) and `void1 void2 void3` (Abyss); bones use
+the shared bone ramp. Forge (base fantasy) is red-brown basalt (floor fill `#422a20`), near-black wall tops with a
+lava-lit rim, stone is basalt, iron blackened, cap red-hot metal, ooze molten metal, leaf quench water, cloth leather,
+moss soot; vignette 0.45 red-black. Abyss (base gothic) is pale grey-violet slabs (`#6e6a78`) over black, dark violet
+wall faces and near-black tops, bone and stone washed out, wood grey, flame a pale violet soul fire, ooze the void,
+cap the violet glow where the void shows; vignette 0.5 grey-violet. Creature ramps (never the player) were made by an
+HSL shift and pasted as literals: Forge = Keep ramps +18 degrees, more saturated, darker shadows, the boss in warm
+blackened iron; Abyss = Crypt ramps lifted, desaturated a little and drawn toward violet, the shooter a washed coral
+and the boss bleached bone, so every pair of drawn themes differs and the five enemies stay 40 apart. Mid-dark floors
+collide with Keep, Crypt or Caverns in the "themes differ" test, which is why the Abyss floor is pale and the Forge
+floor warm. **Props** (`src/art/props.js`, "T4"): `PROP_SETS.forge` = anvil (fire: sparks), bellows (wood), brazier
+(the old grid, forge variants), weaponrack (wood, old grid), quench (wood, liquid), crucible (the cauldron grid,
+liquid), ingots (iron, gold, copper, pig iron), slag (fire: `glowPulse` steps every flame pixel f F y F at its own
+phase), chains (hanging, the Sunken grid, forge loads), grindstone, orecrate (wood); `PROP_SETS.abyss` = statue, bones,
+urn (fire: a soul flame and motes, the old urn grid with 3 rows on top), tomb (old grid), pillar, voidpool (liquid),
+candles (fire, three flames), cage (hanging, the Crypt grid, abyss variants), deadtree (wood, plant sway), coffin
+(wood). New helpers `glowPulse` and `hangSwing`. **Music** (`src/audio.js`): `MUSIC.forge` (140 bpm, bass E2 F2 E2 D2,
+kick on every beat plus step 14 and a double before bar 4 ends, 12 muted sixteenths of saw plus a square an octave
+down, snare with an anvil ring (a narrow noise band at 3.4 kHz, a short square at 1318 Hz and a sine partial), power
+chords on steps 0, 7, 10, a square lead) and `MUSIC.abyss` (60 bpm, bass C2 C2 Db2 C2, a sine and a triangle drone
+an octave apart with a 1.5 to 2 s swell, a Gb hum, a diminished saw pad, band-passed wind, a far thud, four high
+sines that sag 3% as they ring). **Tests:** `tests/art.test.mjs` "T4: the Sunken Halls and Fungal Caverns sheets are
+pixel-identical", "T4 theme data", "T4 own patterns", "T4 props"; `tests/audio.test.mjs` "T4: Keep, Crypt, Sunken
+Halls and Fungal Caverns sound exactly as in T3" (`events(id)` records every tone and noise of a 4-bar pattern),
+"T4: Ember Forge ...", "T4: The Abyss ..."; `tests/clutter.test.mjs` DRAWN lists six themes. **For T5:** as T3 and
+T4; the T4 helpers (`wrapNoise`, `voronoi`, `glowPulse`, `hangSwing`) can be reused. The Forge (`73dbbfb2...`) and
+Abyss (`915821b8...`) sheets and their music are pinned too, so T5 must keep all six drawn themes as they are. Known: the Forge floor is busy with lava and may need fewer open joints; the Abyss bone decals are small at 1x;
+the Abyss dead tree and coffin are dark on the pale floor; the forge chains reuse the Sunken grid and the abyss cage
+the Crypt grid, with new variants; judge in play.
 
 ### T5. Hell
 Status: not started

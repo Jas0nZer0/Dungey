@@ -413,6 +413,8 @@ test('T4: Keep, Crypt, Sunken Halls and Fungal Caverns sound exactly as in T3 (S
   assert.equal(sha('crypt'), '2a0d269b7ae34193b2f9b94c5138262cf164e591');
   assert.equal(sha('sunken'), '08b42332f65652dd9781d8511d41b4a3e25fe618');
   assert.equal(sha('caverns'), 'fc1b9c2d71e86f66728465dccef1b1073bf114f3');
+  assert.equal(sha('forge'), '79389c815b91a849b0720a2e868ada56d33e9b6d'); // T4's own, pinned for T5
+  assert.equal(sha('abyss'), '143922f9137f9515de73803ed35bd2f6ed336684');
   for (const id of ['keep', 'crypt', 'sunken', 'caverns']) assert.equal(MUSIC[id].bpm, { keep: AUDIO.bpm, crypt: AUDIO.bpm, sunken: 96, caverns: 104 }[id]);
 });
 

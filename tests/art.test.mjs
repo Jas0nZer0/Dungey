@@ -515,6 +515,14 @@ test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (
   assert.equal(sha('caverns'), 'e423cb52210afba8a6e2fbc19387eea9884e7ea7');
 });
 
+test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can prove it leaves them alone', async () => {
+  const { createHash } = await import('node:crypto');
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
+  assert.equal(sha('forge'), '73dbbfb2881d60b87ebf947fa572a4e3064286f5');
+  assert.equal(sha('abyss'), '915821b8cbf4720453353a3fd3991139485fef48');
+});
+
 test('T4 theme data: forge and abyss draw their own tiles, props and music; only Hell still borrows', () => {
   for (const id of ['forge', 'abyss']) {
     const t = A.THEMES[id];
