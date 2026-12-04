@@ -1509,7 +1509,7 @@ function abyssFloor() {
   const glow = wrapNoise(rnd, 16);
   const lost = 6; // the slab that fell into the void
   const g = blank(MACRO, MACRO);
-  const isGap = (x, y) => { const xx = (x + MACRO) % MACRO; const yy = (y + MACRO) % MACRO; return gap[yy][xx] < 1.6 || id[yy][xx] === lost; };
+  const isGap = (x, y) => { const xx = (x + MACRO) % MACRO; const yy = (y + MACRO) % MACRO; return gap[yy][xx] < 2.2 || id[yy][xx] === lost; };
   for (let y = 0; y < MACRO; y++) {
     for (let x = 0; x < MACRO; x++) {
       const k = id[y][x];

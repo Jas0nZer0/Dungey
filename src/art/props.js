@@ -1347,12 +1347,470 @@ const K_C_HEAP = {
   },
 };
 
+// ---------- T4: Ember Forge and The Abyss ----------
+// Forge colours: stone is basalt, iron is blackened, cap is red-hot metal, ooze is molten metal, flame is
+// orange, leaf is dark quench water, cloth is leather, moss is soot. Abyss colours: stone and bone are pale
+// and washed out, wood is grey dead wood, flame is a pale violet soul fire, ooze is the void, cap glows
+// violet where the void shows through.
+const F_ANVIL = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '....okKhhKko....',
+  '.ooooooooooooo..',
+  'oIjjjjjjjjjjjIo.',
+  '.oojIIIIIIIIIio.',
+  '...ooIIIIIIiio..',
+  '.....oIIIIio....',
+  '.....oiIIiio....',
+  '....ooIIIIioo...',
+  '...oTtttttrrqo..',
+  '...otttttrrrqo..',
+  '...otrrtrrrqqo..',
+  '....ooooooooo...',
+];
+const F_BELLOWS = [
+  '................',
+  '................',
+  '................',
+  '.......oooooooo.',
+  '.....ooTTTTTTto.',
+  '...ooTTtttttrqo.',
+  '.ooIjooooooooo..',
+  'oIjIoEEDEEDEEDo.',
+  '.ooIoDDCDDCDDCo.',
+  '...ooEEDEEDEEDo.',
+  '....oDDCDDCDDCo.',
+  '.....oooooooooo.',
+  '.....oTtttttrrqo',
+  '......oTtttrrqo.',
+  '.......oooooooo.',
+  '................',
+];
+const F_QUENCH = [
+  '................',
+  '................',
+  '....oooooooo....',
+  '..ooLLLLLLLLoo..',
+  '.oLLeLLLLLLLLLo.',
+  '.olLLLLLLeLLLlo.',
+  '.oiIjjjjjjjIIio.',
+  'oqtTTtttrtrrrrqo',
+  'oiIjjIIIIIIiiiio',
+  'oqtTTtttrtrrrqqo',
+  'oqtTTtttrtrrrqqo',
+  'oqtTTtttrtrrrqqo',
+  '.oiIjjIIIIIiiio.',
+  '.oqtTtttrtrrrqo.',
+  '..ooqqqqqqqqoo..',
+  '....oooooooo....',
+];
+const F_INGOTS = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '......oooooo....',
+  '.....ojjjjIio...',
+  '.....oIIIIiio...',
+  '...oooooooooooo.',
+  '..ojjjjIiojjjjIo',
+  '..oIIIIiiooIIIio',
+  '.oooooooooooooo.',
+  '.ojjjjIiojjjjIio',
+  '.oIIIIiiooIIIiio',
+  '.oooooooooooooo.',
+  '................',
+  '................',
+];
+const F_SLAG = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '......ooooo.....',
+  '....oo3221Fo....',
+  '...o32211fF1o...',
+  '..o3221F1121oo..',
+  '.o32111fF1112o..',
+  '.o2211111F1121o.',
+  'o3221F11111f121o',
+  'o2111fF111111o1o',
+  '.o11111111F11oo.',
+  '..oooooooooooo..',
+  '................',
+];
+const F_GRIND = [
+  '................',
+  '................',
+  '.....oooooo.....',
+  '....o444433o....',
+  '...o43333322o...',
+  '...o43oooo22o...',
+  '..oo43ojjo21oo..',
+  '.oTo43oIio21oto.',
+  '.oto33oooo21oqo.',
+  '.oto33222221oqo.',
+  '.oTTo222211otqo.',
+  '.ottTooooooTTqo.',
+  '.ottttttttttrqo.',
+  '.oqo........oqo.',
+  '.ooo........ooo.',
+  '................',
+];
+const F_ORE = [
+  '................',
+  '................',
+  '................',
+  '....oo..oo......',
+  '..oo43oo43oooo..',
+  '.o432o3421o32o..',
+  '.oTTTTTTTTTTTTo.',
+  '.otrrrrrrrrrrqo.',
+  '.oTttTttTttTtqo.',
+  '.oiIIIIIIIIIiio.',
+  '.otrrtrrtrrtrqo.',
+  '.oTttTttTttTtqo.',
+  '.otrrtrrtrrtrqo.',
+  '.oqqqqqqqqqqqqo.',
+  '..oooooooooooo..',
+  '................',
+];
+
+const glowPulse = (g, f) => { // every flame pixel steps f, F, y, F at its own phase
+  for (let y = 0; y < g.length; y++) for (let x = 0; x < g[y].length; x++) if (FLAME.has(g[y][x])) g[y][x] = 'fFyF'[(x * 3 + y + f) % 4];
+};
+const hangSwing = (g, f, y0, y1) => { // the load swings, the posts at the sides stay
+  const still = g.map((r) => r.slice());
+  shiftRows(g, y0, y1, [0, 1, 0, -1][f]);
+  for (let y = y0; y <= y1; y++) for (const x of [0, 1, 2, 3, 12, 13, 14, 15]) g[y][x] = still[y][x];
+};
+
+const K_F_ANVIL = {
+  name: 'anvil', rows: F_ANVIL, free: true, anim: 'fire',
+  decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '....m...........', '...mMm......c...', '...........c....', '................'],
+  variant(g, v) {
+    if (v === 1) block(g, 9, 2, ['..oo.', '.oTTo', 'ojjto', 'oooo.']); // a hammer laid on the face
+    if (v === 2) { put(g, 0, 3, 'ojjj'); put(g, 0, 4, '.ooo'); } // tongs holding the bar
+    if (v === 3) { put(g, 4, 3, '.okKKko.'); put(g, 4, 4, '.oh..ho.'); } // a horseshoe instead of the bar
+  },
+  frame(g, f) { motes(g, f, [[5, 3], [8, 2], [11, 3], [6, 1]], 'y'); },
+};
+const K_F_BELLOWS = {
+  name: 'bellows', rows: F_BELLOWS, wood: true,
+  decals: ['................', '................', '................', '................', '................', '........c.......', '................', '................', '................', '................', '................', '................', '.......m........', '......mMm.......', '................', '................'],
+  variant(g, v) {
+    if (v === 1) { put(g, 7, 8, 'TT'); put(g, 7, 9, 'tT'); } // a patch on the leather
+    if (v === 2) block(g, 13, 0, ['.o.', 'oto', 'oto']); // the handle raised
+    if (v === 3) { put(g, 0, 6, 'F'); put(g, 0, 8, 'f'); } // a glow at the nozzle
+  },
+};
+const K_F_BRAZIER = base('brazier', {
+  name: 'brazier', anim: 'fire',
+  variant(g, v) {
+    if (v === 1) block(g, 11, 2, ['...o', '..oj', '.oj.', 'oj..', 'j...']); // tongs left in the coals
+    if (v === 2) block(g, 0, 11, ['.....o43o.......', '.....o32o.......', '....o4332o......', '...o433221o.....', '..o43322211o....', '..oooooooooo....']); // a basalt foot
+    if (v === 3) swap(g, { I: 'K', j: 'h', i: 'k' }, 7, 9); // the bowl glowing red
+  },
+  frame(g, f) { fire(g, f, 0, 6); },
+});
+const K_F_RACK = base('weaponrack', {
+  name: 'weaponrack', wood: true,
+  variant(g, v) {
+    if (v === 1) swap(g, { j: 'h', I: 'K' }, 0, 2, 6, 9); // a fresh blade, still red-hot
+    if (v === 2) { for (let y = 3; y <= 7; y++) put(g, 10, y, '......'); block(g, 10, 3, ['oooooo', 'ojjjIo', 'oIIIio', '..ot..', '..ot..']); } // a hammer for the axe
+    if (v === 3) { swap(g, { j: 'K', I: 'k' }, 3, 7, 1, 3); put(g, 12, 11, 'y'); } // a glowing spear head
+  },
+});
+const K_F_QUENCH = {
+  name: 'quench', rows: F_QUENCH, wood: true, anim: 'liquid',
+  decals: ['................', '................', '................', '................', '................', '................', '................', '..m.............', '.mM.............', '................', '...........c....', '............c...', '................', '................', '................', '................'],
+  variant(g, v) {
+    if (v === 1) block(g, 11, 0, ['.oo', 'ojo', 'ojo', 'ojo']); // a blade cooling in it
+    if (v === 2) block(g, 1, 0, ['o...', 'jo..', '.jo.', '..j.']); // tongs on the rim
+    if (v === 3) { put(g, 1, 9, 'jj'); put(g, 1, 10, 'IJ'); } // a dipper hung on the side
+  },
+  frame(g, f) {
+    bubbles(g, f, [[5, 4], [9, 5], [11, 4]], 'e', 'l', ['L']);
+    motes(g, f, [[6, 1], [10, 1]], 'w');
+  },
+};
+const K_F_CRUCIBLE = base('cauldron', {
+  name: 'crucible', anim: 'liquid',
+  variant(g, v) {
+    g[2][5] = '.'; g[2][10] = '.';
+    if (v === 1) block(g, 10, 0, ['..oo', '.ojo', 'ojo.']); // a long ladle
+    if (v === 2) block(g, 3, 0, ['oooooooooo', 'j........j', 'j........j']); // a chain bail over it
+    if (v === 3) put(g, 4, 5, '1221'); // a crust of slag
+  },
+  frame(g, f) {
+    bubbles(g, f, [[6, 5], [9, 4], [11, 5]], 'x', 'z', ['Z']);
+    motes(g, f, [[5, 3], [10, 3]], 'y');
+    fire(g, f, 13, 14);
+  },
+});
+const K_F_INGOTS = {
+  name: 'ingots', rows: F_INGOTS, free: true, decals: [],
+  variant() {},
+  recolor: [null, { j: 'Y', I: 'G', i: 'g' }, { j: 'h', I: 'K', i: 'k' }, { j: '4', I: '3', i: '2' }], // gold, copper, pig iron
+};
+const K_F_SLAG = {
+  name: 'slag', rows: F_SLAG, free: true, anim: 'fire',
+  decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................'],
+  variant(g, v) {
+    if (v === 1) { put(g, 13, 13, 'y'); put(g, 0, 14, '.F'); } // embers rolled off
+    if (v === 2) block(g, 5, 3, ['..o..', '.oFo.', 'oFyFo']); // a fresh pour on top
+    if (v === 3) swap(g, { 3: '2', 2: '1' }); // a darker, older heap
+  },
+  frame(g, f) { glowPulse(g, f); },
+};
+const K_F_CHAINS = {
+  name: 'chains', rows: S_CHAINS, decals: [], anim: 'hanging',
+  variant(g, v) {
+    if (v === 1) block(g, 8, 11, ['oj.o', 'ojjo', '.oo.', '....']); // a hook
+    if (v === 2) block(g, 5, 11, ['oooooo', 'oIjjIo', 'oFyyFo', '.oooo.']); // a pot of coals
+    if (v === 3) block(g, 5, 9, ['..oo', '..oj', '..o.', '....', '....']); // one chain snapped
+  },
+  frame(g, f) { hangSwing(g, f, 5, 14); },
+};
+const K_F_GRIND = {
+  name: 'grindstone', rows: F_GRIND, free: true,
+  decals: ['................', '................', '................', '................', '.....c..........', '......c.........', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................'],
+  variant(g, v) {
+    if (v === 1) block(g, 12, 5, ['ooo', 'jjo', 'oIo']); // a crank
+    if (v === 2) put(g, 2, 13, 'oLLLLLLLLLLo'); // a trough of water under it
+    if (v === 3) block(g, 1, 2, ['oo', 'jo', '.jo', '..j']); // a blade at the wheel
+  },
+};
+const K_F_ORE = {
+  name: 'orecrate', rows: F_ORE, wood: true,
+  decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '..m.............', '.mMm.......c....', '..........c.....', '................', '................', '................'],
+  variant() {},
+  recolor: [null, { 3: 'G', 4: 'Y', 2: 'g' }, { 3: 'i', 4: 'I', 2: 'o' }, { 3: 'K', 4: 'h', 2: 'k' }], // gold ore, coal, copper
+};
+
+const A_STATUE = [
+  '.....oooo.......',
+  '....o4433o......',
+  '....o4oo3o......',
+  '....o4332o......',
+  '...oo4322oo.....',
+  '..o44333322o....',
+  '..o43o3332o.o...',
+  '..o43o33322o....',
+  '..oo4o3332o.....',
+  '....o43321o.....',
+  '....o43321oo....',
+  '...o4433221o3o..',
+  '.oooooooooooooo.',
+  '.o444444444443o.',
+  '.o33333o333332o.',
+  '.o3222o2222221o.',
+  '.o2111111o1111o.',
+  '.oooooooooooooo.',
+];
+const A_BONES = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '......ooooo.....',
+  '.....oVVVvvo....',
+  '....oVoVvovuo...',
+  '....oVVVVvvuo.oo',
+  '..ooooVvvuoo.oVo',
+  '.oVVvvooooovvVvo',
+  'oVvvuuoVVvoouuo.',
+  'ouuoVVvvvuuoVVvo',
+  '.oVvvuoouuVVvvuo',
+  '..oooo..oooooo..',
+  '................',
+];
+const A_URN = ['................', '................', '................', ...OLD_BY_NAME.urn.rows];
+const A_PILLAR = [
+  '................',
+  '.....oo.........',
+  '....o4ooo.......',
+  '....o433o.......',
+  '....o4332oo.....',
+  '....o43322o.....',
+  '....o43o22o.....',
+  '....o433o2o.....',
+  '....o4332oo.....',
+  '....o43322o.ooo.',
+  '....o43322oo432o',
+  '...oo43322oo321o',
+  '..o4443332221oo.',
+  '..o3333222221o..',
+  '..o2211111111o..',
+  '...ooooooooooo..',
+];
+const A_POOL = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '....oooooooo....',
+  '..oo1zzzzzz1oo..',
+  '.o1zzZZZZZZzz1o.',
+  '.o1zZZxZZZZZz1o.',
+  'o1zZZZZZZxZZZz1o',
+  'o1zZZZZZZZZZZz1o',
+  '.o1zZZZxZZZZz1o.',
+  '.o1zzZZZZZZzz1o.',
+  '..oo1zzzzzz1oo..',
+  '....oooooooo....',
+  '................',
+  '................',
+];
+const A_CANDLES = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '..oVo.......oVo.',
+  '..oVo..oVo..ovo.',
+  '..ovo..oVo..ovo.',
+  '..ovo..ovo..ovo.',
+  '..ovo..ovo..ouo.',
+  '..ouo..ovo..ouo.',
+  '.oVvvo.ouo.oVvo.',
+  'oVvvvuooVvoVvvuo',
+  '.ouuuuuuuuuuuuo.',
+  '..oooooooooooo..',
+  '................',
+];
+const A_TREE = [
+  '...o.......o....',
+  '..oto.....oto.o.',
+  '...oto...oto.oto',
+  'o...otooot...to.',
+  'to...ottto..oto.',
+  '.too.otttooott..',
+  '...ttotttottoo..',
+  '.....ottttto....',
+  '......otttto....',
+  '......ottTto....',
+  '......otTtto....',
+  '......otTtro....',
+  '.....ottTtrro...',
+  '....ottooottro..',
+  '...oto.....oto..',
+  '...oo.......oo..',
+];
+
+const K_A_STATUE = {
+  name: 'statue', rows: A_STATUE,
+  decals: ['................', '................', '................', '................', '................', '..........c.....', '................', '...W............', '..WW............', '..........c.....', '...........c....', '................', '................', '..........W.....', '.........WW.....', '................', '................', '................'],
+  variant(g, v) {
+    if (v === 1) block(g, 4, 0, ['......', '......', '......', '......', '.oooo.']); // headless
+    if (v === 2) { put(g, 2, 11, 'ovVo'); put(g, 9, 11, 'oVvVo'); } // bones at its feet
+    if (v === 3) { put(g, 6, 6, 'k'); put(g, 7, 7, 'K'); put(g, 7, 8, 'h'); put(g, 6, 9, 'K'); put(g, 7, 14, 'hK'); } // the void glowing through a crack
+  },
+};
+const K_A_BONES = {
+  name: 'bones', rows: A_BONES, free: true, decals: [],
+  variant(g, v) {
+    if (v === 1) block(g, 1, 6, ['.ooo.', 'oVoVo', 'oVVvo', '.ouo.']); // a second skull
+    if (v === 2) block(g, 12, 2, ['..o', '.oj', '.oI', 'oIo', 'Io.']); // a rusted blade in the pile
+    if (v === 3) block(g, 5, 4, ['.......', '.......', 'oVoVoVo', 'ovovovo']); // a ribcage on top
+  },
+};
+const K_A_URN = {
+  name: 'urn', rows: A_URN, free: true, anim: 'fire',
+  decals: ['................', '................', '................', ...OLD_BY_NAME.urn.decals],
+  variant(g, v) {
+    if (v === 1) { put(g, 9, 9, 'o'); put(g, 10, 10, 'o'); put(g, 10, 11, 'o'); put(g, 11, 12, 'o'); } // a crack down the side
+    if (v === 2) { put(g, 3, 11, 'oDEEEEEEEDCo'); } // a pale rag tied round it
+    if (v === 3) { put(g, 0, 17, '.oo'); put(g, 0, 16, '...'); put(g, 12, 17, 'o3o'); put(g, 11, 16, '....'); } // ash spilled at the foot
+  },
+  frame(g, f) { candle(g, 7, 1, f); motes(g, f, [[6, 1], [9, 2]], 'y'); },
+};
+const K_A_TOMB = base('tomb', {
+  name: 'tomb',
+  variant(g, v) {
+    if (v === 1) { put(g, 2, 3, 'oooooooooooo'); put(g, 4, 4, 'oVvVo'); } // the lid slid aside, a skull
+    if (v === 2) block(g, 10, 1, ['....', '...o', '..o3', '.o32']); // a corner broken off
+    if (v === 3) { swap(g, { 4: '3' }, 3, 7, 3, 12); for (const [x, y] of [[5, 3], [6, 4], [7, 5], [8, 5], [9, 6], [10, 7]]) g[y][x] = 'K'; } // a rift glowing in the lid
+  },
+});
+const K_A_PILLAR = {
+  name: 'pillar', rows: A_PILLAR, free: true,
+  decals: ['................', '................', '................', '................', '.....W..........', '....WW..........', '................', '................', '................', '................', '................', '................', '..........c.....', '...........c....', '................', '................'],
+  variant(g, v) {
+    if (v === 1) block(g, 4, 1, ['.......', '.......', '.......', '.oo.o..', 'o4o43o.']); // snapped lower
+    if (v === 2) { put(g, 2, 11, 'oVo'); put(g, 1, 12, 'ovuo'); } // a skull at the foot
+    if (v === 3) { put(g, 6, 5, 'K'); put(g, 7, 6, 'h'); put(g, 7, 7, 'K'); put(g, 6, 8, 'k'); } // the void through the crack
+  },
+};
+const K_A_POOL = {
+  name: 'voidpool', rows: A_POOL, free: true, anim: 'liquid', decals: [],
+  variant(g, v) {
+    if (v === 1) block(g, 9, 9, ['oVo', 'ovo']); // a skull afloat
+    if (v === 2) { put(g, 0, 5, 'ovVo'); put(g, 12, 12, 'oVvo'); } // bones on the rim
+    if (v === 3) put(g, 4, 4, 'oVVVVvvo'); // a bone bridge over it
+  },
+  frame(g, f) { bubbles(g, f, [[5, 9], [9, 10], [11, 8], [7, 7], [4, 10]], 'x', 'z', ['Z']); },
+  recolor: [null, null, { z: 'k', Z: 'K', x: 'h' }, null], // a brighter rift
+};
+const K_A_CANDLES = {
+  name: 'candles', rows: A_CANDLES, free: true, anim: 'fire', decals: [],
+  variant(g, v) {
+    if (v === 1) { put(g, 12, 5, '...'); put(g, 12, 6, '...'); put(g, 12, 7, 'oVo'); } // one burnt short
+    if (v === 2) { put(g, 6, 11, 'oVvVo'); put(g, 6, 12, 'oVoVo'); } // a skull holds the middle one
+    if (v === 3) { put(g, 4, 8, 'V'); put(g, 4, 9, 'v'); put(g, 10, 9, 'V'); put(g, 10, 10, 'u'); } // wax runs
+  },
+  frame(g, f, v) {
+    candle(g, 2, 2, f);
+    candle(g, 7, 3, (f + 1) % 4);
+    candle(g, 12, v === 1 ? 4 : 2, (f + 2) % 4);
+  },
+};
+const K_A_CAGE = {
+  name: 'cage', rows: CAGE, decals: [], anim: 'hanging',
+  variant(g, v) {
+    if (v === 1) swap(g, { v: 'K', V: 'h' }, 8, 13, 6, 14); // a soul trapped in it
+    if (v === 2) { put(g, 9, 9, 'vVv'); put(g, 9, 10, '.V.'); put(g, 10, 12, 'vvv'); } // a skeleton
+    if (v === 3) { put(g, 10, 8, '...'); put(g, 10, 9, '...'); put(g, 10, 13, 'v'); put(g, 6, 13, 'V'); } // bars broken
+  },
+  frame(g, f) {
+    const d = [0, 1, 0, -1][f];
+    shiftRows(g, 6, 13, d);
+    for (let y = 6; y <= 13; y++) for (let x = 0; x < 4; x++) g[y][x] = CAGE[y][x];
+    for (let y = 6; y <= 13; y++) if (d > 0 && g[y][4] !== '.') g[y][4] = '.';
+  },
+};
+const K_A_TREE = {
+  name: 'deadtree', rows: A_TREE, wood: true, free: true, anim: 'plant', decals: [],
+  variant(g, v) {
+    if (v === 1) { put(g, 2, 14, 'ovVo'); put(g, 11, 14, 'oVo'); } // bones in the roots
+    if (v === 2) for (const [x, y] of [[3, 0], [11, 0], [14, 2], [0, 3]]) g[y][x] = 'K'; // violet buds of the void
+    if (v === 3) block(g, 0, 0, ['.....', '.....', '.....', '.....', '.....', '.....']); // a branch broken off
+  },
+  frame(g, f) { sway(g, 0, 6, f); },
+};
+const K_A_COFFIN = {
+  name: 'coffin', rows: COFFIN, wood: true,
+  decals: ['................', '................', '................', '.....W..........', '....WW..........', '................', '................', '........c.......', '.........c......', '................', '................', '................', '................', '................', '................', '................'],
+  variant(g, v) {
+    if (v === 1) { put(g, 4, 6, 'oKhKo'); put(g, 5, 7, 'oKo'); } // the lid split, the void beneath
+    if (v === 2) { put(g, 3, 12, 'ovVo'); put(g, 10, 13, 'oVvo'); } // bones spilling out
+    if (v === 3) { swap(g, { G: 't', Y: 't' }); put(g, 5, 9, 'oo'); put(g, 8, 4, 'oo'); } // rotten through, no cross
+  },
+};
+
 // Each set in the order of its slots (a tile's kind is its slot). Themes name a set in THEMES.
 export const PROP_SETS = {
   keep: [K_BARREL, K_BOOKS, K_TABLE, K_WARDROBE, K_RACK, K_BRAZIER, K_CAULDRON, K_MUSHROOMS, K_FERN, K_BANNER, K_RUBBLE],
   crypt: [K_COFFIN, K_BOOKS, K_TOMB, K_STATUE, K_ALTAR, K_BRAZIER, K_CAGE, K_OOZE, K_THORNS, K_BONES],
   sunken: [K_S_CRATE, K_S_PIER, K_S_WELL, K_S_KELP, K_S_STATUE, K_S_PILLAR, K_S_CHAINS, K_S_CLAMS, K_S_CORAL, K_S_LANTERN],
   caverns: [K_C_CAPS, K_C_PUFF, K_C_GEODE, K_C_CART, K_C_ROOTS, K_C_POOL, K_C_STALAG, K_C_LOG, K_C_MOSS, K_C_HEAP],
+  forge: [K_F_ANVIL, K_F_BELLOWS, K_F_BRAZIER, K_F_RACK, K_F_QUENCH, K_F_CRUCIBLE, K_F_INGOTS, K_F_SLAG, K_F_CHAINS, K_F_GRIND, K_F_ORE],
+  abyss: [K_A_STATUE, K_A_BONES, K_A_URN, K_A_TOMB, K_A_PILLAR, K_A_POOL, K_A_CANDLES, K_A_CAGE, K_A_TREE, K_A_COFFIN],
 };
 export const PROP_SET_IDS = Object.keys(PROP_SETS);
 
