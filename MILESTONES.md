@@ -535,6 +535,23 @@ new ones, and the import then failed (reproduced: an old `font.js` next to the n
 still latest `main` as the dev build, and `?debug`, `?seed` and `?play` work in the bundle (M10). The M10
 test that required the unbundled copy now requires the bundle.
 
+**Revision 4 (owner): eight changes.**
+1. *Sanctum zoom:* the wheel zooms about the mouse, and `+`/`-` zoom about the centre. There are three steps because text is whole scales only (`ZOOMS` in `sanctumLayout.js`; the step is `cam.z`):
+   - 0.7x: 128x26 boxes, name only, small font at 2x;
+   - 1x: as before;
+   - 2x: 360x100 boxes, small font at 4x (the renderer has no 3x).
+
+   0.6x was tried; boxes and hub labels collided, and 0.7x is the smallest clean step. `nodeRect`, `hubRect`, `zoomCam` and `follow` all work in screen space. A test checks for no overlap and that names fit at every step; the Sanctum overflow test runs at all three. There is a new how-to row and hint text, and `PAGE.md` matches.
+2. *Transitions:* `src/curtain.js` fades through black (0.15 s out, 0.2 s in) when the scene changes between menu, Sanctum and run. Overlays opened from pause count as the run. The state changes at once; the fade-out is drawn from a copy of the old screen's last frame (`render.js` `curtainBefore`/`curtainAfter`).
+3. *Score removed from what the player sees:* the HUD, end screen, title and history. "Most embers" (`best.embers`) replaces it as a best; for older saves it is taken from the stored runs. `game.score` is still computed and saved, because the sims and director tests read it.
+4. *Timer:* large (TEXT.heading) at top centre. The overtime banner is centred under it.
+5. *Hourglass tooltip:* "Run time: 0:45. Next: 1:00." (`nowLine`) goes on the effect line when it fits; the effect text is now "Longer runs, up to 10:00."
+6. *Seed removed:* gone from the HUD and the history. `?seed` and the console line remain for repro.
+7. *Floor numbers:* shown on the HUD, end screen, title runs and history only once FLOOR 2 is owned (`floorsShown` in `tree.js`).
+8. *End screen:* one centred line per stat.
+
+`npm test`: 364 (363 pass, 1 older skip).
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).
