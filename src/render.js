@@ -893,7 +893,7 @@ export function render(paused) {
     TXT.size = TEXT.body;
     txt(`High score ${b.score}   Best time ${clock(b.time)}   Most kills ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
     fill('#fff');
-    txt('R, Enter or a click: on to the Sanctum. Esc too.', VIEW_W / 2, VIEW_H / 2 + 158);
+    txt('R, Enter, Esc or a click: on to the Sanctum.', VIEW_W / 2, VIEW_H / 2 + 158);
     drawCrosshair();
   }
 

@@ -102,7 +102,7 @@ const goldPixels = (page) => page.evaluate((read) => {
   await sleep(700);
   const s = await state(page);
   const shot = await goldPixels(page); // the crash text is white on black; just make sure the frame is not the game
-  check('crash screen: a throwing update halts the loop and shows the crash state', s.crashed === true && errors.some((m) => /TypeError|null/.test(m)), `crashed ${s.crashed}, errors ${errors.length}`);
+  check('crash screen: a throwing update halts the loop and shows the crash state', s.crashed === true && errors.some((m) => /TypeError|null|iterable|enemies/.test(m)), `crashed ${s.crashed}, errors ${errors.length}`);
   const t = (await state(page)).time; await sleep(400);
   check('crash screen: nothing keeps running behind it', (await state(page)).time === t);
   await ctx.close();

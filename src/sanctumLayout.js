@@ -127,7 +127,7 @@ export function tooltipLines(id, ranks, embers) {
   y += 4;
   const footer = {
     maxed: 'Every rank owned.',
-    soon: 'Not in the dungeon yet. It arrives in a later update.',
+    soon: missingNeeds(id, ranks).length ? `Not in the dungeon yet. Needs ${missingNeeds(id, ranks).join(', ')}.` : 'Not in the dungeon yet. It arrives in a later update.',
     locked: `Needs ${missingNeeds(id, ranks).join(', ')}.`,
     short: `${cost - embers} more embers needed.`,
     available: 'Enter or click to buy.',

@@ -1,0 +1,59 @@
+// P2 look check: screenshots of the Sanctum (every tab) and the screens that lead to it, at 960x540.
+//   node scripts/shots-sanctum.mjs [outdir] [--dist]
+import fs from 'node:fs';
+import path from 'node:path';
+const { launch, serve, GAME_ORIGIN } = await import('./harness-lib.mjs');
+const out = path.resolve(process.argv.find((a, i) => i > 1 && !a.startsWith('--')) ?? '/tmp/claude-0/shots-sanctum');
+fs.mkdirSync(out, { recursive: true });
+const browser = await launch();
+const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 });
+await serve(ctx);
+const VIRTUAL = () => {
+  let vt = 1000; let q = [];
+  window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
+  window.cancelAnimationFrame = () => {};
+  performance.now = () => vt;
+  window.__tick = (n = 1) => { for (let i = 0; i < n; i++) { vt += 1000 / 60; const cbs = q; q = []; for (const cb of cbs) cb(vt); } };
+};
+const SAVE = {
+  v: 2, best: { score: 4321, time: 95, kills: 140 }, runs: [], settings: {}, hintSeen: true,
+  embers: 260, lifetimeEmbers: 400, ranks: { hourglass: 3, kindling: 1 },
+};
+const problems = [];
+const page = await ctx.newPage();
+page.on('pageerror', (e) => problems.push(e.message));
+page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(m.text()); });
+await page.addInitScript(VIRTUAL);
+await page.addInitScript((d) => { try { localStorage.setItem('dungey.v1', JSON.stringify(d)); } catch {} }, SAVE);
+await page.goto(`${GAME_ORIGIN}/?seed=7`);
+await page.waitForFunction(() => window.__dungey, null, { polling: 50 });
+const t = (n) => page.evaluate((k) => window.__tick(k), n);
+const key = async (k, n = 2) => { await page.keyboard.press(k); await t(n); };
+const shot = async (name) => { await t(2); await page.screenshot({ path: path.join(out, `${name}.png`) }); };
+await t(4);
+await shot('01-title');
+await key('ArrowUp'); await key('Enter'); // Sanctum is the last title button
+await shot('02-sanctum-time');
+await key('ArrowUp'); await key('ArrowUp'); await key('ArrowRight'); // Overtime: locked
+await shot('03-time-overtime-locked');
+for (let i = 1; i < 7; i++) {
+  await key('e');
+  await key('ArrowDown');
+  const tab = await page.evaluate(() => __dungey.ui.tab);
+  await shot(`${String(i + 3).padStart(2, '0')}-tab-${tab}`);
+}
+await key('Escape');
+await key('Enter'); // Play
+await t(60);
+await page.evaluate(() => { const d = __dungey; d.game.embers = 17; d.game.iframes = 0; d.game.hp = 0; d.spawnEnemy(d.player.x, d.player.y); });
+await t(30);
+await shot('10-end-screen');
+await key('Enter');
+await shot('11-sanctum-after-run');
+await key('Enter');
+await t(10);
+const s = await page.evaluate(() => ({ screen: __dungey.ui.screen, state: __dungey.game.state, limit: __dungey.game.timeLimit }));
+console.log('after New run', JSON.stringify(s));
+await browser.close();
+console.log(problems.length ? `problems:\n${problems.join('\n')}` : 'no page errors');
+console.log(`shots in ${out}`);
