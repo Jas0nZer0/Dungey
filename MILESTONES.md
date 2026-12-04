@@ -763,7 +763,7 @@ checks every set it finds. More than 12 kinds means raising `PROP_SLOTS` (each s
 judge in play.
 
 ### T3. Sunken Halls and Fungal Caverns
-Status: done (the look and sound check needs a person)
+Status: done, signed off by the owner on 2026-12-04
 - [x] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music for each; `standIn`
   removed; the "themes differ" and readability tests pass for every pair (keep, sunken, crypt, caverns).
 - [x] Sunken Halls (floor 2): teal and green; worn square tiles; green-stained brick faces with a waterline; puddle,
@@ -780,7 +780,7 @@ Status: done (the look and sound check needs a person)
   sheets and readable on every theme's floor (`tests/art.test.mjs`, "the player, the player's shots and the reticle"). The atlas layout and keys are shared by every theme (tested).
 - [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff. `npm test` green after
   every commit (390 pass, 1 old skip). Chromium walk of floors 1 to 5: no console errors, the right theme on each floor.
-- [ ] `needs human`: look and sound (`?play&seed=1&theme=sunken|caverns`; `node scripts/art-scene.mjs <dir>` and
+- [~] `needs human`: look and sound. Closed by the owner's sign-off of T3 on 2026-12-04 (`?play&seed=1&theme=sunken|caverns`; `node scripts/art-scene.mjs <dir>` and
   `node scripts/art-props.mjs <dir>` draw them without a browser).
 
 **Handoff:** Layout: `THEMES[id].tiles` names a tile set (`TILE_SETS` in `src/art/data.js`: `classic`, `sunken`,
