@@ -445,3 +445,101 @@ test('T4: The Abyss is a sparse drone in C Locrian: slow, a drone over every bar
   const perBar = events('abyss').length / 4;
   assert.ok(perBar < 15 && perBar * 3 < events('crypt').length / 4, `sparse: ${perBar} events a bar`);
 });
+
+// ---------- T5: Hell ----------
+// Every event of `loops` passes over the 4 bars, the RNG restarted from `seed` first; `bars` groups them per bar.
+function hellRun(seed, loops = 1) {
+  MUSIC.hell.reseed(seed);
+  const ev = [];
+  const stepDur = 60 / MUSIC.hell.bpm / 4;
+  for (let n = 0; n < 64 * loops; n++) {
+    const p = n % 64;
+    const rec = (kind) => (o) => ev.push({ kind, n, s: p % 16, bar: Math.floor(n / 16), o });
+    MUSIC.hell.play(p, n * stepDur, { tone: rec('t'), noise: rec('n'), midi: (k) => { ev.push({ kind: 'm', n, k }); return 440 * 2 ** ((k - 69) / 12); }, stepDur, bar: Math.floor(p / 16), s: p % 16, dest: null });
+  }
+  return { ev, stepDur };
+}
+
+test('T5: Hell plays D Locrian at about 176 bpm with tritone stabs (D against G sharp)', () => {
+  assert.ok(MUSIC_IDS.includes('hell') && musicOf('hell') === 'hell');
+  assert.ok(MUSIC.hell.bpm >= 170 && MUSIC.hell.bpm <= 182, `${MUSIC.hell.bpm} bpm`);
+  assert.ok(MUSIC.hell.bpm > MUSIC.forge.bpm, 'the fastest floor');
+  const pcs = [2, 3, 5, 7, 8, 10, 0]; // D Eb F G Ab Bb C
+  const { ev } = hellRun(1, 4);
+  const notes = ev.filter((e) => e.kind === 'm').map((e) => e.k);
+  assert.ok(notes.length > 400, `${notes.length} pitched notes`);
+  for (const k of notes) assert.ok(pcs.includes(((k % 12) + 12) % 12), `hell: midi ${k} is in D Locrian`);
+  for (const b of MUSIC.hell.bass) assert.ok(pcs.includes(b % 12), `hell: bass root ${b} in key (the overtime step reuses it)`);
+  // a stab sounds D and the tritone above it (Ab = G sharp) at the same instant
+  const at = new Map();
+  for (const e of ev) if (e.kind === 't' && e.o.type === 'sawtooth' && e.o.dur > 0.12) at.set(e.o.t, [...(at.get(e.o.t) ?? []), Math.round(12 * Math.log2(e.o.f0 / 440) + 69)]);
+  const tritones = [...at.values()].filter((ks) => ks.some((a) => ks.includes(a + 6) && [2, 8].includes(a % 12)));
+  assert.ok(tritones.length >= 4 * 4 * 2, `${tritones.length} tritone stabs in 16 bars`);
+});
+
+test('T5: Hell is quick and chaotic: blast beats, tremolo saws on the sixteenths, stutters, dropouts and fills', () => {
+  const { ev, stepDur } = hellRun(1, 8);
+  const bars = 32;
+  const kicks = ev.filter((e) => e.kind === 't' && e.o.f0 === 110);
+  const snares = ev.filter((e) => e.kind === 'n' && e.o.f0 === 1900);
+  // a blast bar: kick on every even sixteenth, snare on every odd one, over the first 12 steps at least
+  let blast = 0;
+  for (let b = 0; b < bars; b++) {
+    const k = new Set(kicks.filter((e) => e.bar === b).map((e) => e.s));
+    const sn = new Set(snares.filter((e) => e.bar === b).map((e) => e.s));
+    if ([0, 2, 4, 6, 8, 10].every((s) => k.has(s)) && [1, 3, 5, 7, 9, 11].every((s) => sn.has(s))) blast++;
+  }
+  assert.ok(blast >= bars / 4 && blast < bars, `${blast} of ${bars} bars are blast beats, not all`);
+  // tremolo: twin detuned saws on most sixteenths
+  const saws = ev.filter((e) => e.kind === 't' && e.o.type === 'sawtooth' && e.o.dur <= stepDur);
+  const sawSteps = new Set(saws.map((e) => e.n));
+  assert.ok(sawSteps.size >= bars * 16 * 0.85 && sawSteps.size < bars * 16, `saws on ${sawSteps.size} of ${bars * 16} sixteenths (some drop out)`);
+  // stutters: three picks squeezed into one sixteenth
+  const per = new Map();
+  for (const e of saws) per.set(e.n, (per.get(e.n) ?? 0) + 1);
+  const stutters = [...per.values()].filter((c) => c === 6).length;
+  assert.ok(stutters >= bars / 2, `${stutters} stuttered sixteenths in ${bars} bars`);
+  // fills: falling toms in thirty-seconds at the end of some bars
+  const toms = ev.filter((e) => e.kind === 't' && e.o.type === 'sine' && e.o.f0 !== 110 && e.s >= 12);
+  const fillBars = new Set(toms.map((e) => e.bar));
+  assert.ok(fillBars.size >= 4 && fillBars.size < bars, `${fillBars.size} bars end in a fill`);
+  for (const e of toms) assert.ok(e.o.f1 < e.o.f0, 'a tom falls in pitch');
+});
+
+test('T5: Hell\'s randomness is its own: reseeding repeats it, passes differ, and it never touches the game\'s RNG', async () => {
+  const { createHash } = await import('node:crypto');
+  const sha = (seed) => createHash('sha1').update(JSON.stringify(hellRun(seed, 1).ev)).digest('hex');
+  assert.equal(sha(1), sha(1), 'the same seed plays the same four bars');
+  assert.notEqual(sha(1), sha(2), 'another seed plays them differently');
+  assert.equal(sha(1), '520140470ae2b5a6ed226ee20569dc2b4c260be6', 'pinned for T6 and later');
+  const { ev } = hellRun(1, 2);
+  const pass = (k) => JSON.stringify(ev.filter((e) => Math.floor(e.n / 64) === k).map((e) => (e.kind === 'm' ? [e.k] : [e.kind, e.s, { ...e.o, t: +(e.o.t % (64 * 60 / MUSIC.hell.bpm / 4)).toFixed(6) }])));
+  assert.notEqual(pass(0), pass(1), 'the second pass over the four bars sounds different from the first');
+  // the source: no game RNG, no Math.random anywhere in the audio code
+  const src = fs.readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8');
+  assert.ok(!/Math\.random/.test(src), 'audio.js never calls Math.random');
+  assert.ok(!/from '\.\/(rng|game|entities|floorgen)\.js'/.test(src), 'audio.js imports no game module');
+  // playing Hell with Math.random gone still works
+  const orig = Math.random;
+  Math.random = () => { throw new Error('Math.random called'); };
+  try { hellRun(3, 2); } finally { Math.random = orig; }
+  // and a seeded run ends in the same state whether or not Hell's music plays alongside it
+  const { game, resetGame, updateGame } = await import('../src/game.js');
+  const { player } = await import('../src/entities.js');
+  const { createRng } = await import('../src/rng.js');
+  const { STEP } = await import('../src/config.js');
+  const run = (music) => {
+    resetGame({ seed: 77 });
+    const rng = createRng(5);
+    game.rng = () => rng.next();
+    MUSIC.hell.reseed(9);
+    for (let i = 0; i < 1500; i++) {
+      player.angle = i * 0.1;
+      updateGame(STEP);
+      if (music) MUSIC.hell.play(i % 64, i * 0.085, { tone() {}, noise() {}, midi: (k) => k, stepDur: 0.085, bar: Math.floor((i % 64) / 16), s: i % 16, dest: null });
+    }
+    return JSON.stringify({ k: game.kills, s: Math.round(game.score * 100), n: game.enemies.length, hp: game.hp, p: game.projectiles.length, t: game.time.toFixed(3) });
+  };
+  assert.equal(run(true), run(false));
+  game.rng = Math.random;
+});
