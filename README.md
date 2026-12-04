@@ -51,10 +51,11 @@ Safari 16.4 or newer, but no run on those browsers exists yet. Keyboard and mous
 
 ## Controls and checks
 
-The game opens on a title screen (Play, How to play, Run history, Settings) showing the version and the credits line. In a run: WASD or the arrow keys move, the mouse
+The game opens on a title screen (Play, How to play, Run history, Settings, Sanctum) showing the version and the credits line. In a run: WASD or the arrow keys move, the mouse
 aims (weapons fire on their own), `Tab` opens the full map (the game keeps running; `Tab` or `Esc` closes it),
-`Esc` pauses (and goes back in menus), `M` mutes, `F` toggles fullscreen, `R` or `Enter` starts a new run after
-you die. On a level-up, click a card or press 1, 2 or 3. Sound starts on the first key press or click (browsers
+`Esc` pauses (and goes back in menus), `M` mutes, `F` toggles fullscreen, `R` or `Enter` after a run goes to the
+Sanctum (the skill tree: a web around SKILL TREE, drag to pan, `Q`/`E` jump between branches), where `R`
+or New run starts the next run. On a level-up, click a card or press 1, 2 or 3. Sound starts on the first key press or click (browsers
 block audio before that). High score, best time, most kills, the last 20 runs and the settings are saved in
 the browser under `dungey.v1` (numbers only). If storage is blocked the game still works and says so on the
 title screen.

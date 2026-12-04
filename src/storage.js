@@ -177,9 +177,9 @@ export function createStore({ getStorage = browserStorage } = {}) {
     status: () => problem,
     // A short line for the title and settings screens, or '' when all is well.
     notice() {
-      if (problem === 'unavailable') return 'Saving is off here: scores and settings last for this session only.';
-      if (problem === 'full') return 'Storage is full: scores and settings last for this session only.';
-      if (problem) return 'Storage is blocked: scores and settings last for this session only.';
+      if (problem === 'unavailable') return 'Saving is off: progress lasts this session only.';
+      if (problem === 'full') return 'Storage full: progress lasts this session only.';
+      if (problem) return 'Storage blocked: progress lasts this session only.';
       return '';
     },
     save,

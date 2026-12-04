@@ -57,12 +57,12 @@ export function drawTitle(g) {
   g.fill(EMBER);
   g.txt(`Embers ${store.data.embers}`, 16, 28);
   heading(g, 'DUNGEY', 120, TEXT.title, GOLD);
-  heading(g, 'Survive the dungeon. Level up. Find the stairs.', 150, TEXT.small, '#ccc');
+  heading(g, 'Survive. Level up. Find the stairs.', 150, TEXT.small, '#ccc');
   buttons(g, 'title');
-  heading(g, 'Arrows or W and S to choose. Enter, Space or a click to select.', 432, TEXT.small, '#999');
+  heading(g, 'Choose: Arrows/W/S. Select: Enter/Click.', 432, TEXT.small, '#999');
   const d = store.data;
   if (d.best.score > 0 || d.runs.length) {
-    heading(g, `High score ${d.best.score}    Best time ${clock(d.best.time)}    Most kills ${d.best.kills}`, 456, TEXT.small, '#fff');
+    heading(g, `High score: ${d.best.score}    Best time: ${clock(d.best.time)}    Most kills: ${d.best.kills}`, 456, TEXT.small, '#fff');
     const rows = d.runs.slice(0, TITLE_RUNS);
     g.TXT.size = TEXT.small;
     g.TXT.align = 'center';
@@ -78,7 +78,7 @@ export function drawPause(g) {
   dim(g, 0.6);
   heading(g, 'PAUSED', 170, 32);
   buttons(g, 'pause');
-  heading(g, 'Esc resumes', 466, TEXT.small, '#999');
+  heading(g, 'Resume: Esc', 466, TEXT.small, '#999');
 }
 
 export function drawHowto(g) {
@@ -122,7 +122,7 @@ export function drawHistory(g) {
   g.TXT.align = 'left';
   g.TXT.size = TEXT.body;
   if (!rows.length) {
-    heading(g, store.notice() ? 'Runs cannot be saved here, so there is no history.' : 'No runs yet. Finish a run and it shows up here.', 230, TEXT.small, '#ccc');
+    heading(g, store.notice() ? 'Saving is off, so no history.' : 'No runs yet.', 230, TEXT.small, '#ccc');
     storageNotice(g, 262);
   } else {
     g.fill(GOLD);
@@ -180,7 +180,7 @@ export function drawSettings(g) {
   const msg = currentNotice();
   if (msg) heading(g, msg, 470, TEXT.small, '#ffb347');
   storageNotice(g, 494);
-  heading(g, 'Arrows or W and S choose, A and D change, Esc goes back', 524, TEXT.small, '#999');
+  heading(g, 'Choose: W/S. Adjust: A/D. Back: Esc.', 524, TEXT.small, '#999');
 }
 
 // The controls hint for the first seconds of a first run.
@@ -193,10 +193,10 @@ export function drawHint(g) {
   g.TXT.align = 'center';
   g.TXT.size = TEXT.body;
   g.fill('#fff');
-  g.txt('Move: WASD or arrows     Aim: mouse', g.VIEW_W / 2, y + 22);
+  g.txt('Move: WASD/Arrows     Aim: Mouse', g.VIEW_W / 2, y + 22);
   g.TXT.size = TEXT.body;
   g.fill('#ccc');
-  g.txt('Weapons fire on their own.   Tab: map   Esc: pause', g.VIEW_W / 2, y + 48);
+  g.txt('Weapons fire automatically. Map: Tab. Pause: Esc.', g.VIEW_W / 2, y + 48);
 }
 
 // Captions around the full map (the map itself is drawn by minimap.js).
@@ -208,7 +208,7 @@ export function drawMapCaptions(g, rect) {
   g.TXT.align = 'center';
   g.TXT.size = TEXT.body;
   g.fill('#ccc');
-  g.txt('Tab or Esc closes the map. The game keeps running.', g.VIEW_W / 2, rect.y + rect.h + 22);
+  g.txt('Close: Tab/Esc. The game keeps running.', g.VIEW_W / 2, rect.y + rect.h + 22);
 }
 
 // ---------- the Sanctum (skill tree) ----------

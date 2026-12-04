@@ -629,7 +629,7 @@ function drawPick() {
   txt(p.reason === 'boss' ? 'BOSS REWARD' : `LEVEL ${build.level}`, VIEW_W / 2, 86);
   TXT.size = TEXT.small;
   fill('#ccc');
-  wrapPx('Click a card. The first card is taken when the timer runs out. The run timer is paused.', 600, 2).forEach((l, n) => txt(l, VIEW_W / 2, 110 + n * 18));
+  wrapPx('Pick: Click/1-3. The first card is taken when time runs out. Run timer paused.', 600, 2).forEach((l, n) => txt(l, VIEW_W / 2, 110 + n * 18));
   const rects = pickCardRects(p.options.length);
   const hover = cardAt(mouse.x, mouse.y, p.options.length);
   p.options.forEach((c, i) => {
@@ -713,7 +713,7 @@ function drawHud(colors) {
   if (clockTime() > DIFFICULTY.softCap) {
     // Pulse so the player notices the exponential phase has begun.
     fill(Math.floor(game.time * 2) % 2 === 0 ? '#ff5a5a' : '#ffb0b0');
-    txt('OVERTIME: the dark is closing in', 12, 68);
+    txt('OVERTIME: x2 embers', 12, 68);
   }
 }
 
@@ -891,9 +891,9 @@ export function render(paused) {
     }
     fill('#ccc');
     TXT.size = TEXT.body;
-    txt(`High score ${b.score}   Best time ${clock(b.time)}   Most kills ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
+    txt(`High score: ${b.score}   Best time: ${clock(b.time)}   Most kills: ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
     fill('#fff');
-    txt('R, Enter, Esc or a click: on to the Sanctum.', VIEW_W / 2, VIEW_H / 2 + 158);
+    txt('Continue: R/Enter/Esc/Click', VIEW_W / 2, VIEW_H / 2 + 158);
     drawCrosshair();
   }
 

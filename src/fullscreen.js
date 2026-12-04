@@ -47,5 +47,5 @@ export async function toggleFullscreen(env = defaultEnv()) {
 
 // Short text for a failed toggle, for the settings screen.
 export const fullscreenMessage = (reason) => (reason === 'unsupported'
-  ? 'Fullscreen is not available here.'
-  : 'Fullscreen was blocked by the browser.');
+  ? 'Fullscreen not available here.'
+  : 'Fullscreen blocked by the browser.');

@@ -435,7 +435,7 @@ test('how-to-play: every key it lists is in GAME_KEYS or handled by the global k
   for (const k of UI.GLOBAL_KEYS) assert.ok(listed.has(k), `${k} is handled but not listed`);
   // the labels name the keys they claim
   const text = CFG.HOWTO.map((r) => r.label).join(' | ');
-  for (const w of ['WASD', 'arrow', 'Tab', 'Esc', 'M', 'F', 'R or Enter', '1 2 3']) assert.ok(text.includes(w), `label mentions ${w}`);
+  for (const w of ['WASD', 'Arrows', 'Tab', 'Esc', 'M', 'F', 'R/Enter', '1-3', 'Q/E']) assert.ok(text.includes(w), `label mentions ${w}`);
 });
 
 test('?play skips the title, is parsed in main.js and documented', () => {
@@ -1024,12 +1024,12 @@ test('history: draws with no runs, with runs and with a full list, without error
 
 test('2x help text: every help line fits inside the view and the lines in one block do not collide', () => {
   const lines = [
-    'Arrows or W and S to choose. Enter, Space or a click to select.',
-    'Arrows or W and S choose, A and D change, Esc goes back',
-    'Weapons fire on their own.   Tab: map   Esc: pause',
-    'Tab or Esc closes the map. The game keeps running.',
-    'Saving is off here: scores and settings last for this session only.',
-    'Esc resumes',
+    'Choose: Arrows/W/S. Select: Enter/Click.',
+    'Choose: W/S. Adjust: A/D. Back: Esc.',
+    'Weapons fire automatically. Map: Tab. Pause: Esc.',
+    'Close: Tab/Esc. The game keeps running.',
+    'Saving is off: progress lasts this session only.',
+    'Resume: Esc',
   ];
   for (const t of lines) assert.ok(Font.measureText(t, 2) <= 960 - 40, `"${t}" is ${Font.measureText(t, 2)} px wide`);
   // the title: help at 412, best line at 442, three runs at 468, 488, 508 (2x), notice at 536: baselines at least 18 px apart

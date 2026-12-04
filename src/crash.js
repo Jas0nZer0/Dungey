@@ -61,7 +61,7 @@ export function drawCrash(ctx, w, h, message) {
     lines.slice(0, 4).forEach((l, i) => ctx.fillText(l, w / 2, h / 2 + i * 20));
     ctx.fillStyle = '#b8b8b8';
     ctx.font = '14px monospace';
-    ctx.fillText('The game has stopped. Reload the page to start again.', w / 2, h / 2 + 24 + Math.min(4, lines.length) * 20);
+    ctx.fillText('The game has stopped. Reload the page to restart.', w / 2, h / 2 + 24 + Math.min(4, lines.length) * 20);
     ctx.restore?.();
   } catch (err) { /* nothing more can be done */ }
 }

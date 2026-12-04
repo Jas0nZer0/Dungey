@@ -46,19 +46,19 @@ export const HINT = {
 // Every key named here must be in GAME_KEYS (src/input.js) or handled in src/main.js; a test checks it.
 // `keys` lists the key names as event keys ('mouse' is the pointer, not a key).
 export const HOWTO = [
-  { keys: ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], label: 'WASD or arrow keys', does: 'Move' },
-  { keys: ['mouse'], label: 'Mouse', does: 'Aim. Your weapons fire on their own' },
-  { keys: ['1', '2', '3'], label: 'Click a card, or 1 2 3', does: 'Take a level-up card' },
-  { keys: ['Tab'], label: 'Tab', does: 'Open or close the map' },
-  { keys: ['Escape'], label: 'Esc', does: 'Pause, or go back' },
+  { keys: ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], label: 'WASD/Arrows', does: 'Move' },
+  { keys: ['mouse'], label: 'Mouse', does: 'Aim (weapons fire automatically)' },
+  { keys: ['1', '2', '3'], label: 'Click/1-3', does: 'Pick a card' },
+  { keys: ['Tab'], label: 'Tab', does: 'Map' },
+  { keys: ['Escape'], label: 'Esc', does: 'Pause/Back' },
   { keys: ['m'], label: 'M', does: 'Mute' },
   { keys: ['f'], label: 'F', does: 'Fullscreen' },
-  { keys: ['r', 'Enter'], label: 'R or Enter', does: 'After a run: the Sanctum, then a new run' },
-  { keys: ['q', 'e'], label: 'Q and E', does: 'Sanctum: change tab' },
+  { keys: ['r', 'Enter'], label: 'R/Enter', does: 'Continue after a run' },
+  { keys: ['q', 'e'], label: 'Q/E', does: 'Sanctum: jump branch' },
 ];
 export const HOWTO_GOAL = [
-  'Survive. Kill the boss, then take the stairs. Follow the arrow.',
-  'Level up for new weapons and upgrades. After 10:00 the dark closes in.',
+  'Kill the boss, then take the stairs. Follow the arrow.',
+  'Earn embers. Spend them in the Sanctum between runs.',
 ];
 // ---------- title screen: version and credits (M10) ----------
 // The AI disclosure line. The README, the itch.io page kit and a test use the same words.

@@ -43,15 +43,15 @@ key press or click.
 
 | Key | Action |
 |---|---|
-| WASD or arrow keys | Move |
-| Mouse | Aim. Your weapons fire on their own |
-| Click a card, or 1 2 3 | Take a level-up card |
-| Tab | Open or close the map |
-| Esc | Pause, or go back |
+| WASD/Arrows | Move |
+| Mouse | Aim (weapons fire automatically) |
+| Click/1-3 | Pick a card |
+| Tab | Map |
+| Esc | Pause/Back |
 | M | Mute |
 | F | Fullscreen |
-| R or Enter | After a run: the Sanctum, then a new run |
-| Q and E | Sanctum: change tab |
+| R/Enter | Continue after a run |
+| Q/E | Sanctum: jump branch |
 
 **Features**
 
@@ -102,8 +102,8 @@ not meant for phones or tablets.
 
 ## Controls text (for the page's own "controls" field, if the form has one)
 
-WASD or arrow keys: move. Mouse: aim, weapons fire on their own. Click a card or press 1 2 3: take a level-up card.
-Tab: map. Esc: pause or go back. M: mute. F: fullscreen. R or Enter: after a run, the Sanctum, then a new run. Q and E: Sanctum tabs.
+Move: WASD/Arrows. Aim: Mouse (weapons fire automatically). Pick a card: Click/1-3.
+Map: Tab. Pause/Back: Esc. Mute: M. Fullscreen: F. Continue after a run: R/Enter. Sanctum branches: Q/E.
 
 ## Page settings
 
