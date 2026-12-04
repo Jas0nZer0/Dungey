@@ -713,16 +713,53 @@ the Depths chain runs to web x 2220. **How to see it:** `?play&unlock=all&seed=1
 floor 2 looks like floor 1, and floors 4 to 7 look like floor 3.
 
 ### T2. Clutter system: prop sets, variants, animation
-Status: not started
-- [ ] Each theme names its prop set (8 to 12 kinds, 2 or more wooden); `computeKinds` picks kinds from the floor's
-  theme by hash, with no new RNG draws.
-- [ ] 4 variants per prop kind per theme; no two clutter tiles that touch (sides or corners) show the same sprite,
-  checked over 200 seeds; rows (bookshelves, tables) still join up.
-- [ ] Animated clutter: frame loops in the atlas, a per-tile phase, game time (pause freezes); at least half of each
-  theme's kinds animate; no extra per-frame cost beyond one drawImage per prop.
-- [ ] Keep and Crypt prop sets drawn with variants and animation.
-- [ ] Kinds stay within the `Uint8Array` range in `src/tiles.js` (index < 256), or the array widens.
-- [ ] `needs human`: clutter variety and animation look good.
+Status: done (the look check needs a person)
+- [x] Each theme names its prop set (`THEMES[id].props`): Keep 11 kinds (5 wooden), Crypt 10 kinds (2 wooden);
+  `computeKinds` picks kinds from the floor's theme by hash, with no new RNG draws (`tests/clutter.test.mjs`, "T2 prop
+  sets", "the variant pass has no random draws").
+- [x] 4 variants per prop kind per theme; no two clutter tiles that touch (sides or corners) show the same sprite,
+  checked over 200 seeds in both sets and on dense test shapes (solid blocks, checkerboards, diagonals); a connected
+  block stays one kind, and row kinds (bookshelf, table) keep their outer columns in every variant and frame, so rows
+  join up.
+- [x] Animated clutter: 4 frames per prop in the atlas, a per-tile phase (touching tiles of a kind differ), frames from
+  `game.time` (a pause freezes them); Keep animates 6 of 11 kinds, Crypt 5 of 10; one drawImage per prop (fake-canvas
+  render test on floors 1 and 3).
+- [x] Keep and Crypt prop sets drawn with variants and animation; the other five themes borrow them (sunken and forge
+  use Keep's, caverns, abyss and hell use Crypt's).
+- [x] Kinds stay within the `Uint8Array` range: 180 kinds (80 floor, 48 prop, 20 face, 32 top); a test pins it.
+- [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff. `npm test` green after every
+  commit (384 pass, 1 old skip). Chromium walk of floors 1 to 8: no console errors, the theme's clutter on each floor.
+- [ ] `needs human`: clutter variety and animation look good (`node scripts/art-props.mjs <dir>` draws every set, all
+  variants and frames; `?play&seed=1&theme=keep|crypt` in the dev build to see it move).
+
+**Handoff:** Layout: new `src/art/props.js` holds all clutter: `PROP_LEGEND`, the grids (the old ones from data.js plus new
+fern, banner, coffin and cage), grid rules (`put`, `block`, `swap`, `shiftRows`, `fire`, `candle`, `bubbles`, `motes`,
+`sway`, `shuffleBooks`), the kinds, `PROP_SETS` (set id -> kinds in slot order: keep = barrel, books, table, wardrobe,
+weaponrack, brazier, cauldron, mushrooms, fern, banner, rubble; crypt = coffin, books, tomb, statue, altar, brazier, cage,
+ooze, thorns, bones), `PROP_SET_IDS`, `propSetInfo(setId)` (per slot `{ name, wood, free, row, anim, fps }`; P5 reads
+`wood`), `propSprite(setId, slot, v, f)` (`{ rows, decals }`, `PROP_H` = 20 rows, cached), and constants `PROP_SLOTS` = 12,
+`PROP_VARIANTS` = 4, `PROP_FRAMES` = 4, `PROP_ANIM_FPS` (fire 7, liquid 3, plant 2.5, hanging 2). `data.js` re-exports
+them; `OBSTACLE_NAMES`, `FREE_OBSTACLES`, the `block` and `urn` props and the `tile:cover_*` keys are gone. A kind is
+`{ name, rows, decals, wood?, free?, row?, anim?, variant(g, v), frame(g, f, v), recolor?[v] }`: the sprite is the grid,
+then `variant`, then `frame`, then `recolor`; decals shift by `DECAL_SHIFT[v]` (not on row kinds) and are kept only on
+the prop's own pixels. Variants never mirror (the key light stays top left). **Atlas:** every sheet has the keys
+`tile:prop{slot}_{v}_{f}` (32x40 px) for all 12 slots, filled from the theme's set (empty past the end), so the layout
+is shared; `tileEntries(propSet)` and `Sheet.entries(propSet)` take the set id (cached per set). The atlas grew from
+1024x436 to 1024x658 (about 2.6 MB a sheet, two kept); the size test cap went from 2 MB to 3 MB; a sheet builds in about
+30 ms in Node, still at full black. **Tiles:** `K.cover + slot * 4 + variant` (`K.face` = 128, `K.top` = 148, 180 kinds);
+`PROP_KEYS[kind - K.cover][frame]` gives the atlas key of each frame; `propSetOf(theme)`; `computeKinds(wall, w, h,
+rooms, prop, theme = 'keep')` now also returns `phase` (Uint8Array, 64ths of a frame: `variant * 64 + hash bits`) and
+`fps` (Float32Array per slot). The kind hash is unchanged (`hash2(x0, y0) >>> 5`, modulo the set size or its free kinds).
+`pickVariants(kindOf, w, h)`: same-kind cells touching by side or corner form a group; reading order, each cell takes the
+first free variant in a hash-chosen order of the 24; if a cell is boxed in, the whole group uses a hashed 2x2 pattern,
+which never repeats. About 3 ms a floor. **Render:** `useTheme` records the theme; the kinds cache also keys on it; a prop
+draws `PROP_KEYS[p][floor(T * fps + phase / 64) % 4]` (T = `game.time`), one drawImage. Scripts: `scripts/art-props.mjs
+<dir> [zoom]` writes `props-<set>.png` (rows = kinds, 4 variants x 4 frames, then a 4-tile run); `art-scene.mjs` takes
+clutter from each theme's set. **For T3 to T5:** give a theme its own set by adding `PROP_SETS.<id>` (8 to 12 kinds, 2+
+wooden, at least half animated, 1+ free and 1+ against walls) and `props: '<id>'` in `THEMES`; `tests/clutter.test.mjs`
+checks every set it finds. More than 12 kinds means raising `PROP_SLOTS` (each slot is 16 rects of 32x40 px; keep
+`K.top + 32` <= 256). Known: the cage swing and plant sway are 1 native pixel moves, the coffin is small on its tile;
+judge in play.
 
 ### T3. Sunken Halls and Fungal Caverns
 Status: not started

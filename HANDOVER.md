@@ -45,7 +45,7 @@ Source is in `src/`. Plain-data tuning files end in `.config.js`. Edit those fir
 | Rules | `game.js` (state, combat, transitions, `loadFloor`, `descend`, `beginDescend`), `director.js` + `difficulty.config.js`, `overtime.js` |
 | Enemies | `enemies.js` + `enemies.config.js`, `flowfield.js` (one shared BFS from the player), `arrow.js` (stairs arrow) |
 | Build depth | `build.js`, `build.config.js`, `weapons.config.js`, `upgrades.config.js`, `synergies.config.js` |
-| Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, `THEMES` and `FLOOR_THEMES`, shake), `art/data.js` (every sprite and tile as text grids), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
+| Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, `THEMES` and `FLOOR_THEMES`, shake), `art/data.js` (every sprite and tile as text grids), `art/props.js` (room clutter: prop sets per theme, variants, animation frames), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
 | Audio | `audio.js` |
 | UI | `ui.js` (screens and Esc rules), `menus.js`, `menuLayout.js`, `pickLayout.js`, `ui.config.js` (text tiers, how-to-play, credits), `minimap.js`, `fullscreen.js`, `storage.js` |
 
