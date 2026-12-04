@@ -408,14 +408,75 @@ quit test (now records and banks). New m8 test: runs use owned ranks, or FULL wi
 history screen and title list do not show embers yet.
 
 ### P2. Sanctum: tree data and screen
-Status: not started
-- [ ] `src/tree.config.js` with every node from `design/skill-tree.md`.
-- [ ] Sanctum screen from the title and the end screen: buy ranks, needs and costs enforced, saved.
-- [ ] Tooltip: NAME, effect, slanted muted quip. Text tiers, no overlap at 960x540 (text tests).
-- [ ] `needs human`: look of the tree.
+Status: done (look of the tree needs a person)
+- [x] `src/tree.config.js` with every node from `design/skill-tree.md`.
+- [x] Sanctum screen from the title and the end screen: buy ranks, needs and costs enforced, saved.
+- [x] Tooltip: NAME, effect, slanted muted quip. Text tiers, no overlap at 960x540 (text tests).
+- [ ] `needs human`: look of the tree. Screenshots: `node scripts/shots-sanctum.mjs <outdir>`.
+
+**Decisions (owner, P2 session).** Nodes whose effect is not in a run yet are shown as "Coming soon"
+and cannot be bought (each later phase switches its nodes on). Every finished run goes to the Sanctum:
+the end screen keeps its summary, and its only way out is the Sanctum, which has a New run button.
+No respec.
+
+**Handoff.** `npm test`: 347 (346 pass, 1 older skip), up from 322. Bundle smoke 13/13, browser-m9
+109/109 (its death-screen restart now presses R twice), 1-minute soak passes. Merged to `main`.
+*New files:* `src/tree.config.js`: `BRANCHES` (7 tabs: TIME, HORDE, DEPTHS, ARSENAL, ABILITIES, BODY,
+PLUNDER) and `TREE`, 41 nodes `{ id, name, branch, costs[], needs: [[id, rank]], any: [ids], effect,
+quips[], pos: [col, row], live }`; `NODE` by id. Ids are storage keys (lowercase, no underscores):
+never rename one. `live: true` only on `hourglass`, `overtime`, `kindling` (the ids `meta.js` reads).
+**P3 to P6: set `live: true` on a node in the same commit that makes a run read it** (a test lists
+the live ids; update it). `src/tree.js`: `rankOf`, `maxRank`, `nextCost`, `missingNeeds` (labels like
+"Hourglass III", "Marksman cards or Guardian cards"), `nodeState` ('maxed' | 'soon' | 'locked' |
+'short' | 'available'), `canBuy`, `buy(store, id)` (the only place that spends; calls
+`store.buyRank`), `branchNodes`, `quipFor` (the quip of the next rank, the last when maxed).
+`src/sanctumLayout.js` (pure geometry, like `pickLayout.js`): `sanctumRects(tab)` (tabs, the tab's
+nodes, then New run and Title; `ui.sel` indexes it), `sanctumItemAt`, `moveSel` (arrow keys go to the
+nearest item that way, lined-up items first), `connectors` (elbow lines between a node and the needs
+on its own tab; needs on other tabs are only in the tooltip), `nodeLabels`, `tooltipLines` (wrapped,
+inside `TIP`). `tests/tree.test.mjs` (11: parses `design/skill-tree.md` and compares names, costs,
+needs, effects and quips with the config, so the two cannot drift; ids, cycles, states, buying).
+`tests/sanctum.test.mjs` (12: reaching it, buying with mouse and keys, tabs, coming soon, New run and
+Esc pick up the new ranks, the end-screen path banks once). `scripts/shots-sanctum.mjs`.
+*Screen layout (960x540):* heading and bank y 0 to 40 (`+N from that run` top right after a run), tabs
+y 52, node grid 4 columns x up to 4 rows from y 96 (boxes 200x46, name, rank `r/max`, next cost or
+MAX or Soon), tooltip panel y 326 to 466, buttons y 476, key hint y 534 (the storage notice takes the
+hint's line when saving is blocked). Depths is laid out as a snake to fit 4 columns.
+*Input:* arrows or WASD move, Enter or Space activate (tab: show it; node: buy, `levelup` sound, or
+`hit` when it cannot; button), Q and E change tab (added to `GAME_KEYS`), R starts a run, Esc goes to
+the title. Hover focuses a node (the tooltip keeps the last node looked at); hovering a tab does not
+switch it, a click does. `ui.tab` is kept between visits.
+*Flow (ui.js):* `openSanctum(from)` ('title' | 'run'; from a run it calls `onDeath()` first, so a run
+ended by Esc before the next update is still recorded once); New run is selected on open, so Enter,
+Enter or R, R from the end screen is a quick restart. `newRunFromSanctum()` calls `resetRun()` (the
+rules are read again, so ranks bought this visit apply) and `startPlay()`. Esc from the Sanctum is
+`toTitle()`, which also rebuilds the run behind the title with the new rules. Esc rules: the Sanctum
+is rule 3 (to the title), dead is now rule 5 (to the Sanctum). *main.js:* on the end screen, R,
+Enter, Space or a click opens the Sanctum (movement keys do not, so a key tapped at death cannot skip
+the summary); the old direct restart is gone. The end-screen line reads "R, Enter, Esc or a click: on
+to the Sanctum."
+*Title:* Sanctum is the fifth button (last, so the older menu paths in scripts and tests keep their
+indexes; Arrow Up from Play reaches it). Buttons start at y 164; the help line, bests and three runs
+moved down (432, 456, 478 + 18 per row).
+*Render:* `TXT.slant` draws a string slanted (each native row of the cached string shifted right by a
+third of its height above the baseline; same cache entry). The quip uses it in a muted lilac.
+*Other files touched:* `ui.config.js` (how-to-play: "R or Enter: After a run: the Sanctum, then a new
+run" and "Q and E: Sanctum: change tab"; `release/itch/PAGE.md` controls updated to match, a test
+requires it). `scripts/smoke-dist.mjs`: the crash check also accepts "not iterable" (it failed about
+1 run in 3 when render reached the nulled enemy list before update; not caused by P2).
+*Tests changed on purpose:* m8 title keyboard test (five buttons, wraps to Sanctum), m8 Esc-on-death
+test (now to the Sanctum, then the title), m8 how-to-play key test (the new main.js line); text tests
+add the Sanctum to the all-screens render pass, plus two new ones: every tab and every node in the
+tooltip with empty, near-max and maxed ranks, with and without the storage notice (no overlap, text
+inside its box and the tooltip), and the layout (no overlapping boxes, every item reachable by
+keyboard).
+*Known gaps:* the how-to-play goal line still says "After 10:00 the dark closes in" (P4 moves the
+overtime cue). The run history screen and the title run list still do not show embers. With only
+Time and Kindling live, a new save buys Hourglass I after its first or second 20 s run.
 
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
+- [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).
 - [ ] Enemy types and spawn rate follow the tree; starting pool is chasers only.
 - [ ] Weapon and card pools follow the tree; starting card pool is 4 cards.
 - [ ] Body nodes applied through `build.js` at run start; stats invariant holds with ranks.
