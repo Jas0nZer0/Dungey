@@ -178,15 +178,15 @@ test('overflow: the Sanctum with the camera on every node, worst-case numbers, n
         Object.assign(S.store.data, { ranks: st.ranks, embers: st.embers });
         ui.banked = st.banked;
         ui.sanctumFrom = 'run';
-        for (const n of TREE) {
+        for (const z of SL.ZOOMS.keys()) for (const n of TREE) { // every zoom step
           ui.focus = n.id;
-          ui.cam = SL.follow(cam0, n.id);
+          ui.cam = SL.follow({ ...cam0, z }, n.id);
           const rects = SL.sanctumRects(ui.cam);
           for (const sel of [rects.length - 1, rects.findIndex((r) => r.id === n.id)]) {
             ui.sel = sel;
             const { g, calls } = record();
             Menus.drawSanctum(g);
-            const name = `sanctum state ${si}${blocked ? ' blocked' : ''} at ${n.id}`;
+            const name = `sanctum state ${si}${blocked ? ' blocked' : ''} zoom ${z} at ${n.id}`;
             check(name, calls);
             for (const c of calls) {
               for (const r of rects) {

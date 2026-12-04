@@ -13,7 +13,7 @@ import { ui, settingValue, currentNotice } from './ui.js';
 import { BRANCHES, ROOT, NODE } from './tree.config.js';
 import { floorsShown } from './tree.js';
 import {
-  sanctumRects, webLines, nodeLabels, tooltipLines, hubBox, hubVisible, toScreen, TIP, VIEW, BOX, SANCTUM_HINT_Y,
+  sanctumRects, webLines, nodeLabels, tooltipLines, hubRect, hubVisible, toScreen, zoomOf, TIP, VIEW, SANCTUM_HINT_Y,
 } from './sanctumLayout.js';
 
 const GOLD = '#ffd86b';
@@ -91,7 +91,7 @@ export function drawHowto(g) {
   heading(g, 'HOW TO PLAY', 64, 32);
   g.TXT.size = TEXT.body;
   HOWTO.forEach((row, i) => {
-    const y = 128 + i * 30;
+    const y = 128 + i * 27;
     g.TXT.align = 'right';
     g.fill(GOLD);
     g.txt(row.label, 450, y);
@@ -230,7 +230,7 @@ export function sanctumFocus(rects = sanctumRects(ui.cam, store.data.ranks)) {
   return r?.kind === 'node' ? r.id : (ui.focus ?? ROOT);
 }
 
-export const SANCTUM_HINT = 'Move: Arrows/WASD. Buy: Enter/Click. Pan: Drag. Branch: Q/E. Run: R. Exit: Esc.';
+export const SANCTUM_HINT = 'Move: WASD. Buy: Enter/Click. Pan: Drag. Zoom: Scroll/+/-. Branch: Q/E. Run: R. Exit: Esc.';
 
 export function drawSanctum(g) {
   dim(g, 0.86);
@@ -274,8 +274,8 @@ export function drawSanctum(g) {
   for (const b of BRANCHES) {
     if (!hubVisible(b, d.ranks)) continue;
     ctx.globalAlpha = hubAlpha(b.id, t);
-    const h = hubBox(b);
-    const [x, y] = toScreen(cam, h.x, h.y);
+    const h = hubRect(cam, b);
+    const { x, y } = h;
     g.fill('rgba(20,16,30,0.92)');
     ctx.fillRect(x, y, h.w, h.h);
     ctx.strokeStyle = 'rgba(255,216,107,0.5)';
@@ -288,6 +288,7 @@ export function drawSanctum(g) {
   }
   ctx.globalAlpha = 1;
   const focus = sanctumFocus(rects);
+  const Z = zoomOf(cam);
   rects.forEach((r0, i) => {
     if (r0.kind !== 'node') return;
     const r = { ...r0, x: r0.x + shakeX(r0.id, t) }; // a refused purchase shakes the box
@@ -305,26 +306,29 @@ export function drawSanctum(g) {
       ctx.lineWidth = 2;
       ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
     }
-    // Node text is the small font (10 px capitals at 2x). Each line shows when it fits in the web on its
-    // own, so a box cut off by the edge keeps whatever is still readable.
-    g.TXT.size = TEXT.small;
+    // Node text is the small font (5k px capitals: k is 2, or 4 zoomed in). Each line shows when it fits
+    // in the web on its own, so a box cut off by the edge keeps whatever is still readable.
+    const k = Z.k;
+    if (k === 4) g.TXT.size = TEXT.heading; // 4x, zoomed in
+    else g.TXT.size = TEXT.small;
     g.TXT.font = 'small';
-    const m = (t) => measureText(t, 2, FONTS.small);
-    const fits = (x0, x1, base) => x0 >= VIEW.x + 4 && x1 <= VIEW.x + VIEW.w - 4 && base - 10 >= VIEW.y && base + 2 <= VIEW.y + VIEW.h;
+    const m = (t) => measureText(t, k, FONTS.small);
+    const fits = (x0, x1, base) => x0 >= VIEW.x + 4 && x1 <= VIEW.x + VIEW.w - 4 && base - 5 * k >= VIEW.y && base + k <= VIEW.y + VIEW.h;
     // Centred: the name on top, then rank and cost side by side as one centred pair (???? in the middle).
+    // Zoomed out, the name only.
     const cx = r.x + r.w / 2;
-    const nameY = r.vis === 'mystery' ? r.y + Math.round((r.h + 10) / 2) : r.y + BOX.nameY;
+    const nameY = r.vis === 'mystery' ? r.y + Math.round((r.h + 5 * k) / 2) : r.y + Z.nameY;
     g.TXT.align = 'left';
     g.fill(dull ? '#9a9aa6' : '#fff');
     const nw = m(r.label);
     if (fits(cx - nw / 2, cx + nw / 2, nameY)) g.txt(r.label, Math.round(cx - nw / 2), nameY);
-    const parts = [[lab.rank, '#cfd8ff'], [lab.right, STATE_COLOR[lab.state]]].filter(([t]) => t);
-    const gap = 12;
+    const parts = Z.subY === null ? [] : [[lab.rank, '#cfd8ff'], [lab.right, STATE_COLOR[lab.state]]].filter(([t]) => t);
+    const gap = 6 * k;
     const total = parts.reduce((w, [t]) => w + m(t), 0) + gap * Math.max(0, parts.length - 1);
     let x = Math.round(cx - total / 2);
     for (const [t, c] of parts) {
       g.fill(c);
-      if (fits(x, x + m(t), r.y + BOX.subY)) g.txt(t, x, r.y + BOX.subY);
+      if (fits(x, x + m(t), r.y + Z.subY)) g.txt(t, x, r.y + Z.subY);
       x += m(t) + gap;
     }
     g.TXT.font = 'main';
@@ -345,7 +349,7 @@ export function drawSanctum(g) {
     const [x, y] = toScreen(cam, ...NODE[f.id].web);
     ctx.globalAlpha = f.alpha;
     g.fill(EMBER);
-    g.txt(f.text, x, Math.round(y - BOX.h / 2 - 4 - f.dy));
+    g.txt(f.text, x, Math.round(y - Z.h / 2 - 4 - f.dy));
   }
   ctx.globalAlpha = 1;
   ctx.restore();

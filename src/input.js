@@ -4,6 +4,7 @@ const held = new Set();
 let presses = [];
 let clicks = []; // mouse presses as { x, y } in game space, since the last drainClicks()
 export const mouse = { x: 0, y: 0, down: false };
+let wheel = []; // wheel steps as { dir: 1 in, -1 out, x, y } in game space, since the last drainWheel()
 let toGame = (cx, cy) => ({ x: cx, y: cy });
 
 // Keys the game queues (and stops the browser acting on). Menu navigation reuses the movement keys,
@@ -18,6 +19,7 @@ export const GAME_KEYS = new Set([
   'Tab', // full-map overlay (ui.js onKeyDown); listed so the browser does not move focus
   'f', // fullscreen (ui.js onKeyDown)
   ' ', // Space selects in menus, like Enter
+  '-', '=', '+', // Sanctum: zoom out and in
 ]);
 
 // Letters compare lowercase so Shift or Caps Lock does not stick a key.
@@ -34,6 +36,13 @@ export function drainPresses() {
   return out;
 }
 
+// Returns the wheel steps since the last call and clears the queue.
+export function drainWheel() {
+  const out = wheel;
+  wheel = [];
+  return out;
+}
+
 // Returns the mouse presses since the last call and clears the queue.
 export function drainClicks() {
   const out = clicks;
@@ -45,6 +54,7 @@ export function clearInput() {
   held.clear();
   presses = [];
   clicks = [];
+  wheel = [];
   mouse.down = false;
 }
 
@@ -75,4 +85,11 @@ export function initInput(canvas, mapToGame) {
   });
   window.addEventListener('mouseup', () => { mouse.down = false; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // The wheel zooms the Sanctum; the page never scrolls under the game.
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (!e.deltaY) return;
+    const p = toGame(e.clientX, e.clientY);
+    wheel.push({ dir: e.deltaY < 0 ? 1 : -1, x: p.x, y: p.y });
+  }, { passive: false });
 }

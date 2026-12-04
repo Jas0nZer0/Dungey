@@ -27,6 +27,7 @@ const selected = () => SL.sanctumRects(ui.cam, store.data.ranks)[ui.sel];
 // Click a node: first bring it into view the way the keyboard would.
 const clickNode = (id) => { ui.cam = SL.follow(ui.cam, id, store.data.ranks); click(...mid(rectOf(id))); };
 const ALL = Object.fromEntries(TREE.map((n) => [n.id, n.costs.length])); // everything owned: no fog
+const Font = await import('../src/art/font.js');
 
 function fresh(embers = 0, ranks = {}) {
   loop.setPaused(false);
@@ -267,4 +268,57 @@ test('0.2.0 owner pass: Hourglass tooltip shows the current and next run time, o
   assert.equal(now.text, 'Run time: 0:45. Next: 1:00.');
   assert.equal(now.y, eff.y, 'same line as the effect');
   assert.ok(now.x > eff.x);
+});
+
+test('zoom: three steps, boxes never overlap at any step, names fit, and the step survives clamping', () => {
+  const Z = SL.ZOOMS;
+  assert.equal(Z.length, 3);
+  assert.deepEqual(Z.map((z) => z.k), [2, 2, 4], 'whole font scales only');
+  for (const [z, step] of Z.entries()) {
+    const cam = SL.clampCam({ x: 0, y: 0, z });
+    assert.equal(cam.z, z);
+    const rects = SL.sanctumRects(cam).filter((r) => r.kind === 'node');
+    for (let i = 0; i < rects.length; i++) {
+      const a = rects[i];
+      assert.ok(Font.measureText(a.label, step.k, Font.FONTS.small) <= a.w - 8, `zoom ${z}: ${a.label} fits its box`);
+      for (let j = i + 1; j < rects.length; j++) {
+        const b = rects[j];
+        const apart = a.x + a.w + 4 <= b.x || b.x + b.w + 4 <= a.x || a.y + a.h + 4 <= b.y || b.y + b.h + 4 <= a.y;
+        assert.ok(apart, `zoom ${z}: ${a.id} and ${b.id} overlap`);
+      }
+    }
+  }
+});
+
+test('zoom: the world point under the mouse stays put, steps stop at the ends, follow keeps the step', () => {
+  const cam = SL.clampCam({ x: 0, y: 0, z: 1 }, ALL);
+  const [px, py] = SL.toScreen(cam, ...TREE.find((n) => n.id === 'hourglass').web);
+  const inn = SL.zoomCam(cam, 1, px, py, ALL);
+  assert.equal(inn.z, 2);
+  const [qx, qy] = SL.toScreen(inn, ...TREE.find((n) => n.id === 'hourglass').web);
+  assert.ok(Math.abs(qx - px) <= 1 && Math.abs(qy - py) <= 1, 'hourglass stayed under the mouse');
+  assert.equal(SL.zoomCam(inn, 1, px, py, ALL), inn, 'no step past the last');
+  const out = SL.zoomCam(SL.zoomCam(inn, -1, px, py, ALL), -1, px, py, ALL);
+  assert.equal(out.z, 0);
+  const far = SL.follow(SL.clampCam({ x: 0, y: 0, z: 2 }, ALL), 'floor4', ALL);
+  assert.equal(far.z, 2);
+  const r = SL.sanctumRects(far, ALL).find((x) => x.id === 'floor4');
+  assert.ok(r.full, 'followed node is wholly in view zoomed in');
+});
+
+test('zoom: the wheel and +/- zoom the Sanctum, and the selection keeps its node', () => {
+  store.clear();
+  store.data.ranks = { ...ALL };
+  UI.openSanctum('title');
+  UI.ui.cam = { ...UI.ui.cam, z: 1 };
+  const id = 'hourglass';
+  UI.ui.sel = SL.sanctumRects(UI.ui.cam, ALL).findIndex((r) => r.id === id);
+  UI.handleMenuInput(['='], []);
+  assert.equal(UI.ui.cam.z, 2);
+  assert.equal(SL.sanctumRects(UI.ui.cam, ALL)[UI.ui.sel].id, id);
+  UI.handleMenuInput(['-'], []);
+  UI.handleMenuInput(['-'], []);
+  assert.equal(UI.ui.cam.z, 0);
+  assert.ok(GAME_KEYS.has('-') && GAME_KEYS.has('='));
+  store.clear();
 });

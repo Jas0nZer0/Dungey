@@ -28,6 +28,17 @@ export function nowLine(id, ranks) {
 
 export const VIEW = { x: 0, y: 44, w: 960, h: 360 };
 export const BOX = { w: 180, h: 50, pad: 14, nameY: 22, subY: 38 }; // node text: the small font at 2x
+// Zoom steps (owner, 0.2.0): whole font scales only (the renderer has 2x and 4x), so three fixed steps
+// rather than a smooth zoom.
+// `s` scales world distances; each step has its own box size and text scale `k` (the small font, so
+// capitals are 5k px tall). Zoomed out, boxes show the name only. `cam.z` indexes this (default 1).
+export const ZOOMS = [
+  { s: 0.7, w: 128, h: 26, k: 2, nameY: 18, subY: null },
+  { s: 1, w: BOX.w, h: BOX.h, k: 2, nameY: BOX.nameY, subY: BOX.subY },
+  { s: 2, w: 360, h: 100, k: 4, nameY: 44, subY: 76 },
+];
+export const DEFAULT_ZOOM = 1;
+export const zoomOf = (cam) => ZOOMS[cam?.z ?? DEFAULT_ZOOM] ?? ZOOMS[DEFAULT_ZOOM];
 export const MYSTERY = '????';
 export const TIP = { x: 16, y: 412, w: 696, h: 106, pad: 14, line: 18 };
 export const SANCTUM_HINT_Y = 536;
@@ -51,26 +62,65 @@ export function hubBox(b) {
 // omitted), plus a margin.
 const visibleNodes = (ranks) => (ranks ? TREE.filter((n) => visibility(n.id, ranks) !== 'hidden') : TREE);
 export const hubVisible = (b, ranks) => !ranks || TREE.some((n) => n.branch === b.id && visibility(n.id, ranks) !== 'hidden');
-export function worldBounds(ranks) {
-  const boxes = [...visibleNodes(ranks).map((n) => worldBox(n.id)), ...BRANCHES.filter((b) => hubVisible(b, ranks)).map(hubBox)];
-  const x0 = Math.min(...boxes.map((b) => b.x)) - 40;
-  const y0 = Math.min(...boxes.map((b) => b.y)) - 40;
-  const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + 40;
-  const y1 = Math.max(...boxes.map((b) => b.y + b.h)) + 40;
+// In world units at zoom step `z` (box and label sizes are screen pixels, so they grow in world units
+// as the view zooms out).
+export function worldBounds(ranks, z = DEFAULT_ZOOM) {
+  const Z = ZOOMS[z];
+  const half = (cx, cy, w, h) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
+  const boxes = [
+    ...visibleNodes(ranks).map((n) => half(n.web[0], n.web[1], Z.w / Z.s, Z.h / Z.s)),
+    ...BRANCHES.filter((b) => hubVisible(b, ranks)).map((b) => { const h = hubBox(b); return half(b.hub[0], b.hub[1], h.w / Z.s, h.h / Z.s); }),
+  ];
+  const m = 40 / Z.s;
+  const x0 = Math.min(...boxes.map((b) => b.x)) - m;
+  const y0 = Math.min(...boxes.map((b) => b.y)) - m;
+  const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + m;
+  const y1 = Math.max(...boxes.map((b) => b.y + b.h)) + m;
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 export const WORLD = worldBounds();
 
 // Keep the camera where the view stays over the (visible) web; centred on an axis where it is smaller.
+// The zoom step is kept.
 export function clampCam(cam, ranks) {
-  const W = ranks ? worldBounds(ranks) : WORLD;
+  const z = cam.z ?? DEFAULT_ZOOM;
+  const { s } = ZOOMS[z];
+  const W = ranks ? worldBounds(ranks, z) : worldBounds(undefined, z);
   const fit = (c, lo, size, view) => (size <= view ? lo + size / 2 : Math.max(lo + view / 2, Math.min(lo + size - view / 2, c)));
-  return { x: fit(cam.x, W.x, W.w, VIEW.w), y: fit(cam.y, W.y, W.h, VIEW.h) };
+  const out = { x: fit(cam.x, W.x, W.w, VIEW.w / s), y: fit(cam.y, W.y, W.h, VIEW.h / s) };
+  if (cam.z !== undefined) out.z = cam.z;
+  return out;
+}
+
+// Zoom one step in (dir 1) or out (dir -1), keeping the world point under screen point (px, py) still.
+export function zoomCam(cam, dir, px, py, ranks) {
+  const z0 = cam.z ?? DEFAULT_ZOOM;
+  const z1 = Math.max(0, Math.min(ZOOMS.length - 1, z0 + dir));
+  if (z1 === z0) return cam;
+  const ox = px - (VIEW.x + VIEW.w / 2);
+  const oy = py - (VIEW.y + VIEW.h / 2);
+  const wx = cam.x + ox / ZOOMS[z0].s;
+  const wy = cam.y + oy / ZOOMS[z0].s;
+  return clampCam({ x: wx - ox / ZOOMS[z1].s, y: wy - oy / ZOOMS[z1].s, z: z1 }, ranks);
 }
 
 // World to screen for a camera.
-export const toScreen = (cam, x, y) => [Math.round(x - cam.x + VIEW.x + VIEW.w / 2), Math.round(y - cam.y + VIEW.y + VIEW.h / 2)];
-const screenRect = (cam, b) => { const [x, y] = toScreen(cam, b.x, b.y); return { x, y, w: b.w, h: b.h }; };
+export const toScreen = (cam, x, y) => {
+  const { s } = zoomOf(cam);
+  return [Math.round((x - cam.x) * s + VIEW.x + VIEW.w / 2), Math.round((y - cam.y) * s + VIEW.y + VIEW.h / 2)];
+};
+// A node's screen box for a camera (its size depends on the zoom step).
+export function nodeRect(cam, id) {
+  const Z = zoomOf(cam);
+  const [cx, cy] = toScreen(cam, ...NODE[id].web);
+  return { x: cx - Z.w / 2, y: cy - Z.h / 2, w: Z.w, h: Z.h };
+}
+// A hub label's screen box: always the 2x main font, centred on the hub.
+export function hubRect(cam, b) {
+  const h = hubBox(b);
+  const [cx, cy] = toScreen(cam, ...b.hub);
+  return { x: cx - h.w / 2, y: cy - h.h / 2, w: h.w, h: h.h };
+}
 const inside = (r, v) => r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + v.w && r.y + r.h <= v.y + v.h;
 const hits = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 export const inView = (x, y) => hits(VIEW, x, y);
@@ -80,7 +130,7 @@ export const inView = (x, y) => hits(VIEW, x, y);
 // with the camera, only when a purchase reveals more of the web. Without `ranks` every node is listed.
 export function sanctumRects(cam, ranks) {
   const rects = visibleNodes(ranks).map((n) => {
-    const r = screenRect(cam, worldBox(n.id));
+    const r = nodeRect(cam, n.id);
     const vis = ranks ? visibility(n.id, ranks) : 'shown';
     return { id: n.id, kind: 'node', label: vis === 'mystery' ? MYSTERY : n.name, vis, ...r, full: inside(r, VIEW) };
   });
@@ -102,12 +152,14 @@ export function sanctumItemAt(cam, x, y, ranks) {
 // The camera after selecting node `id`: unchanged if its box is already inside the view (with a
 // margin), else moved just enough.
 export function follow(cam, id, ranks) {
-  const b = worldBox(id);
-  const half = { w: VIEW.w / 2 - MARGIN, h: VIEW.h / 2 - MARGIN };
-  let { x, y } = cam;
-  if (b.x < x - half.w) x = b.x + half.w; else if (b.x + b.w > x + half.w) x = b.x + b.w - half.w;
-  if (b.y < y - half.h) y = b.y + half.h; else if (b.y + b.h > y + half.h) y = b.y + b.h - half.h;
-  return clampCam({ x, y }, ranks);
+  const r = nodeRect(cam, id);
+  const { s } = zoomOf(cam);
+  const v = { x0: VIEW.x + MARGIN, y0: VIEW.y + MARGIN, x1: VIEW.x + VIEW.w - MARGIN, y1: VIEW.y + VIEW.h - MARGIN };
+  let dx = 0;
+  let dy = 0;
+  if (r.x < v.x0) dx = r.x - v.x0; else if (r.x + r.w > v.x1) dx = r.x + r.w - v.x1;
+  if (r.y < v.y0) dy = r.y - v.y0; else if (r.y + r.h > v.y1) dy = r.y + r.h - v.y1;
+  return clampCam({ ...cam, x: cam.x + dx / s, y: cam.y + dy / s }, ranks);
 }
 
 // Keyboard: the nearest rectangle in direction (dx, dy) from rects[i]. Items that line up with it

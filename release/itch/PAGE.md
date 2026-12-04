@@ -52,6 +52,7 @@ key press or click.
 | F | Fullscreen |
 | R/Enter | Continue after a run |
 | Q/E | Sanctum: jump branch |
+| Scroll/+/- | Sanctum: zoom |
 
 **Features**
 
@@ -103,7 +104,7 @@ not meant for phones or tablets.
 ## Controls text (for the page's own "controls" field, if the form has one)
 
 Move: WASD/Arrows. Aim: Mouse (weapons fire automatically). Pick a card: Click/1-3.
-Map: Tab. Pause/Back: Esc. Mute: M. Fullscreen: F. Continue after a run: R/Enter. Sanctum branches: Q/E.
+Map: Tab. Pause/Back: Esc. Mute: M. Fullscreen: F. Continue after a run: R/Enter. Sanctum branches: Q/E. Sanctum zoom: Scroll/+/-.
 
 ## Page settings
 

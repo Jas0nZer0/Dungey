@@ -55,6 +55,7 @@ export const HOWTO = [
   { keys: ['f'], label: 'F', does: 'Fullscreen' },
   { keys: ['r', 'Enter'], label: 'R/Enter', does: 'Continue after a run' },
   { keys: ['q', 'e'], label: 'Q/E', does: 'Sanctum: jump branch' },
+  { keys: ['-', '=', '+'], label: 'Scroll/+/-', does: 'Sanctum: zoom' },
 ];
 export const HOWTO_GOAL = [
   'Kill the boss, then take the stairs. Follow the arrow.',

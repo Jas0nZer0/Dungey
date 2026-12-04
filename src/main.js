@@ -1,6 +1,6 @@
 // Dungey entry point: wires input, loop, entities and render together.
 import {
-  initInput, drainPresses, drainClicks, clearInput,
+  initInput, drainPresses, drainClicks, drainWheel, clearInput,
 } from './input.js';
 import { cardAt } from './pickLayout.js';
 import { startLoop, isPaused, setPaused, stats, halt, resync } from './loop.js';
@@ -60,6 +60,7 @@ function update(dt) {
   if (isModal()) return; // the title, how-to-play and settings screens own the input; nothing runs behind them
   const presses = drainPresses();
   const clicks = drainClicks(); // always drained, so a click made before a pick opens is not kept
+  drainWheel(); // the wheel only zooms the Sanctum; in a run it does nothing
   onDeath(); // saves the run once, the tick the player dies
   if (game.state === 'dead') {
     // Every finished run goes to the Sanctum; its New run button (or R) starts the next one.

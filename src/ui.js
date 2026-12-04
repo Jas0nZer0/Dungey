@@ -27,13 +27,13 @@ import { setShakeScale, shake } from './shake.js';
 import { toggleFullscreen, isFullscreen, fullscreenMessage } from './fullscreen.js';
 import { menuRects, itemAt, sliderValue } from './menuLayout.js';
 import {
-  sanctumRects, sanctumItemAt, moveSel, follow, clampCam, inView, branchHeads,
+  sanctumRects, sanctumItemAt, moveSel, follow, clampCam, inView, branchHeads, zoomCam, zoomOf, VIEW,
 } from './sanctumLayout.js';
 import { NODE, ROOT, TREE } from './tree.config.js';
 import { buy, visibility, nextCost } from './tree.js';
 import { bought, refused } from './sanctumFx.js';
 import { HINT } from './ui.config.js';
-import { mouse } from './input.js';
+import { mouse, drainWheel } from './input.js';
 import { player } from './entities.js';
 import { updateCamera } from './camera.js';
 
@@ -197,7 +197,7 @@ function jumpBranch(dir) {
   const n = heads.length;
   const id = heads[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n];
   const nodes = TREE.filter((x) => x.branch === NODE[id].branch && visibility(x.id, store.data.ranks) !== 'hidden'); // centre on what shows of the branch, then make sure its first node does
-  ui.cam = clampCam({ x: nodes.reduce((t, x) => t + x.web[0], 0) / nodes.length, y: nodes.reduce((t, x) => t + x.web[1], 0) / nodes.length }, store.data.ranks);
+  ui.cam = clampCam({ ...ui.cam, x: nodes.reduce((t, x) => t + x.web[0], 0) / nodes.length, y: nodes.reduce((t, x) => t + x.web[1], 0) / nodes.length }, store.data.ranks);
   selectNode(id);
 }
 
@@ -307,8 +307,9 @@ let lastMy = -1;
 // true when a menu consumed the frame's input.
 export function handleMenuInput(presses, clicks) {
   const ctx = context();
+  const wheel = drainWheel();
   if (!ctx) return false;
-  if (ctx === 'sanctum') return handleSanctumInput(presses, clicks);
+  if (ctx === 'sanctum') return handleSanctumInput(presses, clicks, wheel);
   const rects = menuRects(ctx);
   ui.sel = Math.max(0, Math.min(rects.length - 1, ui.sel));
   if (mouse.x !== lastMx || mouse.y !== lastMy) { // hover moves the selection, only when the mouse moves
@@ -354,11 +355,25 @@ export function handleMenuInput(presses, clicks) {
 const DIRS = {
   ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0],
 };
-function handleSanctumInput(presses, clicks) {
+const VIEW_CX = VIEW.x + VIEW.w / 2;
+const VIEW_CY = VIEW.y + VIEW.h / 2;
+// Zoom one step in (1) or out (-1) about a screen point; the selection keeps its node.
+export function zoomSanctum(dir, px, py) {
+  const cam = zoomCam(ui.cam, dir, px, py, store.data.ranks);
+  if (cam === ui.cam) return;
+  const id = sanctumRects(ui.cam, store.data.ranks)[ui.sel]?.id;
+  ui.cam = cam;
+  ui.pan = null;
+  ui.sel = Math.max(0, sanctumRects(ui.cam, store.data.ranks).findIndex((r) => r.id === id));
+}
+
+function handleSanctumInput(presses, clicks, wheel = []) {
   const rects = () => sanctumRects(ui.cam, store.data.ranks);
   ui.sel = Math.max(0, Math.min(rects().length - 1, ui.sel));
+  for (const w of wheel) zoomSanctum(w.dir, ...(inView(w.x, w.y) ? [w.x, w.y] : [VIEW_CX, VIEW_CY]));
   if (ui.pan) {
-    if (mouse.down) ui.cam = clampCam({ x: ui.pan.cx - (mouse.x - ui.pan.mx), y: ui.pan.cy - (mouse.y - ui.pan.my) }, store.data.ranks);
+    const { s } = zoomOf(ui.cam);
+    if (mouse.down) ui.cam = clampCam({ ...ui.cam, x: ui.pan.cx - (mouse.x - ui.pan.mx) / s, y: ui.pan.cy - (mouse.y - ui.pan.my) / s }, store.data.ranks);
     else ui.pan = null;
   }
   if (!ui.pan && (mouse.x !== lastMx || mouse.y !== lastMy)) {
@@ -376,6 +391,8 @@ function handleSanctumInput(presses, clicks) {
     } else if (k === 'q') jumpBranch(-1);
     else if (k === 'e') jumpBranch(1);
     else if (k === 'r') newRunFromSanctum();
+    else if (k === '=' || k === '+') zoomSanctum(1, VIEW_CX, VIEW_CY);
+    else if (k === '-') zoomSanctum(-1, VIEW_CX, VIEW_CY);
     else if (k === 'Enter' || k === ' ') activate(rects()[ui.sel]);
   }
   for (const c of clicks) {
