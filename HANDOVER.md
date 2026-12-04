@@ -10,7 +10,7 @@ Dungey is a browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no 
 - **Run shape:** 10 minute soft cap. After 10:00 the run is in overtime and difficulty grows exponentially. Permadeath. Nothing carries over between runs.
 - **Floors:** procedural, 120x80 tiles. A boss spawns on each floor after 2:00 and hunts the player. Killing it unlocks the stairs. A pulsing arrow points at the stairs once unlocked.
 - **Build depth:** weapons, upgrades (pick 1 of 3 on level-up and on boss kill), a few synergies.
-- **Theme:** one named theme per floor (T-series in `MILESTONES.md`): 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Art and music follow the floor, never the run clock. Floors 1 to 6 have their own art and music; until T5 is done, Hell borrows the Crypt's.
+- **Theme:** one named theme per floor (T-series in `MILESTONES.md`): 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Art and music follow the floor, never the run clock. Every theme has its own palette, tiles, decals, clutter, enemy colours and music (no stand-ins since T5); the player, the player's shots and the reticle look the same on every floor (`PLAYER_LOOK`).
 - **Art and audio:** pixel art written as text grids in code, audio synthesised with WebAudio. No asset files. Made with Claude, and the game says so.
 - **Release state:** 0.1 and 0.1.1 are uploaded to itch.io (free, 960x540, fullscreen button). The live dev build deploys from `main` to https://jas0nzer0.github.io/Dungey/.
 - **License:** all rights reserved. No LICENSE file.
@@ -111,7 +111,7 @@ None of these block anything. Pick up the ones you care about.
 ## Ideas and decided-for-later
 
 From the Post-0.1 list in `MILESTONES.md`:
-- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1 theme system, T2 clutter variants and animation, T3 Sunken Halls and Fungal Caverns and T4 Ember Forge and The Abyss are done; T5 draws Hell; then T6 enemy designs per theme and T7 a boss per floor, about 3x a mob, in a locked screen-sized arena).
+- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1 theme system, T2 clutter variants and animation, T3 Sunken Halls and Fungal Caverns, T4 Ember Forge and The Abyss and T5 Hell are done, so every floor has its own theme; next T6 enemy designs per theme and T7 a boss per floor, about 3x a mob, in a locked screen-sized arena).
 - Character select. The hooded mage sprites are in the atlas as `mage:*`. Draw them in `drawPlayer` in `render.js` to use them.
 - The extension mechanic or a "part 2". The director already takes a time offset (`game.timeOffset`) so a mechanic that extends the run can hook in.
 - Global leaderboard. Needs hosting outside itch.io.

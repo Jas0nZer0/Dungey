@@ -887,9 +887,68 @@ the Abyss dead tree and coffin are dark on the pale floor; the forge chains reus
 the Crypt grid, with new variants; judge in play.
 
 ### T5. Hell
-Status: not started
-- [ ] As T3; the music is about 176 bpm, quick and chaotic, with its randomness from an audio-only RNG.
-- [ ] `needs human`: look and sound.
+Status: done (the look and sound check needs a person)
+- [x] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music; `standIn` removed, so no
+  theme is a stand-in and the "themes differ", readability, wall and clutter tests hold Hell to every other drawn theme.
+- [x] Hell (floor 7 and deeper): crimson and black with sulphur-yellow fire; cracked crimson brimstone plates with
+  crimson-black cracks, sulphur glowing in part of about one joint in twenty; blood pool, sulphur crust, scorch, bone,
+  chain and blood-rune decals; blood-black rock wall faces over a riveted iron band with two spikes; 11 prop kinds
+  (3 wooden, 7 animated); D Locrian at 176 bpm, quick and chaotic, with its randomness from the music's own RNG.
+- [x] Reads apart from Ember Forge: every Hell floor, wall, fire and glow colour is crimson (hue 340 to 10) or sulphur
+  (42 to 62), none in the Forge's lava-orange band (12 to 40), tested ("T5: Hell reads apart from Ember Forge").
+- [x] Readability: the floor is calm (luminance spread 11.6 over the 16 floor cells; Forge 15.7, Keep 11.0) and every
+  enemy's mean RGB distance from the Hell floor is at least the Keep's least (94): chaser 179, shooter 205, swarmer 219,
+  tank 105, summoner 166, boss 107 (tested). No enemy is red; enemy shots, telegraphs and the stairs glow sulphur.
+- [x] Clutter tests (set size, wooden and free kinds, half animated, no matching touching sprites over 200 seeds and
+  dense shapes, rows join, 4 differing variants, frames move) run over the Hell set.
+- [x] Keep, Sunken Halls, Crypt, Fungal Caverns, Ember Forge and The Abyss are pixel-identical (their SHA-1 pins in
+  `tests/art.test.mjs` unchanged) and sound the same (`tests/audio.test.mjs` pins unchanged). The Hell sheet
+  (`748e5d90...`) and Hell's first four bars from seed 1 (`520140470...`) are pinned. The player look is identical on all
+  seven sheets; the atlas layout and keys are shared (tested).
+- [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff; no RNG call order changed.
+  `npm test` green after every commit (407 pass, 1 old skip). Chromium walk of floors 1 to 8 (served through
+  `scripts/harness-lib.mjs`): no console errors, the right theme and music on each floor, Hell on 7 and 8.
+- [ ] `needs human`: look and sound (`?play&seed=1&theme=hell`; `node scripts/art-scene.mjs <dir>` and
+  `node scripts/art-props.mjs <dir>` draw it without a browser).
+
+**Handoff:** Layout: `TILE_SETS` gains `hell`; its grids sit in `src/art/data.js` under "T5 tile set": `hellFloor` (a
+jittered 4x4 Voronoi of plates on the shared `voronoi`, 1 px cracks s, the lit pixel l under or right of a crack, low
+plates d, a short hairline crack in the plates whose tone runs over 0.8; 5% of the joints (fixed-seed `lcg`) are open and glow E,
+or F where a `wrapNoise` runs over 0.7, but only where that noise is over 0.45, with a faint e beside them), `T5_DECALS`
+and `T5_FLOOR_DECOR` (one list: pool, pool2, drips, crust, crust2, scorch, scorch2, bone, bones, skull, chain, rune),
+`hellFace` (two courses of rough rock in the gothic 4/5/6 chars, a riveted iron band at rows 11 and 12 with a shadow
+under it, two spikes of 6 rows, sometimes blood down one) with `HELL_FACE_DECOR` (shackles on chains, a hellfire cradle,
+a skull on a spike by a sulphur rift), `t5FaceTile`, `T5_FLOOR_LEGEND`, `T5_WALL_LEGEND`; `tileEntries` takes a `t5`
+path before the T4 one. **Palette:** 6 new tokens, alpha 00 in both base sets: `sulf1 sulf2 sulf3` (sulphur glow, core,
+flare), `brim1 brim2` (brimstone crust), `ash` (scorch). Hell is base gothic, so it overrides `fSeam fDark fLite fHi`
+and the `gw` ashlar tokens (both alpha 00 in gothic). Floor fill `#781820`, cracks `#360a0e` (crimson-black, not pure
+black: black cracks pushed the spread to 19); walls near-black red (`wl3 #1e0708`) with a crimson rim; iron blackened,
+wood charred, bone warm, stone blood-black rock, flame crimson `#a8140e` round a sulphur core `#f0c420`, ooze blood, cap
+the sulphur glow, leaf ash, cloth blood red. `ebolt`, `hazard`, `rune`, `glow` and the stairs are sulphur, because the
+gothic reds would sink into the floor. Creature ramps (never the player) are new, not shifted: chaser sulphur yellow,
+shooter violet with teal tentacles and a sulphur iris, swarmer ash white, tank tan bone with blackened plates, summoner
+cyan with sulphur witchfire, boss bronze with a black-crimson cape (grey collided with the Crypt boss). Vignette 0.5
+red-black. **Props** (`src/art/props.js`, "T5"): `PROP_SETS.hell` = brazier (fire, the old grid, sulphur bowl and
+skull variants), chains (hanging, the Sunken grid on a charred beam: meat hook, skull, shackle), bloodpit (liquid),
+vent (fire: a brimstone cone with a sulphur flame and ash motes), spikes (iron, bone and bloodied variants), bones,
+totem (fire: skulls on a pole with two candles), gibbet (hanging, the Crypt cage grid), rack (wood, row), stakes (wood,
+row), pyre (wood, fire). **Music** (`src/audio.js`): `MUSIC.hell` (176 bpm, bass D2 Eb2 D2 Ab2, a riff of one tremolo
+note per beat, twin saws detuned by 9 cents on every sixteenth with a square bass under them, stabs of D, Ab and D on
+steps 0, 10 and one random step, over the Ab bar Ab, D and Ab). Each bar draws a plan from the variant's own mulberry32
+(`rngState`, `rand()`, `reseed(k)`, `newPlan(bar)`): a drum mode (blast 55%: kick and snare trade sixteenths; double
+kick 25%; a half beat 20%), up to 3 stuttered sixteenths (3 picks in one), a 2-step dropout 35% of bars, a falling tom
+fill in thirty-seconds over the last 4 steps (75% of the last bar, 20% of others) and the extra stab. The state lives
+on the variant and runs on, so every pass differs; nothing imports `src/rng.js` or touches `game.rng`. About 100 events
+a bar (74 a second; the Forge 37): fine in Chromium, judge on slow machines. **Tests:** `tests/art.test.mjs` "T5 theme
+data", "T5: Hell reads apart from Ember Forge", "T5 own patterns", "T5 props", "T5 readability" (the floor's spread
+and each enemy's distance), "T5: the Hell sheet is pinned"; `tests/audio.test.mjs` "T5: Hell plays D Locrian ...",
+"T5: Hell is quick and chaotic ..." (blast bars, saws on most sixteenths, stutters, dropouts, fills), "T5: Hell's
+randomness is its own" (reseed repeats, two passes differ, no `Math.random`, no game import, a seeded run ends the
+same with and without the music); `tests/clutter.test.mjs` DRAWN lists seven themes. **For T6 and later:** all seven
+sheets and all seven music variants are pinned; the "themes differ" test compares chaser, shooter, boss and summoner
+sprites, so new enemy designs will move those pins on purpose. Known: the wall face is dark and thin at 1x and the
+spikes are small; the chains and spikes are dark on the crimson floor; Hell's sulphur glints are few (10 px in the
+64x64 pattern); judge in play.
 - T6 (enemy designs per theme) and T7 (a boss per floor) come after T5.
 
 ### T6. Enemy designs per theme
