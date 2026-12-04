@@ -1046,26 +1046,388 @@ function stairOpen(k) {
   return toRows(g);
 }
 
+// ---------- T3 tile sets: Sunken Halls and Fungal Caverns ----------
+// Keep and Crypt share the `classic` set above (two stoneworks over one fill, picked by alpha). The
+// T3 themes draw their own floor pattern, decals and wall faces; the wall tops are shared and take the
+// theme's top* and rim* colours. Every set fills the same atlas keys, so the sheet layout never changes.
+export const TILE_SETS = ['classic', 'sunken', 'caverns'];
+const T3_FLOOR_LEGEND = {
+  ...FLOOR_LEGEND,
+  P: 'pud1', Q: 'pud2', a: 'alg1', A: 'alg2', w: 'drp', n: 'brn1', N: 'brn2',
+  g: 'gcap1', G: 'gcap2', v: 'gstem', z: 'spore', o: 'root1', O: 'root2',
+};
+const T3_WALL_LEGEND = {
+  ...WALL_LEGEND,
+  a: 'alg1', z: 'alg2', w: 'drp', n: 'brn1', N: 'brn2', P: 'pud1',
+  K: 'gcap1', L: 'gcap2', s: 'gstem', p: 'spore', e: 'root1', H: 'root2',
+};
+
+// Sunken: worn square tiles, 8 native px with a 1 px grout line, a few large 16 px slabs, tone
+// varying tile to tile, chipped corners, wet glints. Shifted so the grout never sits on a map tile edge.
+function sunkenFloor() {
+  const rnd = lcg(4421);
+  const g = blank(MACRO, MACRO);
+  const set = (x, y, c) => { g[(((y + 5) % MACRO) + MACRO) % MACRO][(((x + 3) % MACRO) + MACRO) % MACRO] = c; };
+  const n8 = MACRO / 8;
+  const used = blank(n8, n8, 0);
+  const tile = (x0, y0, n) => {
+    const tone = rnd();
+    const worn = rnd();
+    for (let y = y0; y < y0 + n; y++) {
+      for (let x = x0; x < x0 + n; x++) {
+        let c = '.';
+        if (x === x0 || y === y0) c = 's';
+        else if (x === x0 + 1 || y === y0 + 1) c = 'l';
+        else if (x === x0 + n - 1 || y === y0 + n - 1) c = 'd';
+        else if (tone < 0.22) c = 'd';
+        else if (tone > 0.86) c = 'l';
+        set(x, y, c);
+      }
+    }
+    if (worn < 0.45) { // a chipped corner
+      const k = Math.floor(rnd() * 4);
+      const cx = k & 1 ? x0 + n - 1 : x0 + 1;
+      const cy = k & 2 ? y0 + n - 1 : y0 + 1;
+      const sx = k & 1 ? -1 : 1;
+      const sy = k & 2 ? -1 : 1;
+      set(cx, cy, 's'); set(cx + sx, cy, 's'); set(cx, cy + sy, 's');
+    } else if (worn > 0.8) { set(x0 + 2, y0 + 2, 'h'); set(x0 + 3, y0 + 2, 'h'); set(x0 + 2, y0 + 3, 'h'); } // a wet glint
+    if (n === 16 && rnd() < 0.6) { // a crack across a big slab
+      let x = x0 + 4 + Math.floor(rnd() * 8);
+      for (let y = y0 + 2; y < y0 + 13; y++) { set(x, y, 's'); if (rnd() < 0.4) x = Math.max(x0 + 2, Math.min(x0 + 13, x + (rnd() < 0.5 ? 1 : -1))); }
+    }
+  };
+  for (let j = 0; j < n8; j++) {
+    for (let i = 0; i < n8; i++) {
+      if (used[j][i]) continue;
+      if (i % 2 === 0 && j % 2 === 0 && i + 1 < n8 && j + 1 < n8 && rnd() < 0.3) {
+        used[j][i] = used[j][i + 1] = used[j + 1][i] = used[j + 1][i + 1] = 1;
+        tile(i * 8, j * 8, 16);
+      } else { used[j][i] = 1; tile(i * 8, j * 8, 8); }
+    }
+  }
+  return g;
+}
+
+// Caverns: rough cave floor. Smooth value noise for broad light and dark patches, broken fissures
+// along the edges of large rock plates, grit and pits.
+function cavernsFloor() {
+  const rnd = lcg(6607);
+  const L = 8;
+  const n = MACRO / L;
+  const lat = Array.from({ length: n * n }, () => rnd());
+  const lv = (i, j) => lat[(((j % n) + n) % n) * n + (((i % n) + n) % n)];
+  const noise = (x, y) => {
+    const i = Math.floor(x / L);
+    const j = Math.floor(y / L);
+    const fx = (x % L) / L;
+    const fy = (y % L) / L;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = lv(i, j) + (lv(i + 1, j) - lv(i, j)) * sx;
+    const b = lv(i, j + 1) + (lv(i + 1, j + 1) - lv(i, j + 1)) * sx;
+    return a + (b - a) * sy;
+  };
+  const N = 4;
+  const step = MACRO / N;
+  const pts = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push([i * step + step * (0.15 + rnd() * 0.7), j * step + step * (0.15 + rnd() * 0.7)]);
+  const id = blank(MACRO, MACRO, 0);
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      let best = 1e9;
+      pts.forEach(([px, py], k) => {
+        let dx = Math.abs(x + 0.5 - px); dx = Math.min(dx, MACRO - dx);
+        let dy = Math.abs(y + 0.5 - py); dy = Math.min(dy, MACRO - dy);
+        const d = dx * dx + dy * dy * 1.3;
+        if (d < best) { best = d; id[y][x] = k; }
+      });
+    }
+  }
+  const at = (x, y) => id[(y + MACRO) % MACRO][(x + MACRO) % MACRO];
+  const g = blank(MACRO, MACRO);
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const v = noise(x, y);
+      const r = rnd();
+      const fissure = (at(x, y) !== at(x + 1, y) || at(x, y) !== at(x, y + 1)) && noise(x + 32, y + 17) > 0.38;
+      let c = '.';
+      if (fissure) c = 's';
+      else if (r < 0.025) c = 's';
+      else if (r < 0.05) c = 'h';
+      else if (v < 0.3) c = 'd';
+      else if (v > 0.7) c = 'l';
+      else if (r < 0.15) c = v < 0.5 ? 'd' : 'l';
+      g[y][x] = c;
+    }
+  }
+  // the pixel under a fissure catches the light
+  for (let y = 0; y < MACRO; y++) for (let x = 0; x < MACRO; x++) if (g[y][x] === 's' && g[(y + 1) % MACRO][x] === '.') g[(y + 1) % MACRO][x] = 'l';
+  return g;
+}
+
+const T3_DECALS = {
+  puddle: ['.PPPP.', 'PPQQPP', 'PPPPQP', '.PPPP.'],
+  puddle2: ['..PPP..', '.PPPQPP', 'PPQPPPP', '.PPPPP.', '...PP..'],
+  algae: ['.a..', 'aAa.', 'aAAa', '.aa.'],
+  algae2: ['aa.a', '.aAa', '..a.'],
+  drip: ['.w.', 'wPw', '.w.'],
+  drips: ['w...', '....', '..w.', '.wPw'],
+  barnacle: ['.n.', 'nNn', '.n.'],
+  barnacles: ['nN.n', 'Nn.N', '.nNn'],
+  cap: ['.gGg.', 'gGGGg', '..v..', '..v..'],
+  caps: ['gG...', 'vgGg.', 'v.v..', '..v..'],
+  spores: ['z..z.', '..z..', 'z...z'],
+  spore2: ['.z.', 'z.z'],
+  roots: ['oo....', '.oOo..', '...ooO', '.....o'],
+  roots2: ['o...', 'Oo..', '.oo.', '..Oo', '...o'],
+};
+const T3_FLOOR_DECOR = {
+  sunken: [
+    [['puddle', 3, 9], ['algae', 11, 3]], [['barnacles', 9, 4], ['drip', 3, 11]], [['puddle2', 5, 3], ['algae2', 2, 11]],
+    [['algae', 10, 10], ['drips', 3, 3]], [['barnacle', 4, 4], ['puddle', 8, 9]], [['puddle2', 7, 8], ['barnacle', 3, 2]],
+    [['algae2', 3, 6], ['drip', 11, 11]], [['drips', 2, 10], ['barnacles', 9, 3]], [['puddle', 6, 5], ['algae', 11, 11]],
+    [['barnacle', 11, 9], ['puddle2', 2, 2]], [['algae', 9, 3], ['drip', 4, 10]], [['puddle', 3, 10], ['barnacles', 10, 3]],
+    [['drips', 10, 6], ['algae2', 4, 4]], [['algae', 2, 2], ['puddle', 9, 10]], [['barnacles', 11, 11], ['puddle2', 3, 3]],
+    [['algae2', 6, 10], ['drip', 10, 2]],
+  ],
+  caverns: [
+    [['cap', 2, 9], ['spores', 10, 3]], [['roots', 9, 4], ['spore2', 3, 10]], [['caps', 5, 10], ['roots2', 10, 2]],
+    [['spores', 10, 10], ['cap', 3, 3]], [['roots2', 4, 3], ['spore2', 10, 10]], [['cap', 11, 2], ['roots', 3, 8]],
+    [['spore2', 3, 6], ['caps', 10, 10]], [['roots', 2, 11], ['spores', 9, 6]], [['caps', 6, 4], ['spore2', 11, 12]],
+    [['spores', 11, 9], ['roots2', 3, 3]], [['cap', 9, 3], ['roots', 3, 10]], [['roots2', 4, 9], ['spores', 9, 3]],
+    [['caps', 10, 6], ['spore2', 4, 4]], [['spores', 2, 2], ['cap', 11, 10]], [['roots', 9, 11], ['caps', 3, 3]],
+    [['spore2', 6, 10], ['roots2', 10, 2]],
+  ],
+};
+const t3Placed = (list) => { const g = blank(16, 16); for (const [name, x, y] of list) paint(g, T3_DECALS[name], x, y); return toRows(g); };
+
+// Sunken wall face: a lit coping, four courses of small green-stained bricks (6 wide, 2 rows and a
+// mortar line), algae streaks running down from the joints, a slimy band at the old waterline.
+function sunkenFace(seed) {
+  const rnd = lcg(seed);
+  const g = blank(16, 16, 'b');
+  for (let x = 0; x < 16; x++) { g[0][x] = 'D'; g[1][x] = 'C'; g[14][x] = 'B'; g[15][x] = 'A'; }
+  const br = blank(16, 16);
+  for (let c = 0; c < 4; c++) {
+    const y0 = 2 + c * 3;
+    const off = (c % 2) * 3;
+    for (let x = 0; x < 16; x++) br[y0 + 2][x] = '1';
+    for (let b = -1; b < 3; b++) {
+      const x0 = b * 6 + off;
+      const tone = rnd();
+      for (let x = x0; x < x0 + 6; x++) {
+        if (x < 0 || x > 15) continue;
+        if (x === x0 + 5) { br[y0][x] = '1'; br[y0 + 1][x] = '1'; } else {
+          br[y0][x] = tone < 0.3 ? '2' : '3';
+          br[y0 + 1][x] = tone > 0.75 ? '3' : '2';
+        }
+      }
+    }
+  }
+  const st = blank(16, 16);
+  for (let k = 0; k < 3; k++) { // algae streaks
+    const x = Math.floor(rnd() * 16);
+    let y = 2 + Math.floor(rnd() * 5);
+    const len = 3 + Math.floor(rnd() * 6);
+    for (let i = 0; i < len && y < 14; i++, y++) if (rnd() < 0.85) st[y][x] = i === 0 ? 'z' : 'a';
+  }
+  for (let x = 0; x < 16; x++) { // the waterline: slime below, a wet glint along it
+    if (rnd() < 0.8) st[12][x] = rnd() < 0.3 ? 'z' : 'a';
+    if (rnd() < 0.55) st[13][x] = 'a';
+    if (rnd() < 0.2) st[11][x] = 'w';
+  }
+  return [toRows(g), toRows(br), toRows(st)];
+}
+const SUNKEN_FACE_DECOR = [
+  null,
+  null,
+  [ // barnacles and hanging weed
+    '..a.........n...',
+    '..za.......nNn..',
+    '..a.........n...',
+    '..a.............',
+    '...a............',
+    '................',
+    '.........nn.....',
+    '........nNNn....',
+    '.........nNn....',
+    '................',
+    'nn..............',
+    'Nnn.............',
+    '.nNn......a.....',
+    '..........za....',
+    '................',
+    '................',
+  ],
+  [ // a lantern on a rusted bracket, green flame
+    '................',
+    '.......FF.......',
+    '......jFfj......',
+    '......jfFj......',
+    '......jffj......',
+    '.......jj.......',
+    '.......hh.......',
+    '......hj........',
+    '.....hj..n......',
+    '........nNn.....',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  [ // a drain grate pouring water down the face
+    '................',
+    '.....hhhhhh.....',
+    '.....hjhjhh.....',
+    '.....hPhPhh.....',
+    '.....hhhhhh.....',
+    '.......ww.......',
+    '.......wP.......',
+    '.......Pw.......',
+    '.......wP.......',
+    '.......Pw.......',
+    '.......wP.......',
+    '.......Pw.......',
+    '......wPPw......',
+    '.....wPPPPw.....',
+    '................',
+    '................',
+  ],
+];
+
+// Caverns wall face: raw rock. Boulders (nearest of a few centres) with a dark crevice between them,
+// a lit top-left edge and shaded lower-right, under a ragged lit lip.
+function cavernsFace(seed) {
+  const rnd = lcg(seed);
+  const g = blank(16, 16, 'b');
+  for (let x = 0; x < 16; x++) { g[0][x] = rnd() < 0.7 ? 'D' : 'C'; g[1][x] = 'C'; g[14][x] = 'B'; g[15][x] = 'A'; }
+  const pts = Array.from({ length: 5 }, (_, k) => [((k * 3.3 + rnd() * 3) % 16), 2 + rnd() * 12, rnd()]);
+  const id = blank(16, 16, 0);
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      let best = 1e9;
+      pts.forEach(([px, py], k) => {
+        let dx = Math.abs(x + 0.5 - px); dx = Math.min(dx, 16 - dx); // wraps sideways, so faces join
+        const d = dx * dx + (y + 0.5 - py) ** 2 * 1.6;
+        if (d < best) { best = d; id[y][x] = k; }
+      });
+    }
+  }
+  const at = (x, y) => id[Math.max(0, Math.min(15, y))][(x + 16) % 16];
+  const r = blank(16, 16);
+  for (let y = 1; y < 14; y++) {
+    for (let x = 0; x < 16; x++) {
+      const k = at(x, y);
+      if (k !== at(x + 1, y) || k !== at(x, y + 1)) r[y][x] = '4';
+      else if (k !== at(x, y - 1) || k !== at(x - 1, y)) r[y][x] = '6';
+      else if (k !== at(x, y + 2) || k !== at(x + 2, y)) r[y][x] = '5';
+      else if (pts[k][2] < 0.3) r[y][x] = '5';
+    }
+  }
+  return [toRows(g), toRows(r), toRows(blank(16, 16))];
+}
+const CAVERNS_FACE_DECOR = [
+  null,
+  null,
+  [ // a glowing shelf fungus and roots through a crack
+    '..e.............',
+    '..He............',
+    '...e........e...',
+    '...H.......eH...',
+    '...e........e...',
+    '..........KKLK..',
+    '.........KLLLLK.',
+    '..........ss.p..',
+    '.............p..',
+    '................',
+    'p...............',
+    'KK..............',
+    'LLK.............',
+    'sK..............',
+    '................',
+    '................',
+  ],
+  [ // a glowing crystal vein
+    '................',
+    '.........F......',
+    '........fF......',
+    '.......fFf......',
+    '......fFy.......',
+    '.....fyF........',
+    '.....Ff.........',
+    '....fFf.........',
+    '....Fy..........',
+    '...fF...........',
+    '...f............',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  [ // a curtain of hanging roots, spores glowing on them
+    'eeHeeHeeeHeeHee.',
+    '.e.H.e.eH.e.H.e.',
+    '.e.e.H..e.H.e.H.',
+    '.H.e.e..p.e.e.e.',
+    '.e.p.e....H.p.e.',
+    '...e.H....e...H.',
+    '...e.e....p...e.',
+    '...H.p........p.',
+    '...e............',
+    '...p............',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+];
+
+function t3FaceTile(set, v, mask) {
+  const [base, pat, extra] = set === 'sunken' ? sunkenFace(140 + v * 17) : cavernsFace(270 + v * 19);
+  const decor = (set === 'sunken' ? SUNKEN_FACE_DECOR : CAVERNS_FACE_DECOR)[v] ?? blank(16, 16).map((r) => r.join(''));
+  const cap = blank(16, 16);
+  for (let y = 0; y < 16; y++) {
+    if (mask & 1) { cap[y][0] = 'o'; cap[y][1] = y < 2 ? 'D' : 'C'; }
+    if (mask & 2) { cap[y][15] = 'o'; cap[y][14] = y < 2 ? 'C' : 'B'; }
+  }
+  return [base, pat, extra, decor, toRows(cap)];
+}
+const t3Macro = {};
+const t3Floor = (set) => (t3Macro[set] ??= set === 'sunken' ? sunkenFloor() : cavernsFloor());
+
 const EMPTY_PROP = { rows: Array(PROP_H).fill('.'.repeat(16)), decals: Array(PROP_H).fill('.'.repeat(16)) };
 
 // Tile entries: key -> { legend, layers: [rows, rows...], h? } (layers are composited in order).
 // Props are transparent sprites; `h` is their height in native rows (PROP_H). `propSet` names the
 // theme's prop set (THEMES[id].props); everything else is the same for every theme.
-export function tileEntries(propSet = 'keep') {
+export function tileEntries(propSet = 'keep', tileSet = 'classic') {
+  if (!TILE_SETS.includes(tileSet)) throw new Error(`unknown tile set ${tileSet}`);
   const out = {};
+  const classic = tileSet === 'classic';
   const { f, g } = floorPattern();
+  const t3 = classic ? null : t3Floor(tileSet);
+  const fl = classic ? FLOOR_LEGEND : T3_FLOOR_LEGEND;
   const fill = blank(16, 16, 'b').map((r) => r.join(''));
   for (let cy = 0; cy < FLOOR_CELLS; cy++) {
     for (let cx = 0; cx < FLOOR_CELLS; cx++) {
       const c = cy * FLOOR_CELLS + cx;
-      const layers = [fill, cellOf(f, cx, cy), cellOf(g, cx, cy)];
-      out[`floor${c}`] = { legend: FLOOR_LEGEND, layers };
-      out[`floorD${c}`] = { legend: FLOOR_LEGEND, layers: [...layers, placed(FLOOR_DECOR[c])] };
-      for (const side of ['N', 'W', 'NW']) out[`floorShade${side}${c}`] = { legend: FLOOR_LEGEND, layers: [...layers, SHADE[side]] };
+      const layers = classic ? [fill, cellOf(f, cx, cy), cellOf(g, cx, cy)] : [fill, cellOf(t3, cx, cy)];
+      const decor = classic ? placed(FLOOR_DECOR[c]) : t3Placed(T3_FLOOR_DECOR[tileSet][c]);
+      out[`floor${c}`] = { legend: fl, layers };
+      out[`floorD${c}`] = { legend: fl, layers: [...layers, decor] };
+      for (const side of ['N', 'W', 'NW']) out[`floorShade${side}${c}`] = { legend: fl, layers: [...layers, SHADE[side]] };
     }
   }
   for (let v = 0; v < FACE_VARIANTS; v++) {
-    for (let mask = 0; mask < 4; mask++) out[`wallFace${v}_${mask}`] = { legend: WALL_LEGEND, layers: wallFaceTile(v, mask) };
+    for (let mask = 0; mask < 4; mask++) {
+      out[`wallFace${v}_${mask}`] = classic ? { legend: WALL_LEGEND, layers: wallFaceTile(v, mask) } : { legend: T3_WALL_LEGEND, layers: t3FaceTile(tileSet, v, mask) };
+    }
   }
   for (let mask = 0; mask < 32; mask++) out[`wallTop${mask}`] = { legend: WALL_LEGEND, layers: wallTopTile(mask) };
   out.crate0 = { legend: PROP_LEGEND, layers: [CHEST] };

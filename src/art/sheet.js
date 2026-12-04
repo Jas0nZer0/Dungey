@@ -99,22 +99,24 @@ function iconEntries() {
   return out;
 }
 
-function tiles(propSet) {
+function tiles(propSet, tileSet) {
   const out = [];
-  for (const [key, t] of Object.entries(tileEntries(propSet))) {
+  for (const [key, t] of Object.entries(tileEntries(propSet, tileSet))) {
     out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: (t.h ?? 16) * SCALE, layers: t.layers.map((rows) => ({ rows, legend: t.legend })) });
   }
   return out;
 }
 
-// One list per prop set (THEMES[id].props); the lists differ only in the prop pixels, never in keys
-// or sizes, so every sheet shares one layout.
+// One list per prop set (THEMES[id].props) and tile set (THEMES[id].tiles, 'classic' when unset); the
+// lists differ only in pixels, never in keys or sizes, so every sheet shares one layout.
 const entryCache = new Map();
-export function entries(propSet = 'keep') {
-  let list = entryCache.get(propSet);
+export const tileSetOf = (theme) => THEMES[theme]?.tiles ?? 'classic';
+export function entries(propSet = 'keep', tileSet = 'classic') {
+  const ck = `${propSet}|${tileSet}`;
+  let list = entryCache.get(ck);
   if (list) return list;
   list = [
-    ...tiles(propSet),
+    ...tiles(propSet, tileSet),
     ...creatureEntries(),
     ...groupEntries(SMALL),
     ...groupEntries(TELEGRAPH, 'tg_'),
@@ -122,7 +124,7 @@ export function entries(propSet = 'keep') {
     ...groupEntries({ panel: PANEL, socket: SOCKET }),
     ...iconEntries(),
   ];
-  entryCache.set(propSet, list);
+  entryCache.set(ck, list);
   return list;
 }
 
@@ -222,7 +224,7 @@ export function createArt({ makeCanvas }) {
   const lay = layout();
   function build(theme) {
     const colors = paletteOf(theme);
-    const list = entries(THEMES[theme].props);
+    const list = entries(THEMES[theme].props, tileSetOf(theme));
     const canvas = makeCanvas(lay.width, lay.height);
     const ctx = canvas.getContext('2d');
     const img = ctx.createImageData(lay.width, lay.height);
@@ -270,7 +272,7 @@ export function createArt({ makeCanvas }) {
     rawPixels(theme) {
       const colors = paletteOf(theme);
       const buf = new Uint8ClampedArray(lay.width * lay.height * 4);
-      for (const e of entries(THEMES[theme].props)) {
+      for (const e of entries(THEMES[theme].props, tileSetOf(theme))) {
         const r = lay.rects[e.key];
         stamp(buf, lay.width, e, r.x, r.y, colors);
       }

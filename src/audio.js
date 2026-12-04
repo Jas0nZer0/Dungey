@@ -76,6 +76,67 @@ export const MUSIC = {
       }
     },
   },
+  // Sunken Halls: D Dorian (the raised sixth, B natural, is its colour), i IV VII v at 96 bpm. A soft
+  // kick, a slow rolling bass, a damp low pad and plucks that echo down the flooded halls: each pluck
+  // repeats twice, quieter and duller, three sixteenths apart. Now and then a drop falls.
+  sunken: {
+    bpm: 96,
+    bass: [38, 43, 36, 33], // D2 G2 C2 A1
+    pad: [[50, 53, 57], [55, 59, 62], [48, 52, 55], [45, 48, 52]], // Dm G C Am
+    plucks: { 0: 74, 6: 81, 12: 77, 16: 79, 22: 83, 28: 81, 32: 72, 38: 76, 44: 79, 48: 69, 52: 71, 56: 74, 60: 76 },
+    drops: [9, 25, 41, 57],
+    play(n, t, { tone, noise, midi: m, stepDur, bar, s, dest: d }) {
+      if (s === 0) for (const p of this.pad[bar]) tone({ type: 'triangle', f0: m(p), t, dur: stepDur * 16, vol: 0.035, attack: 0.9, dest: d, detune: p % 2 ? 5 : -5 });
+      if (s === 0 || s === 10) tone({ type: 'sine', f0: 92, f1: 40, t, dur: 0.22, vol: 0.38, dest: d });
+      if (s === 4 || s === 12) noise({ t, dur: 0.12, vol: 0.09, type: 'bandpass', f0: 900, q: 1.4, dest: d });
+      if (s === 0 || s === 6 || s === 8 || s === 14) {
+        const note = this.bass[bar] + (s === 8 ? 7 : 0);
+        tone({ type: 'triangle', f0: m(note), t, dur: stepDur * 3, vol: 0.2, attack: 0.01, dest: d });
+        tone({ type: 'sine', f0: m(note - 12), t, dur: stepDur * 3, vol: 0.16, attack: 0.01, dest: d });
+      }
+      if (s % 4 === 2) noise({ t, dur: 0.025, vol: 0.02, type: 'highpass', f0: 6000, dest: d });
+      const p = this.plucks[n];
+      if (p) { // the pluck and its two echoes
+        tone({ type: 'triangle', f0: m(p), t, dur: 0.3, vol: 0.13, attack: 0.003, dest: d });
+        tone({ type: 'sine', f0: m(p), t: t + stepDur * 3, dur: 0.3, vol: 0.06, attack: 0.003, dest: d });
+        tone({ type: 'sine', f0: m(p), t: t + stepDur * 6, dur: 0.3, vol: 0.028, attack: 0.003, dest: d });
+      }
+      if (this.drops.includes(n)) tone({ type: 'sine', f0: 1900, f1: 950, t, dur: 0.07, vol: 0.05, dest: d });
+    },
+  },
+  // Fungal Caverns: E minor pentatonic (E G A B D), i VII iv III at 104 bpm. Airy pads in open fifths
+  // that swell in slowly, a soft kick, wooden knocks in two pitches, a round bass and sparse glassy
+  // plucks. No third-heavy chords, so it floats.
+  caverns: {
+    bpm: 104,
+    bass: [40, 38, 45, 43], // E2 D2 A2 G2
+    pad: [[52, 59, 62], [50, 57, 64], [57, 64, 67], [55, 62, 69]],
+    knocks: { 0: 1, 3: 0, 6: 0, 10: 1, 12: 0, 15: 0 }, // step -> high (1) or low (0) wood
+    plucks: { 4: 76, 14: 79, 20: 74, 30: 71, 36: 76, 46: 83, 52: 81, 62: 79 },
+    play(n, t, { tone, noise, midi: m, stepDur, bar, s, dest: d }) {
+      if (s === 0) {
+        const bd = stepDur * 16;
+        for (const p of this.pad[bar]) {
+          tone({ type: 'sine', f0: m(p), t, dur: bd, vol: 0.05, attack: 1.2, dest: d, detune: -8 });
+          tone({ type: 'triangle', f0: m(p + 12), t, dur: bd, vol: 0.018, attack: 1.6, dest: d, detune: 8 });
+        }
+        noise({ t, dur: bd * 0.8, vol: 0.018, type: 'bandpass', f0: 2600, f1: 1400, q: 0.6, dest: d }); // breath of air
+      }
+      if (s === 0 || s === 8) tone({ type: 'sine', f0: 84, f1: 38, t, dur: 0.2, vol: 0.36, dest: d });
+      const k = this.knocks[s];
+      if (k !== undefined) {
+        const f = k ? 1250 : 720;
+        noise({ t, dur: 0.035, vol: 0.13, type: 'bandpass', f0: f, q: 5, dest: d });
+        tone({ type: 'sine', f0: f * 0.6, f1: f * 0.5, t, dur: 0.05, vol: 0.1, dest: d });
+      }
+      if (s === 0 || s === 6 || s === 8 || s === 11) tone({ type: 'triangle', f0: m(this.bass[bar] + (s === 11 ? 7 : 0)), t, dur: stepDur * 2.5, vol: 0.2, attack: 0.01, dest: d });
+      const p = this.plucks[n];
+      if (p) {
+        tone({ type: 'sine', f0: m(p), t, dur: 1.1, vol: 0.1, attack: 0.004, dest: d });
+        tone({ type: 'sine', f0: m(p) * 3.01, t, dur: 0.35, vol: 0.025, attack: 0.004, dest: d });
+      }
+    },
+  },
 };
 export const MUSIC_IDS = Object.keys(MUSIC);
 // The music variant a floor theme plays (an unknown theme plays the first variant).

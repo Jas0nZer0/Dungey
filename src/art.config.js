@@ -79,6 +79,10 @@ export const PALETTE = {
     gSeam: '#0a080e00', gDark: '#16131e00', gLite: '#2a253a00', gHi: '#3c354e00', // gothic slabs
     moss: '#4e8a3ae0', moss2: '#7ab84ad8', grass: '#5aa244e8', pebble: '#6c7890', // fantasy decals
     crack: '#05040800', blood: '#5a0e1e00', blood2: '#8a1a2a00', web: '#d8d4e800', skull: '#cfc6b400', // gothic decals
+    // T3 theme-only decals, alpha 00 in both base sets: Sunken Halls (puddles, algae, drips, barnacles)
+    // and Fungal Caverns (glowing caps and stems, spores, roots). Only those themes set them.
+    pud1: '#00000000', pud2: '#00000000', alg1: '#00000000', alg2: '#00000000', drp: '#00000000', brn1: '#00000000', brn2: '#00000000',
+    gcap1: '#00000000', gcap2: '#00000000', gstem: '#00000000', spore: '#00000000', root1: '#00000000', root2: '#00000000',
     // ----- walls -----
     wl1: '#2e1e26', wl2: '#6e4a3e', wl3: '#9c704c', wl4: '#c49464', wl5: '#e6c08a', // face fill
     fw1: '#3a2628', fw2: '#7e563e', fw3: '#c8996a', // fantasy bricks: mortar, shade, light
@@ -145,6 +149,8 @@ export const PALETTE = {
     gSeam: '#0c0a12ff', gDark: '#1f1b2cff', gLite: '#2f2a42ff', gHi: '#3b3452ff',
     moss: '#4e8a3a00', moss2: '#7ab84a00', grass: '#5aa24400', pebble: '#2e2a3c',
     crack: '#050408f0', blood: '#4a0a18d0', blood2: '#7a1424c8', web: '#c8c4dc60', skull: '#aaa290',
+    pud1: '#00000000', pud2: '#00000000', alg1: '#00000000', alg2: '#00000000', drp: '#00000000', brn1: '#00000000', brn2: '#00000000',
+    gcap1: '#00000000', gcap2: '#00000000', gstem: '#00000000', spore: '#00000000', root1: '#00000000', root2: '#00000000',
     wl1: '#0a0810', wl2: '#2a2642', wl3: '#443e60', wl4: '#5e5882', wl5: '#857ea6',
     fw1: '#3a262800', fw2: '#7e563e00', fw3: '#c8996a00',
     gw1: '#0c0a14ff', gw2: '#2c2844ff', gw3: '#7a74a2ff',
@@ -214,13 +220,94 @@ export const ANIM = {
 // The atlas is built once per theme (src/art/sheet.js); the look never blends between themes and
 // changes only at full black during a floor change. The run clock and overtime never change it.
 // `vignette` is the dark edge strength (0 to 1, 0 off) in `vignetteColor` (r, g, b); `music` names a
-// variant in src/audio.js; `props` names the theme's clutter set in src/art/props.js (PROP_SETS). A theme marked `standIn` has no art or music of its own yet and borrows
-// its base (T3 to T5 in MILESTONES.md draw them).
+// variant in src/audio.js; `props` names the theme's clutter set in src/art/props.js (PROP_SETS); `tiles` names
+// its floor, decal and wall-face set in src/art/data.js (TILE_SETS; 'classic' when unset, as Keep and Crypt). A
+// theme marked `standIn` has no art or music of its own yet and borrows its base (T4 and T5 in MILESTONES.md).
 export const THEMES = {
   keep: { name: 'KEEP', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep' },
-  sunken: { name: 'SUNKEN HALLS', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep', standIn: true },
+  sunken: {
+    name: 'SUNKEN HALLS', base: 'fantasy', tiles: 'sunken', props: 'sunken', music: 'sunken', vignette: 0.3, vignetteColor: [2, 12, 14],
+    colors: {
+      // T3 Sunken Halls: teal and green wet stone, worn square tiles, green-stained bricks, puddles,
+      // algae, drips and barnacles; waterlogged wood, rusted iron, kelp, a green lantern flame.
+      ink: '#08141a',
+      fl1: '#10302c', fl2: '#17403a', fl3: '#1f5046', fl4: '#286052', fl5: '#347060',
+      fSeam: '#0a2420', fDark: '#18443a', fLite: '#30685a', fHi: '#8ad0b8',
+      pud1: '#0c2c3cd8', pud2: '#5a9cb0e0', alg1: '#2e6e36e0', alg2: '#5ea43ee0', drp: '#9adcd8c8', brn1: '#76887e', brn2: '#c4ccb8',
+      moss: '#2e6e36e0', moss2: '#5ea43ed8', grass: '#4a9a46e0', pebble: '#4e6a66', web: '#9adcd850', crack: '#06121480',
+      wl1: '#0c1a1a', wl2: '#24403a', wl3: '#3c6254', wl4: '#58846c', wl5: '#82aa8a',
+      fw1: '#12261f', fw2: '#2e5044', fw3: '#5e8e74',
+      top1: '#07110f', top2: '#0d1916', top3: '#152420',
+      rim1: '#1e3a34', rim2: '#3e6c5a', rim3: '#70a68e',
+      torch: '#5ae0a8', torch2: '#dcfff0', ivy: '#2e6e36e0', ivy2: '#5ea43ee0',
+      wood1: '#161714', wood2: '#353225', wood3: '#575034', wood4: '#7c7350',
+      stone1: '#16262a', stone2: '#304648', stone3: '#4e6c6a', stone4: '#82a29c',
+      iron1: '#2a1c18', iron2: '#6a4230', iron3: '#a8744a',
+      leaf1: '#0c2a22', leaf2: '#1c5c3a', leaf3: '#3ea05a',
+      ooze1: '#0c3646', ooze2: '#1c6c7c', ooze3: '#82d4dc',
+      cap1: '#6a2434', cap2: '#c25a58', cap3: '#f4a48a',
+      flame1: '#1a8a66', flame2: '#5ae0a8', flame3: '#e0fff0',
+      stair1: '#040c0c', stair2: '#0e1e1e', stair3: '#1a3230', stair4: '#2c4c48', stairLock: '#7a9a92',
+      glow1: '#168a7a', glow2: '#64e0c6', glow3: '#e2fff6',
+      mapBg: '#03100ec4', mapFloor: '#5a8a7a', mapWall: '#1c3834', mapProp: '#3e5c48',
+      // creatures: the Keep ramps turned a little cooler, the player toward teal
+      skin1: '#5e7971', skin2: '#8bb1aa', skin3: '#b3dbda', hair1: '#305144', hair2: '#458677',
+      hair3: '#6cb6ab', player1: '#2c1b42', player2: '#242b5d', player3: '#365d8b', player4: '#6bafb7',
+      player5: '#95e1c5', playerB1: '#404229', playerB2: '#5d753b', playerB3: '#77ac50', chaser1: '#2f1940',
+      chaser2: '#7d256e', chaser3: '#c03d8b', chaser4: '#dc6f97', chaser5: '#f79ea9', chaserB1: '#855d66',
+      chaserB2: '#cfadab', chaserB3: '#fcf5f3', shooter1: '#48223b', shooter2: '#90303e', shooter3: '#cd413f',
+      shooter4: '#e77a62', shooter5: '#f8c4ac', shooterB1: '#502455', shooterB2: '#994088',
+      shooterB3: '#d691b5', swarmer1: '#471e19', swarmer2: '#98431e', swarmer3: '#d87934', swarmer4: '#edae71',
+      swarmer5: '#fceddc', swarmerB1: '#312335', swarmerB2: '#aedee1', swarmerB3: '#f1fefea8',
+      tank1: '#341830', tank2: '#5f2549', tank3: '#903f5d', tank4: '#b95568', tank5: '#da888a',
+      tankB1: '#35404a', tankB2: '#657783', tankB3: '#b6c4cb', summoner1: '#162c4b', summoner2: '#285093',
+      summoner3: '#4772bd', summoner4: '#87a5e0', summoner5: '#d9e5fd', summonerB1: '#254c2f',
+      summonerB2: '#55b33e', summonerB3: '#e4f6d2', boss1: '#212a40', boss2: '#415874', boss3: '#6c8ca6',
+      boss4: '#aac6d5', boss5: '#f1fafe', bossB1: '#411443', bossB2: '#86276a', bossB3: '#c04e8b',
+    },
+  },
   crypt: { name: 'CRYPT', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt' },
-  caverns: { name: 'FUNGAL CAVERNS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
+  caverns: {
+    name: 'FUNGAL CAVERNS', base: 'gothic', tiles: 'caverns', props: 'caverns', music: 'caverns', vignette: 0.6, vignetteColor: [4, 2, 10],
+    colors: {
+      // T3 Fungal Caverns: glowing cyan and magenta on near-black, rough cave floor, rock walls; glowing
+      // caps and stems, spores, roots; crystal veins and cyan flame.
+      ink: '#030207',
+      fl1: '#040506', fl2: '#07080b', fl3: '#0a0c10', fl4: '#10141a', fl5: '#161c24',
+      fSeam: '#020203', fDark: '#06070a', fLite: '#141a22', fHi: '#1e5058',
+      gcap1: '#c42aa8', gcap2: '#ff86ee', gstem: '#46c8d8', spore: '#7af4ffd8', root1: '#2c2034', root2: '#4c3a56',
+      pebble: '#3a3450', crack: '#020104f0', web: '#7af4ff40', moss: '#2aa09ac8', moss2: '#56e0c8c0',
+      wl1: '#07060c', wl2: '#211c2e', wl3: '#3a3350', wl4: '#544a6e', wl5: '#766a94',
+      gw1: '#09070e', gw2: '#27213a', gw3: '#6e6490',
+      top1: '#2a2636', top2: '#2d2939', top3: '#3e3650', // the rock above catches the glow; the floor is the dark pit
+      rim1: '#4a4064', rim2: '#6c5e92', rim3: '#a090cc',
+      torch: '#30e0ff', torch2: '#dcffff',
+      wood1: '#1a1216', wood2: '#3c2c2c', wood3: '#624a40', wood4: '#8c6c58',
+      stone1: '#14121e', stone2: '#2c2840', stone3: '#4a4464', stone4: '#7a72a0',
+      leaf1: '#0e2628', leaf2: '#1c5a54', leaf3: '#38a490',
+      ooze1: '#0a4050', ooze2: '#18a0b4', ooze3: '#8cf8ff',
+      cap1: '#6a1868', cap2: '#d040c0', cap3: '#ff9cf0',
+      flame1: '#1a7a9c', flame2: '#3ad8f2', flame3: '#dcffff',
+      magic1: '#6a1868', magic2: '#e050d0', magic3: '#ffe0fa',
+      stair1: '#030206', stair2: '#0c0a14', stair3: '#1a1628', stair4: '#2a2440', stairLock: '#6a5a7e',
+      glow1: '#a02a90', glow2: '#f070e0', glow3: '#ffe0fa',
+      mapBg: '#04030ac4', mapFloor: '#4c4264', mapWall: '#14101e', mapProp: '#5a2a5a',
+      // creatures: the Crypt ramps lit up and more saturated so they glow on the dark rock
+      skin1: '#6a5678', skin2: '#c2a7c0', skin3: '#f3e7ef', hair1: '#363053', hair2: '#705685',
+      hair3: '#b89ebd', player1: '#104d3e', player2: '#20794f', player3: '#31ae62', player4: '#7dcb93',
+      player5: '#f2fcf3', playerB1: '#2e2333', playerB2: '#5b3e51', playerB3: '#8e5f73', chaser1: '#410447',
+      chaser2: '#9f0285', chaser3: '#f004b4', chaser4: '#f35dc1', chaser5: '#ffd5f0', chaserB1: '#5f5659',
+      chaserB2: '#bab1b1', chaserB3: '#faf6f5', shooter1: '#461a3a', shooter2: '#a21c2a', shooter3: '#e73a34',
+      shooter4: '#f29281', shooter5: '#ffece7', shooterB1: '#48144b', shooterB2: '#8f288d',
+      shooterB3: '#c46bbc', swarmer1: '#3f260d', swarmer2: '#7f5018', swarmer3: '#cf861f', swarmer4: '#e0ae6b',
+      swarmer5: '#fceedb', swarmerB1: '#1e182c', swarmerB2: '#8c91b0', swarmerB3: '#ededf470',
+      tank1: '#390636', tank2: '#770b55', tank3: '#b31879', tank4: '#dd4b8d', tank5: '#eda1b7',
+      tankB1: '#283347', tankB2: '#627c9d', tankB3: '#ccd6e0', summoner1: '#0a1447', summoner2: '#10169d',
+      summoner3: '#2528e0', summoner4: '#8988eb', summoner5: '#f0f0ff', summonerB1: '#11484a',
+      summonerB2: '#31f48e', summonerB3: '#f0fff6', boss1: '#1d1932', boss2: '#3c3855', boss3: '#645f82',
+      boss4: '#aca8b7', boss5: '#f7f6f9', bossB1: '#3d0535', bossB2: '#740556', bossB3: '#b50778',
+    },
+  },
   forge: { name: 'EMBER FORGE', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep', standIn: true },
   abyss: { name: 'THE ABYSS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
   hell: { name: 'HELL', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
