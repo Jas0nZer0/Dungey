@@ -713,7 +713,7 @@ the Depths chain runs to web x 2220. **How to see it:** `?play&unlock=all&seed=1
 floor 2 looks like floor 1, and floors 4 to 7 look like floor 3.
 
 ### T2. Clutter system: prop sets, variants, animation
-Status: done (the look check needs a person)
+Status: done
 - [x] Each theme names its prop set (`THEMES[id].props`): Keep 11 kinds (5 wooden), Crypt 10 kinds (2 wooden);
   `computeKinds` picks kinds from the floor's theme by hash, with no new RNG draws (`tests/clutter.test.mjs`, "T2 prop
   sets", "the variant pass has no random draws").
@@ -729,7 +729,8 @@ Status: done (the look check needs a person)
 - [x] Kinds stay within the `Uint8Array` range: 180 kinds (80 floor, 48 prop, 20 face, 32 top); a test pins it.
 - [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff. `npm test` green after every
   commit (384 pass, 1 old skip). Chromium walk of floors 1 to 8: no console errors, the theme's clutter on each floor.
-- [ ] `needs human`: clutter variety and animation look good (`node scripts/art-props.mjs <dir>` draws every set, all
+- [x] `needs human`: clutter variety and animation look good. Owner checked it in the live build on 2026-12-04:
+  "looks fine for now" (`node scripts/art-props.mjs <dir>` draws every set, all
   variants and frames; `?play&seed=1&theme=keep|crypt` in the dev build to see it move).
 
 **Handoff:** Layout: new `src/art/props.js` holds all clutter: `PROP_LEGEND`, the grids (the old ones from data.js plus new
