@@ -36,7 +36,7 @@ corridors, shoot whatever hunts you, and try to get as deep as you can before yo
 - **10 minute soft cap, then overtime.** The run clock never stops. At 10:00 the dungeon turns on you: enemies
   scale up fast. How long can you last?
 
-Your best score, best time, most kills and your last 20 runs are saved in your browser. Sound starts on your first
+Your most embers, best time, most kills and your last 20 runs are saved in your browser. Sound starts on your first
 key press or click.
 
 **Controls**
@@ -62,7 +62,7 @@ key press or click.
 - Fantasy, mixed and gothic looks by depth, with a fade between floors.
 - Fog-of-war minimap and a full-map overlay on Tab.
 - Synthesised music and sound effects (no audio files).
-- Local high score, best time and run history. No account and no tracking.
+- Local bests (embers, time, kills) and run history. No account and no tracking.
 
 **Browser support.** Tested in Chrome. Firefox and Safari have not been verified. Keyboard and mouse only, so it is
 not meant for phones or tablets.
@@ -80,7 +80,7 @@ not meant for phones or tablets.
 - Only tested in Chrome and in a local frame that imitates the itch.io embed. Firefox and Safari are unverified.
 - The music and sound were never heard by an outside player, and the balance has had no outside playtest.
 - Saving needs browser storage. If the browser blocks it (private windows, some embeds) the game still runs and
-  says "Saving is off here"; scores then last only for the session.
+  says "Saving is off here"; progress then lasts only for the session.
 - Keyboard and mouse only. No touch and no gamepad.
 - The window is scaled in whole pixels, so some window sizes leave a border around the picture.
 - Browsers use the first Esc press to leave fullscreen, so that press does not also pause.
@@ -173,7 +173,7 @@ Do these in Chrome first, with the browser console open (F12) if you can.
       walk onto the stairs. The screen fades to black, shows the floor number and fades back in. If you want a faster
       look, the dev build on GitHub Pages accepts shortcuts such as `?play` (see the README); the itch.io build is meant
       to be played from the page without them.
-- [ ] Saving works: die once, reload the page, and the title still shows your high score.
+- [ ] Saving works: die once, reload the page, and the title still shows your bests.
 - [ ] Esc pauses and resumes. Switching to another tab pauses the game, and coming back shows the pause menu.
 - [ ] Optional: open the same draft link in Firefox and in Safari and play for a minute. Note anything odd, such as no
       sound, a black frame or blurry pixels. These browsers are unverified, so tell the next session what you find.

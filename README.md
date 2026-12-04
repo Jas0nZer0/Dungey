@@ -56,7 +56,7 @@ aims (weapons fire on their own), `Tab` opens the full map (the game keeps runni
 `Esc` pauses (and goes back in menus), `M` mutes, `F` toggles fullscreen, `R` or `Enter` after a run goes to the
 Sanctum (the skill tree: a web around SKILL TREE, drag to pan, `Q`/`E` jump between branches), where `R`
 or New run starts the next run. On a level-up, click a card or press 1, 2 or 3. Sound starts on the first key press or click (browsers
-block audio before that). High score, best time, most kills, the last 20 runs and the settings are saved in
+block audio before that). Most embers, best time, most kills, the last 20 runs and the settings are saved in
 the browser under `dungey.v1` (numbers only). If storage is blocked the game still works and says so on the
 title screen.
 
