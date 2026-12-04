@@ -763,10 +763,53 @@ checks every set it finds. More than 12 kinds means raising `PROP_SLOTS` (each s
 judge in play.
 
 ### T3. Sunken Halls and Fungal Caverns
-Status: not started
-- [ ] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music for each; `standIn`
-  removed; the "themes differ" and readability tests pass for every pair.
-- [ ] `needs human`: look and sound.
+Status: done (the look and sound check needs a person)
+- [x] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music for each; `standIn`
+  removed; the "themes differ" and readability tests pass for every pair (keep, sunken, crypt, caverns).
+- [x] Sunken Halls (floor 2): teal and green; worn square tiles; green-stained brick faces with a waterline; puddle,
+  algae, drip and barnacle decals; 10 prop kinds (2 wooden, 6 animated); D Dorian at 96 bpm with echoing plucks.
+- [x] Fungal Caverns (floor 4): glowing cyan and magenta on near-black; rough cave floor; rock faces; glowing cap,
+  spore and root decals; 10 prop kinds (2 wooden, 5 animated); E minor pentatonic at 104 bpm, airy pads, wooden knocks.
+- [x] Clutter tests (set size, wooden and free kinds, half animated, no matching touching sprites over 200 seeds and
+  dense shapes, rows join, 4 differing variants, frames move) now run over every drawn set.
+- [x] Keep and Crypt are pixel-identical to T2 (SHA-1 `bd7e1c43...` and `62052e92...`, 1024x658, pinned in
+  `tests/art.test.mjs`); their music is unchanged. The atlas layout and keys are shared by every theme (tested).
+- [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff. `npm test` green after
+  every commit (389 pass, 1 old skip). Chromium walk of floors 1 to 5: no console errors, the right theme on each floor.
+- [ ] `needs human`: look and sound (`?play&seed=1&theme=sunken|caverns`; `node scripts/art-scene.mjs <dir>` and
+  `node scripts/art-props.mjs <dir>` draw them without a browser).
+
+**Handoff:** Layout: `THEMES[id].tiles` names a tile set (`TILE_SETS` in `src/art/data.js`: `classic`, `sunken`,
+`caverns`; unset means `classic`, which Keep and Crypt use, drawn exactly as before). `tileEntries(propSet, tileSet)`
+fills the same keys for every set: a T3 set draws its own 64x64 floor pattern (`sunkenFloor`, `cavernsFloor`, one
+layer over the fill, chars s/d/l/h on the fSeam/fDark/fLite/fHi tokens), its own 16 decal pairs (`T3_DECALS`,
+`T3_FLOOR_DECOR`) and its own wall faces (`sunkenFace`, `cavernsFace` plus `SUNKEN_FACE_DECOR` /
+`CAVERNS_FACE_DECOR` for variants 2 to 4); wall tops and stairs are shared and take the theme's colours.
+`T3_FLOOR_LEGEND` and `T3_WALL_LEGEND` extend the classic legends. `src/art/sheet.js`: `entries(propSet, tileSet)` is
+cached per pair; `tileSetOf(theme)`. **Palette:** 13 new tokens in both base sets with alpha 00 (`pud1 pud2 alg1 alg2
+drp brn1 brn2` for Sunken, `gcap1 gcap2 gstem spore root1 root2` for Caverns), set only by those themes. Each theme
+overrides floor, wall, rim, material (wood, stone, iron, leaf, ooze, cap, flame), stairs, glow and map tokens, plus
+the creature ramps, skin and hair: the "themes differ" test compares creature sprites, and the player is mostly
+skin, hair and outline, so a theme's light tints them too. Sunken turns the Keep ramps about 20 degrees cooler (the
+player to teal); Caverns lifts and saturates the Crypt ramps. The creature values were made by a hue/saturation/
+lightness shift of the base ramps and pasted as literals. Caverns wall tops are lighter than its near-black floor (the
+rock catches the glow, the floor is the pit): the wall test needs 25 luminance between them and a near-black floor
+leaves no room below. Vignettes: sunken 0.3 teal, caverns 0.6. **Props** (`src/art/props.js`): `PROP_SETS.sunken` =
+crate (wood), pier (wood, row), well (liquid), kelp (plant), statue, pillar, chains (hanging), clams (liquid), coral
+(plant), lantern (fire); `PROP_SETS.caverns` = caps (plant), puffball (plant), geode, minecart (wood), roots (plant),
+pool (liquid), stalagmite, log (wood, row), hangmoss (hanging), boneheap. Colours follow the theme: in Sunken the
+leaf tokens are kelp, ooze is sea water, cap is coral, flame a green lantern; in Caverns cap is glowing magenta,
+ooze and flame cyan. **Music** (`src/audio.js`): `MUSIC.sunken` (96 bpm, bass D2 G2 C2 A1, Dm G C Am pad, each
+pluck plus two echoes 3 and 6 sixteenths later, quieter and duller, drops) and `MUSIC.caverns` (104 bpm, bass E2
+D2 A2 G2, open-fifth pads with a 1.2 s swell and an air-noise breath, knocks in two pitches, glassy plucks). The
+echoes are scheduled notes, not a delay node, so the graph is unchanged. **Tests:** `tests/art.test.mjs` "T3 theme
+data", "T3 own patterns", "T3: Keep and Crypt ... SHA-1"; `tests/audio.test.mjs` "T3: ... own keys" (every pitched
+note in D Dorian / E minor pentatonic) and "T3: ... echo"; the clutter and art tests that listed keep and crypt now
+take every theme without `standIn`. **For T4 and T5:** add a tile set (a floor function, decals, a face function and
+its decor) to `TILE_SETS` and `tileEntries`, new decal tokens with alpha 00 in both base sets, `PROP_SETS.<id>`, a
+`MUSIC` entry, then `tiles`, `props`, `music` and colours in `THEMES` and drop `standIn`. If a pair fails the
+"themes differ" test on creatures, tint skin and hair as well as the ramps. Known: the coral's green variant reads
+close to kelp, the puffball is small, and Caverns floor detail is faint at 1x; judge in play.
 
 ### T4. Ember Forge and The Abyss
 Status: not started

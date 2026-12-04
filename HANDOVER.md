@@ -10,7 +10,7 @@ Dungey is a browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no 
 - **Run shape:** 10 minute soft cap. After 10:00 the run is in overtime and difficulty grows exponentially. Permadeath. Nothing carries over between runs.
 - **Floors:** procedural, 120x80 tiles. A boss spawns on each floor after 2:00 and hunts the player. Killing it unlocks the stairs. A pulsing arrow points at the stairs once unlocked.
 - **Build depth:** weapons, upgrades (pick 1 of 3 on level-up and on boss kill), a few synergies.
-- **Theme:** one named theme per floor (T-series in `MILESTONES.md`): 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Art and music follow the floor, never the run clock. Until T3 to T5 are done, the new themes borrow the Keep or Crypt art and music.
+- **Theme:** one named theme per floor (T-series in `MILESTONES.md`): 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Art and music follow the floor, never the run clock. Keep, Sunken Halls, Crypt and Fungal Caverns have their own art and music; until T4 and T5 are done, Forge borrows the Keep's and Abyss and Hell borrow the Crypt's.
 - **Art and audio:** pixel art written as text grids in code, audio synthesised with WebAudio. No asset files. Made with Claude, and the game says so.
 - **Release state:** 0.1 and 0.1.1 are uploaded to itch.io (free, 960x540, fullscreen button). The live dev build deploys from `main` to https://jas0nzer0.github.io/Dungey/.
 - **License:** all rights reserved. No LICENSE file.
@@ -20,7 +20,7 @@ Dungey is a browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no 
 ```bash
 python3 -m http.server 8080   # dev build, open http://localhost:8080 (ES modules need a server, file:// fails)
 npm install                   # once, installs esbuild (dev dependency only)
-npm test                      # 303 tests (302 pass, 1 old skip), no browser needed, about 25 s
+npm test                      # 390 tests (389 pass, 1 old skip), no browser needed, about 25 s
 npm run build                 # src/ -> dist/ (one minified game.js, index.html, style.css)
 npm run package               # build, audit, write release/dungey-<version>.zip
 npm run release               # the gate: tests, package, bundle smoke, iframe harness, 3-minute soak
@@ -45,7 +45,7 @@ Source is in `src/`. Plain-data tuning files end in `.config.js`. Edit those fir
 | Rules | `game.js` (state, combat, transitions, `loadFloor`, `descend`, `beginDescend`), `director.js` + `difficulty.config.js`, `overtime.js` |
 | Enemies | `enemies.js` + `enemies.config.js`, `flowfield.js` (one shared BFS from the player), `arrow.js` (stairs arrow) |
 | Build depth | `build.js`, `build.config.js`, `weapons.config.js`, `upgrades.config.js`, `synergies.config.js` |
-| Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, `THEMES` and `FLOOR_THEMES`, shake), `art/data.js` (every sprite and tile as text grids), `art/props.js` (room clutter: prop sets per theme, variants, animation frames), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
+| Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, `THEMES` and `FLOOR_THEMES`, shake), `art/data.js` (every sprite and tile as text grids; tile sets per theme), `art/props.js` (room clutter: prop sets per theme, variants, animation frames), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
 | Audio | `audio.js` |
 | UI | `ui.js` (screens and Esc rules), `menus.js`, `menuLayout.js`, `pickLayout.js`, `ui.config.js` (text tiers, how-to-play, credits), `minimap.js`, `fullscreen.js`, `storage.js` |
 
@@ -111,7 +111,7 @@ None of these block anything. Pick up the ones you care about.
 ## Ideas and decided-for-later
 
 From the Post-0.1 list in `MILESTONES.md`:
-- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1, the theme system, is done; T2 clutter variants and animation, T3 to T5 the new themes' art and music).
+- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1 theme system, T2 clutter variants and animation, T3 Sunken Halls and Fungal Caverns are done; T4 and T5 draw the rest).
 - Character select. The hooded mage sprites are in the atlas as `mage:*`. Draw them in `drawPlayer` in `render.js` to use them.
 - The extension mechanic or a "part 2". The director already takes a time offset (`game.timeOffset`) so a mechanic that extends the run can hook in.
 - Global leaderboard. Needs hosting outside itch.io.

@@ -23,7 +23,9 @@
 //             theme-only detail: the floor and wall brickwork differ (flagstones and small bricks
 //             in fantasy; large slabs and ashlar in gothic), and decals differ (moss, grass and
 //             ivy in fantasy; cracks, blood, cobwebs and skulls in gothic). Eyes turn from white to
-//             a red glow through the eye tokens.
+//             a red glow through the eye tokens. Keep and Crypt use this `classic` tile set; T3
+//             gave Sunken Halls and Fungal Caverns their own floor, decal and wall-face grids
+//             (TILE_SETS, near tileEntries), which fill the same atlas keys.
 //
 // Grid characters: '.' is transparent. Each grid names its legend (character -> palette token).
 import { SPRITE_SIZE, ANIM } from '../art.config.js';
