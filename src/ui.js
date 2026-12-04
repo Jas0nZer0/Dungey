@@ -30,7 +30,8 @@ import {
   sanctumRects, sanctumItemAt, moveSel, follow, clampCam, inView, branchHeads,
 } from './sanctumLayout.js';
 import { NODE, ROOT, TREE } from './tree.config.js';
-import { buy, visibility } from './tree.js';
+import { buy, visibility, nextCost } from './tree.js';
+import { bought, refused } from './sanctumFx.js';
 import { HINT } from './ui.config.js';
 import { mouse } from './input.js';
 import { player } from './entities.js';
@@ -273,7 +274,9 @@ function adjust(rect, dir) {
 function activate(rect) {
   if (rect.kind === 'node') { // buying: a chime when it works, a dull hit when it cannot
     ui.focus = rect.id;
-    audio.sfx(buy(store, rect.id) ? 'levelup' : 'hit');
+    const before = { ...store.data.ranks };
+    const cost = nextCost(rect.id, before);
+    if (buy(store, rect.id)) { audio.sfx('levelup'); bought(rect.id, cost, before, store.data.ranks); } else { audio.sfx('hit'); refused(rect.id); }
     ui.sel = sanctumRects(ui.cam, store.data.ranks).findIndex((r) => r.id === rect.id); // a purchase can reveal nodes and shift the list
     return;
   }

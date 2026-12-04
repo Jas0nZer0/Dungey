@@ -514,6 +514,19 @@ clamps to the visible web. `sanctumRects`, `sanctumItemAt`, `follow`, `clampCam`
 the save's ranks; without them they mean the whole web (tests). A purchase re-finds the selection by id.
 `npm test`: 353 (352 pass, 1 older skip). Bundle smoke 13/13, browser-m9 109/109.
 
+**Revision 3 (owner): purchase feedback.** `src/sanctumFx.js` keeps a list of short effects, each with an explicit clock (seconds), with no DOM.
+`ui.js` records what a purchase changed (`bought(id, cost, before, after)`) or that it failed
+(`refused(id)`), and `drawSanctum` asks how each thing should look now. On a buy:
+- the box flashes gold (0.35 s) and "-cost" floats up from it (0.9 s);
+- 14 ember squares burst from its border and fall;
+- gold runs along each line the buy lit (0.4 s);
+- nodes, hubs and lines it revealed fade in once the gold arrives (0.3 s delay, 0.45 s fade); a node that went from ???? to shown fades in from 35%.
+
+A refused buy shakes the box (0.3 s, 4 px). The timings are in `FX`. It is visual only: the store and
+rules are untouched, and the effects pause with virtual time. `window.__dungey.sanctumRects` exists
+for `scripts/shots-sanctum.mjs`, which now also captures the buy (14-17) and the refusal (18).
+`npm test`: 357 (356 pass, 1 older skip). Bundle smoke 13/13, browser-m9 109/109.
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).

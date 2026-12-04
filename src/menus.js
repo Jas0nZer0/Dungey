@@ -6,8 +6,11 @@ import { menuRects, TRACK } from './menuLayout.js';
 import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL, TEXT } from './ui.config.js';
 import { store } from './storage.js';
 import { measureText, FONTS } from './art/font.js';
+import {
+  fxNow, prune, flashAlpha, shakeX, nodeAlpha, hubAlpha, lineAlpha, wireProgress, floats, sparks,
+} from './sanctumFx.js';
 import { ui, settingValue, currentNotice } from './ui.js';
-import { BRANCHES, ROOT } from './tree.config.js';
+import { BRANCHES, ROOT, NODE } from './tree.config.js';
 import {
   sanctumRects, webLines, nodeLabels, tooltipLines, hubBox, hubVisible, toScreen, TIP, VIEW, BOX, SANCTUM_HINT_Y,
 } from './sanctumLayout.js';
@@ -248,17 +251,26 @@ export function drawSanctum(g) {
   ctx.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
   ctx.clip();
   ctx.lineWidth = 2;
+  const t = fxNow();
+  prune(t);
+  const FAINT = 'rgba(255,255,255,0.22)';
+  const seg = (a, b, color) => { ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
   for (const l of webLines(d.ranks, true)) {
-    ctx.strokeStyle = l.met ? GOLD : 'rgba(255,255,255,0.22)';
-    ctx.beginPath();
-    ctx.moveTo(...toScreen(cam, ...l.a));
-    ctx.lineTo(...toScreen(cam, ...l.b));
-    ctx.stroke();
+    const a = toScreen(cam, ...l.a);
+    const b = toScreen(cam, ...l.b);
+    ctx.globalAlpha = lineAlpha(l, t); // a line a purchase just revealed fades in
+    const wp = wireProgress(l, t); // a line a purchase just lit fills with gold from its start
+    if (wp !== null) {
+      seg(a, b, FAINT);
+      seg(a, [a[0] + (b[0] - a[0]) * wp, a[1] + (b[1] - a[1]) * wp], GOLD);
+    } else seg(a, b, l.met ? GOLD : FAINT);
   }
+  ctx.globalAlpha = 1;
   g.TXT.size = TEXT.small;
   g.TXT.align = 'center';
   for (const b of BRANCHES) {
     if (!hubVisible(b, d.ranks)) continue;
+    ctx.globalAlpha = hubAlpha(b.id, t);
     const h = hubBox(b);
     const [x, y] = toScreen(cam, h.x, h.y);
     g.fill('rgba(20,16,30,0.92)');
@@ -271,15 +283,20 @@ export function drawSanctum(g) {
       g.txt(b.name, x + h.w / 2, y + 19);
     }
   }
+  ctx.globalAlpha = 1;
   const focus = sanctumFocus(rects);
-  rects.forEach((r, i) => {
-    if (r.kind !== 'node') return;
+  rects.forEach((r0, i) => {
+    if (r0.kind !== 'node') return;
+    const r = { ...r0, x: r0.x + shakeX(r0.id, t) }; // a refused purchase shakes the box
+    ctx.globalAlpha = nodeAlpha(r.id, t); // a node a purchase just revealed fades in
     if (r.x > VIEW.x + VIEW.w || r.y > VIEW.y + VIEW.h || r.x + r.w < VIEW.x || r.y + r.h < VIEW.y) return;
     const selected = i === ui.sel;
     const lab = nodeLabels(r.id, d.ranks, d.embers);
     const dull = lab.state === 'locked' || lab.state === 'soon';
     g.panel(r.x, r.y, r.w, r.h, lab.state === 'maxed' || selected || r.id === ROOT ? 'panel:1' : 'panel:0');
     if (dull) { g.fill('rgba(0,0,0,0.45)'); ctx.fillRect(r.x, r.y, r.w, r.h); }
+    const fl = flashAlpha(r.id, t); // a purchase flashes the box gold
+    if (fl > 0) { g.fill(`rgba(255,216,107,${fl.toFixed(3)})`); ctx.fillRect(r.x, r.y, r.w, r.h); }
     if (selected || r.id === focus) {
       ctx.strokeStyle = selected ? GOLD : 'rgba(255,216,107,0.45)';
       ctx.lineWidth = 2;
@@ -308,7 +325,26 @@ export function drawSanctum(g) {
       x += m(t) + gap;
     }
     g.TXT.font = 'main';
+    ctx.globalAlpha = 1;
   });
+  // ember sparks: squares that shrink and fade as they fall, and the floating "-cost"
+  sparks(t).forEach((sp, i) => {
+    const [x, y] = toScreen(cam, NODE[sp.id].web[0] + sp.x, NODE[sp.id].web[1] + sp.y);
+    const size = sp.life > 0.5 ? 4 : 2;
+    ctx.globalAlpha = Math.min(1, sp.life * 2);
+    g.fill(i % 2 ? EMBER : '#fff3c4');
+    ctx.fillRect(x - size / 2, y - size / 2, size, size);
+  });
+  ctx.globalAlpha = 1;
+  g.TXT.size = TEXT.body;
+  g.TXT.align = 'center';
+  for (const f of floats(t)) {
+    const [x, y] = toScreen(cam, ...NODE[f.id].web);
+    ctx.globalAlpha = f.alpha;
+    g.fill(EMBER);
+    g.txt(f.text, x, Math.round(y - BOX.h / 2 - 4 - f.dy));
+  }
+  ctx.globalAlpha = 1;
   ctx.restore();
   // tooltip and buttons
   g.panel(TIP.x, TIP.y, TIP.w, TIP.h, 'panel:0');

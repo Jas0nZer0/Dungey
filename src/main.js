@@ -20,6 +20,7 @@ import { SHAKE } from './art.config.js';
 import { setThemeMode, currentBlend } from './theme.js';
 import { overtimeCue } from './overtime.js';
 import { store } from './storage.js';
+import { sanctumRects } from './sanctumLayout.js';
 import { isFullscreen } from './fullscreen.js';
 import {
   ui, initUi, resetRun, isModal, context, onKeyDown, sync, handleMenuInput, onDeath, tickHint, applySavedSettings, openSanctum,
@@ -153,5 +154,5 @@ startLoop({
 });
 
 window.__dungey = {
-  stats, player, camera, game, resetGame, spawnEnemy, spawnBoss, descend, beginDescend, audio, setTheme: setThemeMode, setShakeScale, store, ui, isPaused, crashed, clientToGame,
+  stats, player, camera, game, resetGame, sanctumRects, spawnEnemy, spawnBoss, descend, beginDescend, audio, setTheme: setThemeMode, setShakeScale, store, ui, isPaused, crashed, clientToGame,
 }; // test hook

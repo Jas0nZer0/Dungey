@@ -60,6 +60,17 @@ await page.evaluate(() => { __dungey.game.iframes = 0; __dungey.game.hp = 0; __d
 await t(30);
 await key('Enter');
 await shot('13-fresh-save');
+// purchase feedback: buy the root, catch the flash, the running gold and the fade-in
+const selectNode = (id) => page.evaluate((n) => { const u = __dungey.ui; u.focus = n; u.sel = __dungey.sanctumRects(u.cam, __dungey.store.data.ranks).findIndex((r) => r.id === n); }, id);
+await selectNode('skilltree');
+await page.keyboard.press('Enter');
+await t(4); await page.screenshot({ path: path.join(out, '14-buy-flash.png') });
+await t(10); await page.screenshot({ path: path.join(out, '15-buy-gold.png') });
+await t(22); await page.screenshot({ path: path.join(out, '16-buy-reveal.png') });
+await t(40); await page.screenshot({ path: path.join(out, '17-buy-done.png') });
+await selectNode('hourglass'); // 0 embers left: refused
+await page.keyboard.press('Enter');
+await t(3); await page.screenshot({ path: path.join(out, '18-refused-shake.png') });
 await browser.close();
 console.log(problems.length ? `problems:\n${problems.join('\n')}` : 'no page errors');
 console.log(`shots in ${out}`);
