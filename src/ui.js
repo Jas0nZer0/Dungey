@@ -15,7 +15,8 @@
 // the loop, which is the existing pause, not a new one).
 // TAB: opens or closes the full map, only while a run is live (no menu, not paused, not dead, no
 // pick open). The game keeps running underneath. F: fullscreen, any time. M: mute, any time.
-import { game, resetGame, runSummary } from './game.js';
+import { game, resetGame, runSummary, endRun } from './game.js';
+import { FULL, rulesFrom } from './meta.js';
 import { isPaused, setPaused, togglePause } from './loop.js';
 import { audio } from './audio.js';
 import { store } from './storage.js';
@@ -28,6 +29,8 @@ import { player } from './entities.js';
 import { updateCamera } from './camera.js';
 
 export const ui = {
+  unlockAll: false, // ?unlock=all: every run uses the FULL rules (developers, soak and harness scripts)
+  banked: 0, // embers the last finished run added to the bank (the end screen shows it)
   screen: null, // null (a run) | 'title' | 'howto' | 'settings' | 'history'
   from: 'title', // where how-to-play or settings was opened from: 'title' | 'pause'
   mapOpen: false,
@@ -117,9 +120,19 @@ export function startPlay() {
   if (store.settings.fullscreen && !isFullscreen()) toggleFs();
 }
 
+// The rules a new run uses: the player's owned ranks, or everything with ?unlock=all.
+export function runRules() {
+  return ui.unlockAll ? FULL : rulesFrom(store.data.ranks);
+}
+
+// Start a fresh run with the player's rules. `seed` is random when omitted.
+export function resetRun(seed) {
+  resetGame(seed === undefined ? { rules: runRules() } : { seed, rules: runRules() });
+}
+
 export function toTitle() {
   setPaused(false);
-  resetGame(); // a fresh seed behind the title
+  resetRun(); // a fresh seed behind the title
   updateCamera(player); // nothing updates behind a menu, so point the camera at the new spawn here
   ui.screen = 'title';
   ui.sel = 0;
@@ -143,13 +156,16 @@ function back() {
   ui.sel = 0;
 }
 
-// Record a finished run once. Call every tick; it does nothing until the player has died.
+// Record a finished run once, banking its embers. Call every tick; it does nothing until the run is
+// over (death, the timer, or a quit from the pause menu).
 export function onDeath() {
   if (game.state !== 'dead' || ui.runRecorded) return;
   ui.runRecorded = true;
   const r = runSummary();
+  ui.banked = r.embers;
   ui.newBest = store.recordRun({
     time: r.time, kills: r.kills, score: r.score, floor: game.floor, overtime: r.reachedOvertime, seed: game.seed,
+    embers: r.embers, timeUp: r.endReason === 'time',
   });
   ui.mapOpen = false;
 }
@@ -205,7 +221,11 @@ function activate(rect) {
     case 'howto': case 'settings': case 'history': open(rect.id); break;
     case 'back': back(); break;
     case 'resume': setPaused(false); break;
-    case 'quit': toTitle(); break;
+    case 'quit': // a run abandoned from the pause menu still banks its embers
+      endRun('quit');
+      onDeath();
+      toTitle();
+      break;
     case 'mute': setSetting('mute', !store.settings.muted); break;
     case 'fullscreen': toggleFs(); break;
     default: break;

@@ -7,12 +7,19 @@
 //    (it can throw in some itch.io embeds and private windows).
 //  - If storage is missing or a write fails, the store keeps working from memory for the session
 //    and `status()` says why, so the UI can show a small notice. The game never stops.
-//  - One key, `dungey.v1`, holding `{ v: 1, best, runs, settings, hintSeen }`. Anything that is not
-//    valid JSON of that shape is treated as empty. Each field is validated and clamped on read.
+//  - One key, `dungey.v1`, holding `{ v: 2, best, runs, settings, hintSeen, embers, lifetimeEmbers,
+//    ranks }`. The key name kept its old `v1` so 0.1 saves are found; the `v` field is the real version.
+//    Version 1 data (0.1 and 0.1.1) is migrated on read: everything is kept and the progression fields
+//    start empty. Anything else that is not valid JSON of that shape is treated as empty. Each field is
+//    validated and clamped on read.
+//  - `ranks` maps skill tree node ids to owned ranks; `embers` is the unspent bank.
 //  - Only numbers and booleans are stored: scores, times, a seed, volumes. Nothing personal.
 
 export const STORAGE_KEY = 'dungey.v1';
-export const STORAGE_VERSION = 1;
+export const STORAGE_VERSION = 2;
+export const MIN_VERSION = 1; // oldest version that is migrated rather than dropped
+const MAX_EMBERS = 1e9;
+const MAX_RANK = 99;
 export const MAX_RUNS = 20; // run history length
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -30,8 +37,14 @@ export function emptyData() {
     runs: [],
     settings: { ...DEFAULT_SETTINGS },
     hintSeen: false,
+    embers: 0, // unspent
+    lifetimeEmbers: 0, // every ember ever earned (for stats and balance)
+    ranks: {}, // skill tree node id -> owned rank
   };
 }
+
+// Node ids are short lowercase words (src/tree.config.js); anything else is dropped on read.
+const RANK_ID = /^[a-z][a-z0-9]{0,23}$/;
 
 // One run record, or null when it is not valid.
 export function cleanRun(r) {
@@ -45,13 +58,18 @@ export function cleanRun(r) {
     floor: Math.min(1e4, Math.max(1, Math.floor(floor))),
     overtime: r.overtime === true,
     seed: Math.floor(seed) >>> 0,
+    embers: Math.floor(num(r.embers, 0, MAX_EMBERS, 0)), // 0 for runs saved before 0.2.0
+    timeUp: r.timeUp === true, // the run ended on the timer rather than by death
+
   };
 }
 
-// Turn anything parsed from storage into valid data. Wrong shape or wrong version gives empty data.
+// Turn anything parsed from storage into valid data. Wrong shape or an unknown version gives empty
+// data. Version 1 migrates: its fields are read exactly as before, and the version 2 fields (embers,
+// lifetimeEmbers, ranks) are simply absent from it, so they start empty.
 export function validate(raw) {
   const d = emptyData();
-  if (!isObj(raw) || raw.v !== STORAGE_VERSION) return d;
+  if (!isObj(raw) || !Number.isInteger(raw.v) || raw.v < MIN_VERSION || raw.v > STORAGE_VERSION) return d;
   if (isObj(raw.best)) {
     d.best = {
       score: Math.floor(num(raw.best.score, 0, 1e12, 0)),
@@ -78,6 +96,15 @@ export function validate(raw) {
     };
   }
   d.hintSeen = raw.hintSeen === true;
+  d.embers = Math.floor(num(raw.embers, 0, MAX_EMBERS, 0));
+  d.lifetimeEmbers = Math.max(d.embers, Math.floor(num(raw.lifetimeEmbers, 0, MAX_EMBERS, 0)));
+  if (isObj(raw.ranks)) {
+    for (const [id, n] of Object.entries(raw.ranks)) {
+      if (!RANK_ID.test(id) || typeof n !== 'number' || !Number.isFinite(n)) continue;
+      const r = Math.min(MAX_RANK, Math.max(0, Math.floor(n)));
+      if (r > 0) d.ranks[id] = r;
+    }
+  }
   return d;
 }
 
@@ -173,10 +200,23 @@ export function createStore({ getStorage = browserStorage } = {}) {
       if (beat.score) b.score = r.score;
       if (beat.time) b.time = r.time;
       if (beat.kills) b.kills = r.kills;
+      data.embers = Math.min(MAX_EMBERS, data.embers + r.embers); // every run banks what it earned
+      data.lifetimeEmbers = Math.min(MAX_EMBERS, data.lifetimeEmbers + r.embers);
       data.runs.unshift(r); // newest first
       if (data.runs.length > MAX_RUNS) data.runs.length = MAX_RUNS;
       save();
       return beat;
+    },
+    // Owned rank of a skill tree node (0 when not owned).
+    rank: (id) => data.ranks[id] ?? 0,
+    // Spend `cost` embers to raise node `id` by one rank. False (and nothing changes) when the bank is
+    // short. Which nodes may be bought, and their costs, are the tree's rules (src/tree.config.js).
+    buyRank(id, cost) {
+      if (!RANK_ID.test(id) || !(cost >= 0) || cost > data.embers) return false;
+      data.embers -= Math.floor(cost);
+      data.ranks[id] = Math.min(MAX_RANK, (data.ranks[id] ?? 0) + 1);
+      save();
+      return true;
     },
     // Forget everything (used by tests and a console command).
     clear() {

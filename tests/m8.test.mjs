@@ -63,7 +63,7 @@ test('storage: scores, bests, history and settings survive a reload', () => {
   const b = S.createStore({ getStorage: () => backing }); // a "reload": a new store over the same storage
   assert.deepEqual(b.data.best, { score: 900, time: 300, kills: 40 });
   assert.equal(b.data.runs.length, 2);
-  assert.deepEqual(b.data.runs[1], { time: 250, kills: 40, score: 900, floor: 2, overtime: true, seed: 12345 });
+  assert.deepEqual(b.data.runs[1], { time: 250, kills: 40, score: 900, floor: 2, overtime: true, seed: 12345, embers: 0, timeUp: false });
   assert.equal(b.settings.master, 0.3);
   assert.equal(b.settings.muted, true);
   assert.equal(b.settings.fullscreen, true);
@@ -79,11 +79,11 @@ test('storage: keys are namespaced and versioned, and only numbers and booleans 
   const keys = Object.keys(backing.store);
   assert.deepEqual(keys, ['dungey.v1'], 'one namespaced key, and the probe key is removed');
   const parsed = JSON.parse(backing.store['dungey.v1']);
-  assert.equal(parsed.v, 1);
+  assert.equal(parsed.v, 2); // 0.2.0: version 2 (version 1 saves migrate, see tests/meta.test.mjs)
   const leaves = [];
   (function walk(o) { for (const v of Object.values(o)) { if (v && typeof v === 'object') walk(v); else leaves.push(typeof v); } })(parsed);
   assert.ok(leaves.every((t) => t === 'number' || t === 'boolean'), `only numbers and booleans: ${[...new Set(leaves)]}`);
-  assert.deepEqual(Object.keys(parsed.runs[0]).sort(), ['floor', 'kills', 'overtime', 'score', 'seed', 'time']);
+  assert.deepEqual(Object.keys(parsed.runs[0]).sort(), ['embers', 'floor', 'kills', 'overtime', 'score', 'seed', 'time', 'timeUp']);
   assert.ok(!/@|http|name|email/i.test(backing.store['dungey.v1']), 'nothing personal');
 });
 
@@ -137,7 +137,7 @@ test('storage: a full storage (quota error) keeps playing from memory and says s
 
 test('storage: garbage, wrong-shaped or wrong-version data reads as empty, never throws', () => {
   const bad = [
-    '{not json', '', 'null', '"text"', '42', '[1,2,3]', '{}', '{"v":2,"best":{"score":9}}', '{"v":"1"}',
+    '{not json', '', 'null', '"text"', '42', '[1,2,3]', '{}', '{"v":3,"best":{"score":9}}', '{"v":0,"best":{"score":9}}', '{"v":1.5,"best":{"score":9}}', '{"v":"1"}',
     JSON.stringify({ v: 1, best: 'x', runs: 'y', settings: 7 }),
     JSON.stringify({ v: 1, best: { score: 'lots' }, runs: [null, 5, 'a', {}, { time: 'x' }], settings: { master: 'loud', muted: 'yes' } }),
   ];
@@ -660,11 +660,36 @@ test('pause menu: resume, settings, how to play and quit to title', () => {
   UI.escape();
   click(...center('pause', 'resume'));
   assert.equal(loop.isPaused(), false);
+  S.store.clear();
+  game.embers = 8.4;
+  game.kills = 3;
   UI.escape();
   click(...center('pause', 'quit'));
   assert.equal(ui.screen, 'title');
   assert.equal(loop.isPaused(), false);
   assert.equal(game.state, 'playing');
+  // 0.2.0: a quit is recorded and banks its embers
+  assert.equal(S.store.data.runs.length, 1);
+  assert.equal(S.store.data.runs[0].kills, 3);
+  assert.equal(S.store.data.embers, 8);
+  assert.equal(ui.banked, 8);
+  S.store.clear();
+});
+
+test('0.2.0: runs use the owned ranks, or FULL with ?unlock=all', () => {
+  S.store.clear();
+  UI.toTitle();
+  assert.equal(game.timeLimit, 20, 'nothing bought: a 20 s run');
+  assert.equal(game.rules.overtime, false);
+  S.store.data.ranks.hourglass = 3;
+  UI.toTitle();
+  assert.equal(game.timeLimit, 60);
+  ui.unlockAll = true;
+  UI.toTitle();
+  assert.equal(game.timeLimit, 600);
+  assert.equal(game.rules.overtime, true);
+  ui.unlockAll = false;
+  S.store.clear();
 });
 
 test('settings: sliders drive the audio gains, mute and shake, save them, and survive a reload', () => {
@@ -814,12 +839,15 @@ test('a finished run is recorded once, with the right fields, and flags new best
   game.kills = 31;
   game.score = 1234.9;
   game.floor = 2;
+  game.embers = 17.6;
   game.state = 'dead';
   UI.onDeath();
-  UI.onDeath(); // every tick: it must not add a second record
+  UI.onDeath(); // every tick: it must not add a second record (nor bank twice)
   const runs = S.store.data.runs;
   assert.equal(runs.length, 1);
-  assert.deepEqual(runs[0], { time: 650, kills: 31, score: 1234, floor: 2, overtime: true, seed: 777 });
+  assert.deepEqual(runs[0], { time: 650, kills: 31, score: 1234, floor: 2, overtime: true, seed: 777, embers: 17, timeUp: false });
+  assert.equal(ui.banked, 17);
+  assert.equal(S.store.data.embers, 17);
   assert.deepEqual(ui.newBest, { score: true, time: true, kills: true });
   assert.equal(S.store.data.best.score, 1234);
   UI.newRun();

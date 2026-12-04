@@ -22,7 +22,7 @@ import { overtimeCue } from './overtime.js';
 import { store } from './storage.js';
 import { isFullscreen } from './fullscreen.js';
 import {
-  ui, initUi, isModal, context, onKeyDown, sync, handleMenuInput, onDeath, newRun, tickHint, applySavedSettings,
+  ui, initUi, resetRun, isModal, context, onKeyDown, sync, handleMenuInput, onDeath, newRun, tickHint, applySavedSettings,
 } from './ui.js';
 
 const mark = (name) => { try { performance.mark(`dungey:${name}`); } catch (err) { /* marks are for profiling only */ } };
@@ -39,7 +39,7 @@ initInput(canvas, clientToGame);
 // Start a run. The seed is shown in the HUD and logged, so a layout can be reproduced:
 // open the page with ?seed=12345 (a number or any text) to replay the same floors.
 function startRun(seed) {
-  resetGame(seed === undefined ? {} : { seed });
+  resetRun(seed);
   console.log(`Dungey run seed ${game.seed} (add ?seed=${game.seed} to the URL to replay these floors)`);
 }
 const params = new URLSearchParams(location.search);
@@ -51,6 +51,7 @@ applySavedSettings({ shakeFromUrl: params.has('shake') }); // saved volumes, mut
 if (params.has('shake')) setShakeScale(Number(params.get('shake')) || 0);
 const urlSeed = params.get('seed');
 game.debug = params.has('debug'); // ?debug shows the stuck-enemy rescue count
+ui.unlockAll = params.get('unlock') === 'all'; // ?unlock=all: every run uses the FULL rules (dev, soak, harness)
 startRun(urlSeed === null || urlSeed === '' ? undefined : parseSeed(urlSeed));
 initUi({ skipTitle: params.has('play') }); // the title screen, unless ?play
 

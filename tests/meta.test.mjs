@@ -156,3 +156,91 @@ test('embers: reaching a new floor pays perFloor', () => {
   assert.equal(game.floor, 2);
   assert.equal(game.embers, EMBERS.perFloor);
 });
+
+// ---------- storage v2: the bank, ranks and the v1 migration ----------
+
+import * as S from '../src/storage.js';
+
+function stub(items = {}) {
+  const store = { ...items };
+  return {
+    store,
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem(k, v) { store[k] = String(v); },
+    removeItem(k) { delete store[k]; },
+  };
+}
+
+// A save exactly as 0.1.1 wrote it.
+const V1_SAVE = {
+  v: 1,
+  best: { score: 4321, time: 612.5, kills: 288 },
+  runs: [
+    { time: 612.5, kills: 288, score: 4321, floor: 3, overtime: true, seed: 99 },
+    { time: 301, kills: 120, score: 1500, floor: 2, overtime: false, seed: 5 },
+  ],
+  settings: { master: 0.4, music: 0.2, sfx: 0.7, muted: true, fullscreen: true, shake: 0.5 },
+  hintSeen: true,
+};
+
+test('storage v2: a version 1 save migrates with nothing lost', () => {
+  const backing = stub({ 'dungey.v1': JSON.stringify(V1_SAVE) });
+  const s = S.createStore({ getStorage: () => backing });
+  assert.deepEqual(s.data.best, V1_SAVE.best);
+  assert.deepEqual(s.settings, V1_SAVE.settings);
+  assert.equal(s.data.hintSeen, true);
+  assert.equal(s.data.runs.length, 2);
+  for (let i = 0; i < 2; i++) {
+    const { embers, timeUp, ...old } = s.data.runs[i];
+    assert.deepEqual(old, V1_SAVE.runs[i]);
+    assert.equal(embers, 0);
+    assert.equal(timeUp, false);
+  }
+  assert.equal(s.data.embers, 0);
+  assert.equal(s.data.lifetimeEmbers, 0);
+  assert.deepEqual(s.data.ranks, {});
+  // the first save writes version 2 under the same key, still holding the old data
+  s.markHintSeen();
+  s.updateSettings({ sfx: 0.6 });
+  const saved = JSON.parse(backing.store['dungey.v1']);
+  assert.equal(saved.v, 2);
+  assert.deepEqual(saved.best, V1_SAVE.best);
+  assert.equal(saved.runs.length, 2);
+  // and it reads back the same
+  const again = S.createStore({ getStorage: () => backing });
+  assert.deepEqual(again.data.best, V1_SAVE.best);
+  assert.equal(again.settings.sfx, 0.6);
+});
+
+test('storage v2: a run banks its embers; buying a rank spends them and persists', () => {
+  const backing = stub();
+  const s = S.createStore({ getStorage: () => backing });
+  s.recordRun({ time: 20, kills: 9, score: 30, floor: 1, seed: 1, embers: 14, timeUp: true });
+  assert.equal(s.data.embers, 14);
+  assert.equal(s.data.runs[0].timeUp, true);
+  assert.equal(s.buyRank('hourglass', 10), true);
+  assert.equal(s.buyRank('hourglass', 25), false, 'too poor: nothing changes');
+  assert.equal(s.data.embers, 4);
+  assert.equal(s.rank('hourglass'), 1);
+  assert.equal(s.rank('shooters'), 0);
+  s.recordRun({ time: 30, kills: 20, score: 60, floor: 1, seed: 2, embers: 21 });
+  assert.equal(s.data.lifetimeEmbers, 35);
+  const again = S.createStore({ getStorage: () => backing });
+  assert.equal(again.data.embers, 25);
+  assert.equal(again.rank('hourglass'), 1);
+  assert.equal(again.data.lifetimeEmbers, 35);
+});
+
+test('storage v2: bad bank and rank data is cleaned on read', () => {
+  const raw = {
+    v: 2,
+    embers: -5,
+    lifetimeEmbers: 'lots',
+    ranks: { hourglass: 3.7, kindling: -1, 'Bad Id': 2, __proto__x: 1, toolong_id_that_goes_on_and_on: 1, lore: 'x', whetstone: 1e9 },
+  };
+  const s = S.createStore({ getStorage: () => stub({ 'dungey.v1': JSON.stringify(raw) }) });
+  assert.equal(s.data.embers, 0);
+  assert.equal(s.data.lifetimeEmbers, 0);
+  assert.deepEqual(s.data.ranks, { hourglass: 3, whetstone: 99 });
+  assert.equal(s.buyRank('Bad Id', 0), false);
+});
