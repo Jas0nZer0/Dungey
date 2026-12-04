@@ -125,7 +125,7 @@ test('every weapon and upgrade has pick-card and HUD icons, and every sprite key
     'bolt:0', 'pellet:0', 'lance:0', 'blade:0', 'ebolt:0', 'orbSmall:0', 'orbBig:0',
     'spark:0', 'puff:0', 'arrow:0', 'cursor:0', 'panel:0', 'panel:1', 'socket:0', 'tg_hatch:0', 'tg_chevron:0', 'tg_dot:0', 'tg_rune:0',
     'tile:floor0', 'tile:floor15', 'tile:floorD0', 'tile:floorShadeN0', 'tile:floorShadeW3', 'tile:floorShadeNW15', 'tile:wallFace0_0', 'tile:wallFace4_3', 'tile:wallTop0', 'tile:wallTop31',
-    'tile:cover_block', 'tile:cover_barrel', 'tile:cover_rubble', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_tomb', 'tile:crate0', 'tile:crate1', 'tile:stairsLocked', 'tile:stairsOpen0',
+    'tile:prop0_0_0', 'tile:prop11_3_3', 'tile:crate0', 'tile:crate1', 'tile:stairsLocked', 'tile:stairsOpen0',
     'icon:heart:2', 'icon:heartEmpty:2', 'icon:clock:2', 'icon:skull:2', 'icon:coin:2', 'icon:stairs:2',
   ];
   const { KIND_KEYS } = await import('../src/tiles.js');
@@ -191,7 +191,8 @@ test('the atlas layout has no overlapping or out-of-bounds rectangles and is sma
     }
   }
   console.log(`# atlas ${lay.width}x${lay.height}, ${rs.length} entries, ${(lay.width * lay.height * 4 / 1024).toFixed(0)} KB per theme level`);
-  assert.ok(lay.width * lay.height * 4 < 2 * 1024 * 1024);
+  // T2 raised this from 2 MB: 12 prop slots x 4 variants x 4 frames take about 0.8 MB; two sheets are kept
+  assert.ok(lay.width * lay.height * 4 < 3 * 1024 * 1024);
 });
 
 // Themes with art of their own (not `standIn`) must differ from each other on every pair.
@@ -219,7 +220,7 @@ function themePair(art, ta, tb) {
     return sum / n;
   };
   for (const key of ['tile:floor0', 'tile:floor9', 'tile:wallFace0_0', 'tile:wallFace3_1']) assert.ok(dist(key) > 25, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
-  for (const key of ['tile:cover_block', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_mushrooms']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['tile:prop0_0_0', 'tile:prop1_0_0', 'tile:prop4_1_0', 'tile:prop7_2_0']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
   for (const key of ['chaser:walk0', 'player:walk0', 'boss:walk0', 'summoner:walk0']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
 }
 
@@ -285,34 +286,34 @@ test('walls read as walls in every theme: luminance and texture differ from floo
   }
 });
 
-test('room obstacles: a big mix of kinds, the crate is kept in the atlas but never drawn in a room', async () => {
+test('room obstacles: the crate is kept in the atlas but never drawn in a room; every kind of a set has its own grid', async () => {
   const { KIND_KEYS } = await import('../src/render.js');
-  assert.ok(D.OBSTACLE_NAMES.length >= 15, `${D.OBSTACLE_NAMES.length} kinds`);
-  for (const need of ['bones', 'mushrooms', 'thorns', 'ooze', 'table', 'wardrobe', 'weaponrack', 'cauldron', 'urn', 'statue', 'brazier', 'rubble', 'books']) assert.ok(D.OBSTACLE_NAMES.includes(need), need);
-  assert.ok(D.FREE_OBSTACLES.length >= 4 && D.FREE_OBSTACLES.length < D.OBSTACLE_NAMES.length, 'some but not all kinds may stand free');
-  for (const n of ['table', 'wardrobe', 'weaponrack', 'cauldron', 'statue', 'brazier', 'books', 'altar', 'tomb']) assert.ok(!D.FREE_OBSTACLES.includes(D.OBSTACLE_NAMES.indexOf(n)), `${n} stays against walls`);
   assert.ok(!KIND_KEYS.some((k) => /crate/.test(k)), 'no room tile uses the crate');
   assert.ok(Sheet.entries().some((e) => e.key === 'tile:crate0') && Sheet.entries().some((e) => e.key === 'tile:crate1'), 'the crate sprites are still in the atlas');
-  // every obstacle differs from every other (not just a recolour of the same grid)
-  const t = D.tileEntries();
-  for (const a of D.OBSTACLE_NAMES) for (const b of D.OBSTACLE_NAMES) if (a < b) assert.notDeepEqual(t[`cover_${a}`].layers[0], t[`cover_${b}`].layers[0], `${a} and ${b} differ`);
+  for (const id of D.PROP_SET_IDS) {
+    const set = D.PROP_SETS[id];
+    for (let a = 0; a < set.length; a++) for (let b = a + 1; b < set.length; b++) assert.notDeepEqual(set[a].rows, set[b].rows, `${id}: ${set[a].name} and ${set[b].name} differ`);
+  }
 });
 
-test('free-standing clutter only draws as a free kind; clutter against walls uses the whole mix', async () => {
-  const { computeKinds, KIND_KEYS } = await import('../src/render.js');
+test('free-standing clutter only draws as a free kind of the theme set; clutter against walls uses the whole set', async () => {
+  const { computeKinds } = await import('../src/render.js');
+  const { K } = await import('../src/tiles.js');
   const W = 60; const H = 60;
   const tiles = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => (x === 0 || y === 0 || x === W - 1 || y === H - 1 ? '#' : '.')));
   const free = []; const flush = [];
   for (let x = 4; x < 56; x += 3) for (let y = 4; y < 56; y += 3) { if (y > 4 && y < 55 && x > 4 && x < 54) { tiles[y][x] = 'o'; free.push([x, y]); } }
   for (let x = 2; x < 58; x += 3) { tiles[1][x] = 'o'; flush.push([x, 1]); tiles[58][x] = 'o'; flush.push([x, 58]); }
   const wall = (x, y) => (tiles[y]?.[x] ?? '#') === '#';
-  const kinds = computeKinds(wall, W, H, [{ x: 1, y: 1, w: 58, h: 58 }], (x, y) => tiles[y]?.[x] === 'o');
-  const names = (cells) => new Set(cells.map(([x, y]) => KIND_KEYS[kinds[y * W + x]].replace('tile:cover_', '')));
-  const freeNames = names(free);
-  const freeAllowed = new Set(D.FREE_OBSTACLES.map((i) => D.OBSTACLE_NAMES[i]));
-  for (const n of freeNames) assert.ok(freeAllowed.has(n), `${n} drew in the middle of a room`);
-  assert.ok(freeNames.size >= 4, `free clutter varies (${[...freeNames]})`);
-  assert.ok(names(flush).size >= 12, `clutter against walls varies (${names(flush).size} kinds)`);
+  for (const theme of ['keep', 'crypt']) {
+    const info = D.propSetInfo(A.THEMES[theme].props);
+    const kinds = computeKinds(wall, W, H, [{ x: 1, y: 1, w: 58, h: 58 }], (x, y) => tiles[y]?.[x] === 'o', theme);
+    const names = (cells) => new Set(cells.map(([x, y]) => info[Math.floor((kinds[y * W + x] - K.cover) / D.PROP_VARIANTS)].name));
+    const freeNames = names(free);
+    for (const n of freeNames) assert.ok(info.find((k) => k.name === n).free, `${theme}: ${n} drew in the middle of a room`);
+    assert.equal(freeNames.size, info.filter((k) => k.free).length, `${theme}: free clutter uses every free kind (${[...freeNames]})`);
+    assert.ok(names(flush).size >= info.length - 1, `${theme}: clutter against walls varies (${names(flush).size} of ${info.length} kinds)`);
+  }
 });
 
 test('tile kinds: a wall cell never draws as floor and a floor cell never draws as wall (200 floors)', async () => {
@@ -332,7 +333,7 @@ test('tile kinds: a wall cell never draws as floor and a floor cell never draws 
         keys.add(key);
         if (wall(x, y)) assert.match(key, /^tile:wall/, `seed ${seed} wall at ${x},${y} drew as ${key}`);
         else if (prop(x, y)) {
-          assert.match(key, /^tile:cover_/, `seed ${seed} prop at ${x},${y} drew as ${key}`);
+          assert.match(key, /^tile:prop/, `seed ${seed} prop at ${x},${y} drew as ${key}`);
           assert.match(KIND_KEYS[kinds.under[y * f.width + x]], /^tile:floor/, `seed ${seed} prop at ${x},${y} stands on floor`);
         }
         else assert.match(key, /^tile:floor/, `seed ${seed} floor at ${x},${y} drew as ${key}`);
@@ -343,7 +344,7 @@ test('tile kinds: a wall cell never draws as floor and a floor cell never draws 
     }
   }
   for (const k of KIND_KEYS) assert.ok(keys.has(k) || /wallTop[3567]|wallFace\d_[12]/.test(k) || true);
-  for (const k of ['tile:wallFace0_0', 'tile:wallFace1_0', 'tile:wallFace2_0', 'tile:wallFace3_0', 'tile:wallFace4_0', 'tile:wallTop0', 'tile:wallTop1', 'tile:floorShadeN5', 'tile:floorShadeW5', 'tile:floorD5', 'tile:floor5', ...D.OBSTACLE_NAMES.map((n) => `tile:cover_${n}`)]) assert.ok(keys.has(k), `${k} is used`);
+  for (const k of ['tile:wallFace0_0', 'tile:wallFace1_0', 'tile:wallFace2_0', 'tile:wallFace3_0', 'tile:wallFace4_0', 'tile:wallTop0', 'tile:wallTop1', 'tile:floorShadeN5', 'tile:floorShadeW5', 'tile:floorD5', 'tile:floor5', ...D.propSetInfo('keep').map((_, s) => `tile:prop${s}_0_0`)]) assert.ok(keys.has(k), `${k} is used`);
 });
 
 // ---------- the theme rule ----------

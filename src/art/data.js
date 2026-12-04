@@ -27,6 +27,9 @@
 //
 // Grid characters: '.' is transparent. Each grid names its legend (character -> palette token).
 import { SPRITE_SIZE, ANIM } from '../art.config.js';
+import {
+  PROP_LEGEND, PROP_SLOTS, PROP_VARIANTS, PROP_FRAMES, PROP_H, propSprite, PROP_SETS,
+} from './props.js';
 
 // ---------- helpers ----------
 const lcg = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
@@ -939,416 +942,10 @@ function wallTopTile(mask) {
 }
 
 // ---------- props (room clutter) ----------
-// Props are sprites on a transparent ground, drawn over the floor tile under them. They may be up
-// to 20 rows tall: rows above the bottom 16 hang over the tile to the north (a 3/4 view), but
-// collision is still the one tile. Legend shared by all props.
-const PROP_LEGEND = {
-  o: 'ink', w: 'white',
-  1: 'stone1', 2: 'stone2', 3: 'stone3', 4: 'stone4',
-  q: 'wood1', r: 'wood2', t: 'wood3', T: 'wood4',
-  i: 'iron1', I: 'iron2', j: 'iron3',
-  g: 'gold1', G: 'gold2', Y: 'gold3',
-  u: 'bone1', v: 'bone2', V: 'bone3',
-  C: 'cloth1', D: 'cloth2', E: 'cloth3',
-  R: 'book1', B: 'book2', N: 'book3',
-  f: 'flame1', F: 'flame2', y: 'flame3',
-  k: 'cap1', K: 'cap2', h: 'cap3',
-  z: 'ooze1', Z: 'ooze2', x: 'ooze3',
-  l: 'leaf1', L: 'leaf2', e: 'leaf3',
-  m: 'moss', M: 'moss2', c: 'crack', b: 'blood', d: 'blood2', W: 'web', s: 'skull',
-};
-
-const PROPS = [
-  { // a squared block of masonry
-    name: 'block',
-    rows: [
-      '................',
-      '.oooooooooooooo.',
-      '.o444444444443o.',
-      '.o433333333332o.',
-      '.o433333333332o.',
-      '.o333333333322o.',
-      '.oo2222222222oo.',
-      '.o32221o322221o.',
-      '.o32221o322221o.',
-      '.o11111111111oo.',
-      '.o3221o3222221o.',
-      '.o3221o3222221o.',
-      '.o3221o3222211o.',
-      '.o1111111111111.',
-      '..oooooooooooo..',
-      '................',
-    ],
-    decals: ['................', '................', '...mm.........W.', '..mMm........WW.', '...m.........W..', '................', '................', '........c.......', '.........c......', '................', '..m....b........', '.mMm...bd.......', '................', '................', '................', '................'],
-  },
-  { // a barrel with iron hoops
-    name: 'barrel',
-    rows: [
-      '................',
-      '....oooooooo....',
-      '..ooIjjjjjjIoo..',
-      '.oIrtttTttrrrIo.',
-      '.oIrrtttttrrrIo.',
-      '.oiIjjjjjjjIIio.',
-      'oqtTTtttrtrrrrqo',
-      'oqtTTtttrtrrrqqo',
-      'oiIjjIIIIIIiiiio',
-      'oqtTTtttrtrrrqqo',
-      'oqtTTtttrtrrrqqo',
-      'oqtTTtttrtrrrqqo',
-      '.oiIjjIIIIIiiio.',
-      '.oqtTtttrtrrrqo.',
-      '..ooqqqqqqqqoo..',
-      '....oooooooo....',
-    ],
-    decals: ['................', '................', '................', '..........ccc...', '................', '................', '...m............', '..mM............', '................', '...........b....', '..........bd....', '...........d....', '................', '................', '................', '................'],
-  },
-  { // a heap of rubble
-    name: 'rubble', free: true,
-    rows: [
-      '................',
-      '................',
-      '................',
-      '................',
-      '.....ooooo......',
-      '....o43332o.....',
-      '...o4332221oooo.',
-      '..oo3222211o432o',
-      '.o43o2111oo33221',
-      'o4332o11o4332211',
-      'o3322o1o43222111',
-      'o2221oo4322211oo',
-      '.o111o.o211111o.',
-      '..ooo...oooooo..',
-      '................',
-      '................',
-    ],
-    decals: ['................', '................', '................', '................', '................', '.....mm.........', '....mMm.........', '..........m.....', '..m......mM.....', '.mM.....c.......', '.........c......', '..........c.....', '................', '................', '................', '................'],
-  },
-  { // a bookshelf (hangs 4 rows over the tile behind)
-    name: 'books',
-    rows: [
-      '.oooooooooooooo.',
-      '.oTTTTTTTTTTTto.',
-      '.otrrrrrrrrrrqo.',
-      '.otRoBBoNRoBoqo.',
-      '.otRoBBoNRoBoqo.',
-      '.otRoBBoNRoBoqo.',
-      '.otTTTTTTTTTTqo.',
-      '.otNNoRoBBoRRqo.',
-      '.otNNoRoBBoRRqo.',
-      '.otNNoRoBBoRRqo.',
-      '.otTTTTTTTTTTqo.',
-      '.otBoRRRoNoBBqo.',
-      '.otBoRRRoNoBBqo.',
-      '.otBoRRRoNoBBqo.',
-      '.otTTTTTTTTTTqo.',
-      '.otqqqqqqqqqqqo.',
-      '.otq........tqo.',
-      '.otq........tqo.',
-      '.oqo........oqo.',
-      '.ooo........ooo.',
-    ],
-    decals: ['................', '..WW.........W..', '..W..........WW.', '...............W', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................'],
-  },
-  { // an altar with two candles and a chalice
-    name: 'altar',
-    rows: [
-      '...F........F...',
-      '..FyF......Fyf..',
-      '...f........f...',
-      '..owo......owo..',
-      '..owo..oo..owo..',
-      '.oowoooYGoowooo.',
-      '.o444444GG44443o',
-      '.o4333333333332o',
-      '.ooooooooooooooo',
-      '.o3DEEEEEEEEDD1o',
-      '.o3DEEEEEEEEDD1o',
-      '.o2DEEEEEEEEDC1o',
-      '.o2DEEYGYEEEDC1o',
-      '.o2CDDDDDDDDCC1o',
-      '.o2221111111111o',
-      '.ooooooooooooooo',
-    ],
-    decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '......b.........', '.....bdb........', '......d.........', '......d.......b.', '..............d.', '................', '................'],
-  },
-  { // a stone sarcophagus with a carved cross
-    name: 'tomb',
-    rows: [
-      '................',
-      '..oooooooooooo..',
-      '.o444444444443o.',
-      '.o433333433332o.',
-      '.o433333433332o.',
-      '.o434444444332o.',
-      '.o433333433332o.',
-      '.o433333433332o.',
-      '.o333333333322o.',
-      '.oo2222222222oo.',
-      '.o32o222222o21o.',
-      '.o32o2oooo2o21o.',
-      '.o32o222222o21o.',
-      '.o22111111111oo.',
-      '..oooooooooooo..',
-      '................',
-    ],
-    decals: ['................', '................', '...m..........W.', '..mMm........WW.', '...m........W...', '................', '..........c.....', '...........c....', '................', '................', '.........b......', '.........d......', '................', '................', '................', '................'],
-  },
-  { // a pile of bones and a skull
-    name: 'bones', free: true,
-    rows: [
-      '................',
-      '................',
-      '................',
-      '................',
-      '................',
-      '.....ooooo......',
-      '....oVVVVvo.....',
-      '...oVVVVVvvo....',
-      '...oVooVoovo.oo.',
-      '...oVooVoouooVVo',
-      '.oo.oVVVVvoovuo.',
-      'oVVooovovuoovo..',
-      'ouvVVVVoouvvVvoo',
-      '.oooovVVVVvuuuVo',
-      '....oooooooooooo',
-      '................',
-    ],
-    decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '...b........b...', '..bdb......bd...', '................'],
-  },
-  { // a cluster of spotted mushrooms
-    name: 'mushrooms', free: true,
-    rows: [
-      '................',
-      '................',
-      '................',
-      '.....oooooo.....',
-      '....ohhwKKko....',
-      '...ohwwhKKKko...',
-      '...oKhKKKwKko...',
-      '...okkkkkkkko...',
-      '....ooovvoo.ooo.',
-      '..oooo.ovuo.ohKo',
-      '.ohwKKo.oVuoKkko',
-      '.okkkko.ovuoovuo',
-      '..oovoo.ovuo.ou.',
-      '...ovo..oVuo.ovo',
-      '...oVuo.oVVuooVo',
-      '....ooo..oooo.oo',
-    ],
-    decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '.m..........m...', 'mMm........mMm..', '.m..............'],
-  },
-  { // a thorny bramble with red berries
-    name: 'thorns', free: true,
-    rows: [
-      '................',
-      '................',
-      '......o.........',
-      '.....ovo..o.....',
-      '...o.oLo.oVo....',
-      '..ovooLLooLo.o..',
-      '...oLLeLLLLooVo.',
-      '.o.oLeLLLlLLLLo.',
-      'oVooLLLKLLlLlo..',
-      '.oLLLLLLLlLKllo.',
-      '..oLeLlLLLLllloo',
-      '.oVLLLlLlLllLLVo',
-      '..oLLlKllLllllo.',
-      '...olllllllloo..',
-      '....oooooooo....',
-      '................',
-    ],
-    decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '.......b........', '......bdb.......', '.......d........', '................', '................', '................', '................'],
-  },
-  { // a pool of green slime with a bulging blob
-    name: 'ooze', free: true,
-    rows: [
-      '................',
-      '................',
-      '................',
-      '................',
-      '.......ooo......',
-      '.....ooxxZoo....',
-      '....oxxZZZZzo...',
-      '...oxZZZZZZZzo..',
-      '..oxZZZxZZZZzo..',
-      '.ooZZZZZZZZZzoo.',
-      'oxZZZZZZZZZZZzxo',
-      'oZZZZZZZZZZZzzzo',
-      'ozZZZZZZZZZzzzzo',
-      '.ozzzzzzzzzzzzo.',
-      '..oooooooooooo..',
-      '................',
-    ],
-    decals: [],
-  },
-  { // a table with a candle, a plate and a mug
-    name: 'table',
-    rows: [
-      '................',
-      '................',
-      '.....F..........',
-      '....FyF.........',
-      '.....f..........',
-      '....owo...oooo..',
-      '.ooooooooojIIjoo',
-      '.oTTTTTTTojIIjTo',
-      '.oTTovvvoToooo1o',
-      '.otovVVVvottttro',
-      '.ottoooootttttro',
-      '.orrrrrrrrrrrrqo',
-      '.oqoooooooooooqo',
-      '.oto........oto.',
-      '.oto........oto.',
-      '.ooo........ooo.',
-    ],
-    decals: ['................', '................', '................', '................', '................', '................', '................', '...........b....', '...........d....', '................', '................', '................', '................', '................', '................', '................'],
-  },
-  { // a tall wardrobe with gold handles (hangs over the tile behind)
-    name: 'wardrobe',
-    rows: [
-      'oooooooooooooooo',
-      'oTTTTTTTTTTTTTto',
-      'orrrrrrrrrrrrrqo',
-      '.ottttttottttqo.',
-      '.otTTTTroTTTTqo.',
-      '.otTrrrroTrrrqo.',
-      '.otTrrrroTrrrqo.',
-      '.otTrrrroTrrrqo.',
-      '.otTrrrroTrrrqo.',
-      '.otTrrGYoGYrrqo.',
-      '.otTrrrroTrrrqo.',
-      '.otTrrrroTrrrqo.',
-      '.otTrrrroTrrrqo.',
-      '.otTrrrroTrrrqo.',
-      '.otqqqqqoqqqqqo.',
-      '.ottttttttttttqo',
-      '.oqqqqqqqqqqqqqo',
-      '.oto........oto.',
-      '.ooo........ooo.',
-    ],
-    decals: ['................', '.W...........WW.', '.WW...........W.', '.W..............', '................', '................', '.....c..........', '......c.........', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................'],
-  },
-  { // a rack of a sword, a spear and an axe (hangs over the tile behind)
-    name: 'weaponrack',
-    rows: [
-      '.......oo.......',
-      '......ojIo......',
-      '......ojIo......',
-      '..o....oo..oooo.',
-      '.ojo...to.ojjIo.',
-      '.ojo...to.ojIIio',
-      '.ojo...to.ojIio.',
-      '.ojo...to..oto..',
-      'oooooooooooooooo',
-      'oTTTTTTTTTTTTTto',
-      'orrrrrrrrrrrrrqo',
-      'oGYGo..to..oto..',
-      '.oqo...to..oto..',
-      'oooooooooooooooo',
-      'oTTTTTTTTTTTTTto',
-      'orrrrrrrrrrrrrqo',
-      'oqo..........oqo',
-      'ooo..........ooo',
-    ],
-    decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '................'],
-  },
-  { // an iron cauldron over a fire, brimming with brew
-    name: 'cauldron',
-    rows: [
-      '................',
-      '................',
-      '.....x....x.....',
-      '....oo.oo.......',
-      '..ooxZZZZZxoo...',
-      '.oIjZZZxZZZZjIo.',
-      '.oijxZZZZZZxjio.',
-      'oijIIjjIIIIIIiio',
-      'oIjjIIIIIIIIIiio',
-      'oIjIIIIIIIIIIiio',
-      'oiIIIIIIIIIIiiio',
-      '.oiIIIIIIIIiiio.',
-      '.oiiiiiiiiiiiio.',
-      '..oioFfyFFfoio..',
-      '..ooFyyFyfFFoo..',
-      '...ooooooooooo..',
-    ],
-    decals: [],
-  },
-  { // a pair of clay urns
-    name: 'urn', free: true,
-    rows: [
-      '................',
-      '.....oooooo.....',
-      '....oTTttrro....',
-      '.....oTtrro.....',
-      '.....oTtrro.....',
-      '...ooTTttrrqoo..',
-      '..oTTTtttrrrqqo.',
-      '.oTTwTttttrrrqqo',
-      '.oGGYGGGGGGgggqo',
-      '.oTTTttttrrrrqqo',
-      '.otTttttrrrrrqqo',
-      '..otttttrrrrqqo.',
-      '...ottttrrrqqo..',
-      '....ootrrrqoo...',
-      '......oooooo....',
-      '................',
-    ],
-    decals: ['................', '................', '................', '................', '................', '................', '................', '.........c......', '..........c.....', '................', '................', '................', '................', '................', '................', '................'],
-  },
-  { // a knight statue on a plinth (hangs over the tile behind)
-    name: 'statue',
-    rows: [
-      '......oooo......',
-      '.....o4433o.....',
-      '.....o4oo3o.....',
-      '.....o4332o.....',
-      '...ooo4322ooo...',
-      '..o44333332222o.',
-      '..o43o3444o321o.',
-      '..o43o33433o21o.',
-      '..oo4o32422o1oo.',
-      '....o432421o....',
-      '....o432421o....',
-      '...oo32o4o21o...',
-      '.oooooooooooooo.',
-      '.o444444444443o.',
-      '.o333333333332o.',
-      '.o322222222221o.',
-      '.o211111111111o.',
-      '.oooooooooooooo.',
-    ],
-    decals: ['................', '................', '.....m..........', '....mM..........', '.....m..........', '................', '..........c.....', '...........c....', '................', '..W.............', '.WW.............', '................', '................', '..mm.........W..', '.mMm........WW..', '................', '................', '................'],
-  },
-  { // an iron brazier full of fire
-    name: 'brazier',
-    rows: [
-      '.......F........',
-      '......FyF..F....',
-      '...F.FyyFFyF....',
-      '..FyFyyyyyyF.F..',
-      '..FyyyyyyyyyFyF.',
-      '..fFyyyyyyyFFF..',
-      '.ofFFFFFFFFFFfo.',
-      '.oIjjjjjjjjjjio.',
-      '.oiIIIIIIIIIiio.',
-      '..oiIIIIIIIiio..',
-      '...ooiiiiiioo...',
-      '.....oIjio......',
-      '.....oIio.......',
-      '....oIjIio......',
-      '...oIo..oio.....',
-      '..oio....oio....',
-      '..oo......oo....',
-    ],
-    decals: [],
-  },
-];
-export const OBSTACLE_NAMES = PROPS.map((o) => o.name);
-// Pieces that may also stand free in the middle of a room (small organic mess and rubble).
-export const FREE_OBSTACLES = PROPS.map((o, i) => (o.free ? i : -1)).filter((i) => i >= 0);
+// Every theme's prop set, its variants and its animation frames live in src/art/props.js (T2).
+export {
+  PROP_SETS, PROP_SET_IDS, PROP_SLOTS, PROP_VARIANTS, PROP_FRAMES, PROP_H, PROP_ANIM_FPS, propSetInfo, propSprite,
+} from './props.js';
 
 // The chest: kept in the atlas for later use (no room draws it). 0 closed, 1 open with gold.
 const CHEST = [
@@ -1449,9 +1046,12 @@ function stairOpen(k) {
   return toRows(g);
 }
 
+const EMPTY_PROP = { rows: Array(PROP_H).fill('.'.repeat(16)), decals: Array(PROP_H).fill('.'.repeat(16)) };
+
 // Tile entries: key -> { legend, layers: [rows, rows...], h? } (layers are composited in order).
-// Props are transparent sprites; `h` is their height in native rows (16 to 20).
-export function tileEntries() {
+// Props are transparent sprites; `h` is their height in native rows (PROP_H). `propSet` names the
+// theme's prop set (THEMES[id].props); everything else is the same for every theme.
+export function tileEntries(propSet = 'keep') {
   const out = {};
   const { f, g } = floorPattern();
   const fill = blank(16, 16, 'b').map((r) => r.join(''));
@@ -1470,11 +1070,16 @@ export function tileEntries() {
   for (let mask = 0; mask < 32; mask++) out[`wallTop${mask}`] = { legend: WALL_LEGEND, layers: wallTopTile(mask) };
   out.crate0 = { legend: PROP_LEGEND, layers: [CHEST] };
   out.crate1 = { legend: PROP_LEGEND, layers: [CHEST_OPEN] };
-  for (const o of PROPS) {
-    const h = o.rows.length;
-    const layers = [o.rows];
-    if (o.decals && o.decals.length) layers.push(o.decals.slice(0, h).concat(Array(Math.max(0, h - o.decals.length)).fill('.'.repeat(16))));
-    out[`cover_${o.name}`] = { legend: PROP_LEGEND, layers, h };
+  // Prop slots: every sheet has PROP_SLOTS x PROP_VARIANTS x PROP_FRAMES of them, filled from the
+  // theme's set (slots past the end of a set stay empty), so every theme shares one layout.
+  const set = PROP_SETS[propSet];
+  for (let slot = 0; slot < PROP_SLOTS; slot++) {
+    for (let v = 0; v < PROP_VARIANTS; v++) {
+      for (let f = 0; f < PROP_FRAMES; f++) {
+        const sp = slot < set.length ? propSprite(propSet, slot, v, f) : EMPTY_PROP;
+        out[`prop${slot}_${v}_${f}`] = { legend: PROP_LEGEND, layers: [sp.rows, sp.decals], h: PROP_H };
+      }
+    }
   }
   out.stairsLocked = { legend: STAIR_LEGEND, layers: [STAIR_BASE, STAIR_GRATE] };
   for (let k = 0; k < ANIM.stairsOpen.frames; k++) out[`stairsOpen${k}`] = { legend: STAIR_LEGEND, layers: [stairOpen(k)] };

@@ -214,16 +214,16 @@ export const ANIM = {
 // The atlas is built once per theme (src/art/sheet.js); the look never blends between themes and
 // changes only at full black during a floor change. The run clock and overtime never change it.
 // `vignette` is the dark edge strength (0 to 1, 0 off) in `vignetteColor` (r, g, b); `music` names a
-// variant in src/audio.js. A theme marked `standIn` has no art or music of its own yet and borrows
+// variant in src/audio.js; `props` names the theme's clutter set in src/art/props.js (PROP_SETS). A theme marked `standIn` has no art or music of its own yet and borrows
 // its base (T3 to T5 in MILESTONES.md draw them).
 export const THEMES = {
-  keep: { name: 'KEEP', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep' },
-  sunken: { name: 'SUNKEN HALLS', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', standIn: true },
-  crypt: { name: 'CRYPT', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt' },
-  caverns: { name: 'FUNGAL CAVERNS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', standIn: true },
-  forge: { name: 'EMBER FORGE', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', standIn: true },
-  abyss: { name: 'THE ABYSS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', standIn: true },
-  hell: { name: 'HELL', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', standIn: true },
+  keep: { name: 'KEEP', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep' },
+  sunken: { name: 'SUNKEN HALLS', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep', standIn: true },
+  crypt: { name: 'CRYPT', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt' },
+  caverns: { name: 'FUNGAL CAVERNS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
+  forge: { name: 'EMBER FORGE', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep', standIn: true },
+  abyss: { name: 'THE ABYSS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
+  hell: { name: 'HELL', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
 };
 // Floor n wears FLOOR_THEMES[n - 1]; every floor past the end wears the last one (Endless Depths).
 export const FLOOR_THEMES = ['keep', 'sunken', 'crypt', 'caverns', 'forge', 'abyss', 'hell'];

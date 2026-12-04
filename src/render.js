@@ -26,7 +26,10 @@ import {
 import { createArt } from './art/sheet.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
 import { rasterText, fontScale, measureText, wrapText, FONTS } from './art/font.js';
-import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
+import {
+  KIND_KEYS, K, PROP_KEYS, computeKinds, isPropKind,
+} from './tiles.js';
+import { PROP_VARIANTS, PROP_FRAMES } from './art/data.js';
 import { currentTheme, themeInfo } from './theme.js';
 import { shakeOffset } from './shake.js';
 import { createMinimap } from './minimap.js';
@@ -74,7 +77,9 @@ let S = null;
 let R = null;
 let T = 0; // animation clock: game.time, so a pause freezes every animation
 
+let themeNow = 'keep';
 function useTheme(theme) {
+  themeNow = theme;
   S = getArt().sheet(theme);
   R = S.rects;
 }
@@ -161,23 +166,24 @@ export function initRender() {
 }
 
 // ---------- tiles ----------
-// Tile kinds come from src/tiles.js (computed once per loaded map). Each cell is one drawImage; a
-// clutter cell draws its floor and then its prop, after the whole floor, so a tall prop can rise
-// over the tile behind it.
+// Tile kinds come from src/tiles.js (computed once per loaded map and theme). Each cell is one
+// drawImage; a clutter cell draws its floor and then its prop, after the whole floor, so a tall prop
+// can rise over the tile behind it. An animated prop picks its frame from game time and its own phase,
+// so a pause freezes it, and it is still one drawImage.
 export { KIND_KEYS, computeKinds };
 let kinds = null;
 let kindsFor = null;
 const propCells = [];
 
 function buildKinds() {
-  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#', mapWidth, mapHeight, game.layout.rooms, (x, y) => map[y]?.[x] === 'o');
+  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#', mapWidth, mapHeight, game.layout.rooms, (x, y) => map[y]?.[x] === 'o', themeNow);
 }
 
 function drawMap() {
-  if (!kinds || kindsFor.version !== game.mapVersion || kindsFor.w !== mapWidth || kindsFor.h !== mapHeight || kindsFor.layout !== game.layout) {
+  if (!kinds || kindsFor.version !== game.mapVersion || kindsFor.w !== mapWidth || kindsFor.h !== mapHeight || kindsFor.layout !== game.layout || kindsFor.theme !== themeNow) {
     kinds = buildKinds();
     kindsFor = {
-      version: game.mapVersion, w: mapWidth, h: mapHeight, layout: game.layout,
+      version: game.mapVersion, w: mapWidth, h: mapHeight, layout: game.layout, theme: themeNow,
     };
   }
   const x0 = Math.max(0, Math.floor(camera.x / TILE));
@@ -199,8 +205,11 @@ function drawMap() {
   drawExit();
   // props one row below the view can rise into it
   if (y1 + 1 < mapHeight) for (let x = x0; x <= x1; x++) if (isPropKind(kinds[(y1 + 1) * mapWidth + x])) propCells.push((y1 + 1) * mapWidth + x);
+  const { phase, fps } = kinds;
   for (const i of propCells) {
-    const r = R[KIND_KEYS[kinds[i]]];
+    const p = kinds[i] - K.cover;
+    const rate = fps[(p / PROP_VARIANTS) | 0];
+    const r = R[PROP_KEYS[p][rate ? Math.floor(T * rate + phase[i] / 64) % PROP_FRAMES : 0]];
     const x = i % mapWidth;
     const y = (i - x) / mapWidth;
     ctx.drawImage(img, r.x, r.y, r.w, r.h, x * TILE - camera.x, (y + 1) * TILE - camera.y - r.h, r.w, r.h);

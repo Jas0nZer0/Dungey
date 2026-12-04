@@ -99,19 +99,22 @@ function iconEntries() {
   return out;
 }
 
-function tiles() {
+function tiles(propSet) {
   const out = [];
-  for (const [key, t] of Object.entries(tileEntries())) {
+  for (const [key, t] of Object.entries(tileEntries(propSet))) {
     out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: (t.h ?? 16) * SCALE, layers: t.layers.map((rows) => ({ rows, legend: t.legend })) });
   }
   return out;
 }
 
-let entryCache = null;
-export function entries() {
-  if (entryCache) return entryCache;
-  entryCache = [
-    ...tiles(),
+// One list per prop set (THEMES[id].props); the lists differ only in the prop pixels, never in keys
+// or sizes, so every sheet shares one layout.
+const entryCache = new Map();
+export function entries(propSet = 'keep') {
+  let list = entryCache.get(propSet);
+  if (list) return list;
+  list = [
+    ...tiles(propSet),
     ...creatureEntries(),
     ...groupEntries(SMALL),
     ...groupEntries(TELEGRAPH, 'tg_'),
@@ -119,7 +122,8 @@ export function entries() {
     ...groupEntries({ panel: PANEL, socket: SOCKET }),
     ...iconEntries(),
   ];
-  return entryCache;
+  entryCache.set(propSet, list);
+  return list;
 }
 
 // ---------- layout ----------
@@ -218,10 +222,11 @@ export function createArt({ makeCanvas }) {
   const lay = layout();
   function build(theme) {
     const colors = paletteOf(theme);
+    const list = entries(THEMES[theme].props);
     const canvas = makeCanvas(lay.width, lay.height);
     const ctx = canvas.getContext('2d');
     const img = ctx.createImageData(lay.width, lay.height);
-    for (const e of entries()) {
+    for (const e of list) {
       const r = lay.rects[e.key];
       stamp(img.data, lay.width, e, r.x, r.y, colors);
     }
@@ -229,7 +234,7 @@ export function createArt({ makeCanvas }) {
     const hatchCanvas = makeCanvas(16, 16);
     const hctx = hatchCanvas.getContext('2d');
     const himg = hctx.createImageData(16, 16);
-    const he = entries().find((e) => e.key === 'tg_hatch:0');
+    const he = list.find((e) => e.key === 'tg_hatch:0');
     stamp(himg.data, 16, he, 0, 0, colors);
     hctx.putImageData(himg, 0, 0);
     return { theme, canvas, rects: lay.rects, hatch: hatchCanvas, pattern: null, colors };
@@ -245,7 +250,7 @@ export function createArt({ makeCanvas }) {
         buildLog.push({ theme, ms: now() - t0 });
         if (buildLog.length > 32) buildLog.shift();
         cache.set(theme, s);
-        if (cache.size > SHEETS_KEPT) cache.delete(cache.keys().next().value); // about 1.8 MB a sheet
+        if (cache.size > SHEETS_KEPT) cache.delete(cache.keys().next().value); // about 2.6 MB a sheet
       } else if (cache.size > 1) { // most recently used last, so the oldest one goes first
         cache.delete(theme);
         cache.set(theme, s);
@@ -265,7 +270,7 @@ export function createArt({ makeCanvas }) {
     rawPixels(theme) {
       const colors = paletteOf(theme);
       const buf = new Uint8ClampedArray(lay.width * lay.height * 4);
-      for (const e of entries()) {
+      for (const e of entries(THEMES[theme].props)) {
         const r = lay.rects[e.key];
         stamp(buf, lay.width, e, r.x, r.y, colors);
       }

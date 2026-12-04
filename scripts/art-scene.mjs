@@ -25,7 +25,6 @@ const VH = 17;
 const f = generateFloor(floorSeed(seed, 1));
 const wall = (x, y) => (f.tiles[y]?.[x] ?? '#') === '#';
 const prop = (x, y) => f.tiles[y]?.[x] === 'o';
-const kinds = computeKinds(wall, f.width, f.height, f.rooms, prop);
 // the room with the most clutter, then the view centred on it
 const room = [...f.rooms].sort((a, b) => {
   const n = (r) => { let c = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (prop(x, y)) c++; return c + r.w * r.h * 0.02; };
@@ -36,6 +35,7 @@ const vy0 = Math.max(0, Math.min(f.height - VH, Math.round(room.y + room.h / 2 -
 const art = createArt({ makeCanvas: () => { throw new Error('no canvas needed'); } });
 
 function compose(level) {
+  const kinds = computeKinds(wall, f.width, f.height, f.rooms, prop, level); // clutter comes from the theme's set
   const { data: A, width: AW } = art.rawPixels(level);
   const rects = art.layout.rects;
   const W = VW * T;
