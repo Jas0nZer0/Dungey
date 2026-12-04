@@ -523,7 +523,7 @@ test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can pro
   assert.equal(sha('abyss'), '288245b73b1538447e47d88e4bfdc8a3c402f0a1');
 });
 
-test('T4 theme data: forge and abyss draw their own tiles, props and music; only Hell still borrows', () => {
+test('T4 theme data: forge and abyss draw their own tiles, props and music; since T5 no theme borrows', () => {
   for (const id of ['forge', 'abyss']) {
     const t = A.THEMES[id];
     assert.ok(!t.standIn, `${id} has art of its own`);
@@ -534,7 +534,7 @@ test('T4 theme data: forge and abyss draw their own tiles, props and music; only
   }
   assert.equal(A.FLOOR_THEMES[4], 'forge');
   assert.equal(A.FLOOR_THEMES[5], 'abyss');
-  assert.deepEqual(Object.keys(A.THEMES).filter((id) => A.THEMES[id].standIn), ['hell']);
+  assert.deepEqual(Object.keys(A.THEMES).filter((id) => A.THEMES[id].standIn), []);
   assert.equal(A.THEMES.forge.base, 'fantasy');
   assert.equal(A.THEMES.abyss.base, 'gothic');
   // the T4 tokens are invisible in both base sets, so no other theme can show them
@@ -573,6 +573,107 @@ test('T4 props: the forge set leans to forge gear and the abyss set to statues, 
   for (const k of ['statue', 'bones', 'urn', 'tomb']) assert.ok(names('abyss').includes(k), `abyss has ${k}`);
   assert.equal(names('forge').length, 11);
   assert.equal(names('abyss').length, 10);
+});
+
+// ---------- T5: Hell ----------
+
+test('T5 theme data: Hell draws its own tiles, props and music; no theme is a stand-in; its tokens show only in Hell', () => {
+  const t = A.THEMES.hell;
+  assert.ok(!t.standIn, 'hell has art of its own');
+  assert.equal(t.tiles, 'hell');
+  assert.equal(t.props, 'hell');
+  assert.equal(t.music, 'hell');
+  assert.ok(D.TILE_SETS.includes('hell') && D.PROP_SETS.hell);
+  assert.equal(A.FLOOR_THEMES[6], 'hell');
+  assert.equal(t.base, 'gothic');
+  assert.deepEqual(drawnThemes, ['keep', 'sunken', 'crypt', 'caverns', 'forge', 'abyss', 'hell'], 'every theme is held to the drawn-theme tests');
+  for (const k of ['sulf1', 'sulf2', 'sulf3', 'brim1', 'brim2', 'ash']) {
+    for (const set of ['fantasy', 'gothic']) assert.equal(A.PALETTE[set][k].slice(7), '00', `${set}.${k} has alpha 0`);
+    assert.ok(Sheet.paletteOf('hell')[k][3] > 0, `${k} shows in hell`);
+    for (const other of Object.keys(A.THEMES)) if (other !== 'hell') assert.equal(Sheet.paletteOf(other)[k][3], 0, `${k} is hidden in ${other}`);
+  }
+  assert.ok(!Object.keys(t.colors).some((k) => /^(player|hair|skin)/.test(k)), 'hell leaves the player alone');
+});
+
+test('T5: Hell reads apart from Ember Forge: crimson floor, sulphur fire, nothing in the lava-orange band', () => {
+  const hue = ([r, g, b]) => {
+    const mx = Math.max(r, g, b);
+    const d = mx - Math.min(r, g, b);
+    if (!d) return 0;
+    const h = mx === r ? ((g - b) / d) % 6 : (mx === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    return (h * 60 + 360) % 360;
+  };
+  const sat = ([r, g, b]) => { const mx = Math.max(r, g, b); return mx ? (mx - Math.min(r, g, b)) / mx : 0; };
+  const pal = Sheet.paletteOf('hell');
+  const red = (h) => h >= 340 || h <= 10;
+  for (const k of ['fl1', 'fl2', 'fl3', 'fl4', 'fl5', 'fSeam', 'fDark', 'fLite', 'fHi', 'wl3', 'rim3', 'ooze2', 'flame1', 'cloth2']) assert.ok(red(hue(pal[k])), `hell ${k} is crimson (hue ${hue(pal[k]).toFixed(0)})`);
+  for (const k of ['flame2', 'flame3', 'torch', 'glow2', 'sulf2', 'sulf3', 'cap2', 'ebolt2', 'hazard']) { const h = hue(pal[k]); assert.ok(h >= 42 && h <= 62, `hell ${k} is sulphur yellow (hue ${h.toFixed(0)})`); }
+  // Ember Forge's lava, flame and glow are orange; no saturated Hell floor, wall, fire or glow colour sits in that band
+  const forge = Sheet.paletteOf('forge');
+  for (const k of ['lava2', 'flame2', 'glow2', 'torch']) { const h = hue(forge[k]); assert.ok(h >= 12 && h < 40, `forge ${k} is lava orange (hue ${h.toFixed(0)})`); }
+  const env = /^(fl\d|fSeam|fDark|fLite|fHi|wl\d|gw\d|rim|flame|torch|glow|sulf|brim|cap|ooze|hazard|ebolt|magic)/; // floor, walls, fire and glow
+  for (const [k, c] of Object.entries(pal)) if (env.test(k) && c[3] > 0 && sat(c) > 0.5) assert.ok(!(hue(c) >= 12 && hue(c) < 40), `hell ${k} is not lava orange (hue ${hue(c).toFixed(0)})`);
+});
+
+test('T5 own patterns: the hell floor, decal and wall-face grids differ from every other set; sulphur, brimstone, ash, bone, blood and iron', () => {
+  const sets = Object.fromEntries(D.TILE_SETS.map((t) => [t, D.tileEntries('keep', t)]));
+  const grid = (e) => JSON.stringify(e.layers);
+  for (const key of ['floor0', 'floor9', 'floorD3', 'floorD12', 'wallFace0_0', 'wallFace2_0', 'wallFace3_1', 'wallFace4_2']) {
+    for (const b of D.TILE_SETS) if (b !== 'hell') assert.notEqual(grid(sets.hell[key]), grid(sets[b][key]), `hell/${b} ${key}`);
+  }
+  const tokensOf = (prefix) => { const used = new Set(); for (const [key, e] of Object.entries(sets.hell)) { if (!key.startsWith(prefix)) continue; for (const l of e.layers) for (const ch of l.join('')) if (ch !== '.') used.add(e.legend[ch]); } return used; };
+  for (const k of ['sulf1', 'sulf2', 'sulf3', 'brim1', 'brim2', 'ash', 'bone1', 'bone2', 'bone3', 'blood', 'blood2', 'iron2', 'iron3']) assert.ok(tokensOf('floor').has(k), `hell floor uses ${k}`);
+  for (const k of ['iron1', 'iron2', 'iron3', 'sulf2', 'sulf3', 'bone2', 'blood', 'torch']) assert.ok(tokensOf('wallFace').has(k), `hell walls show ${k}`);
+  // sulphur glows in a few of the plain floor's cracks, not only in decals, and only in a few
+  let glow = 0;
+  for (let c = 0; c < D.FLOOR_CELLS ** 2; c++) for (const ch of sets.hell[`floor${c}`].layers[1].join('')) if (sets.hell.floor0.legend[ch] === 'sulf2') glow++;
+  assert.ok(glow > 0 && glow < 64 * 64 * 0.01, `a few sulphur cracks (${glow} px in the 64x64 pattern)`);
+  assert.deepEqual(Object.keys(sets.hell), Object.keys(sets.classic), 'hell fills the same keys');
+});
+
+test('T5 props: chains, spikes and bone, hellfire, blood pits; 11 kinds, 3 wooden, 7 animated', () => {
+  const info = D.propSetInfo('hell');
+  const names = info.map((k) => k.name);
+  for (const k of ['brazier', 'chains', 'bloodpit', 'vent', 'spikes', 'bones', 'totem', 'gibbet', 'rack', 'stakes', 'pyre']) assert.ok(names.includes(k), `hell has ${k}`);
+  assert.equal(names.length, 11);
+  assert.deepEqual(info.filter((k) => k.wood).map((k) => k.name), ['rack', 'stakes', 'pyre']);
+  assert.equal(info.filter((k) => k.anim).length, 7);
+  assert.ok(info.filter((k) => k.row).length >= 2, 'the rack and the stakes join up in rows');
+});
+
+test('T5 readability: the Hell floor is calm and every enemy stands off it at least as well as on the Keep', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  const stats = (id) => {
+    const px = art.rawPixels(id);
+    const pix = (key) => { const r = art.layout.rects[key]; const o = []; for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + y) * px.width + r.x + x) * 4; if (px.data[i + 3] === 255) o.push([px.data[i], px.data[i + 1], px.data[i + 2]]); } return o; };
+    let all = [];
+    for (let c = 0; c < D.FLOOR_CELLS ** 2; c++) all = all.concat(pix(`tile:floor${c}`));
+    const L = all.map(lum);
+    const m = L.reduce((a, b) => a + b) / L.length;
+    const spread = Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length);
+    const fp = pix('tile:floor5');
+    const floorRgb = [0, 1, 2].map((k) => fp.reduce((s, c) => s + c[k], 0) / fp.length);
+    const ink = Sheet.paletteOf(id).ink;
+    const dist = Object.fromEntries([...Object.keys(ENEMIES), 'boss'].map((t) => {
+      const p = pix(`${t}:walk0`).filter((c) => !(c[0] === ink[0] && c[1] === ink[1] && c[2] === ink[2]));
+      return [t, p.reduce((s, c) => s + Math.hypot(c[0] - floorRgb[0], c[1] - floorRgb[1], c[2] - floorRgb[2]), 0) / p.length];
+    }));
+    return { spread, dist };
+  };
+  const hell = stats('hell');
+  const forge = stats('forge');
+  const keep = stats('keep');
+  assert.ok(hell.spread <= forge.spread, `hell floor luminance spread ${hell.spread.toFixed(1)} (forge ${forge.spread.toFixed(1)})`);
+  const bar = Math.min(...Object.values(keep.dist));
+  for (const [t, d] of Object.entries(hell.dist)) assert.ok(d >= bar, `hell ${t}: mean RGB distance from the floor ${d.toFixed(0)} (keep's least ${bar.toFixed(0)})`);
+});
+
+test('T5: the Hell sheet is pinned (SHA-1); the six earlier pins above still hold', async () => {
+  const { createHash } = await import('node:crypto');
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
+  assert.equal(sha('hell'), '748e5d90885b6329f5aa71a5e053026d1e9c1a72');
 });
 
 // ---------- placeholders ----------

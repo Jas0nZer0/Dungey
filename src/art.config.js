@@ -87,6 +87,9 @@ export const PALETTE = {
     // and The Abyss (the void glowing through gaps and cracks). Only those themes set them.
     lava1: '#00000000', lava2: '#00000000', lava3: '#00000000', soot: '#00000000', slag1: '#00000000', slag2: '#00000000',
     void1: '#00000000', void2: '#00000000', void3: '#00000000',
+    // T5 theme-only tokens, alpha 00 in both base sets: Hell (sulphur fire in the brimstone cracks, sulphur
+    // crust, scorch). Only Hell sets them.
+    sulf1: '#00000000', sulf2: '#00000000', sulf3: '#00000000', brim1: '#00000000', brim2: '#00000000', ash: '#00000000',
     // ----- walls -----
     wl1: '#2e1e26', wl2: '#6e4a3e', wl3: '#9c704c', wl4: '#c49464', wl5: '#e6c08a', // face fill
     fw1: '#3a2628', fw2: '#7e563e', fw3: '#c8996a', // fantasy bricks: mortar, shade, light
@@ -157,6 +160,7 @@ export const PALETTE = {
     gcap1: '#00000000', gcap2: '#00000000', gstem: '#00000000', spore: '#00000000', root1: '#00000000', root2: '#00000000',
     lava1: '#00000000', lava2: '#00000000', lava3: '#00000000', soot: '#00000000', slag1: '#00000000', slag2: '#00000000',
     void1: '#00000000', void2: '#00000000', void3: '#00000000',
+    sulf1: '#00000000', sulf2: '#00000000', sulf3: '#00000000', brim1: '#00000000', brim2: '#00000000', ash: '#00000000',
     wl1: '#0a0810', wl2: '#2a2642', wl3: '#443e60', wl4: '#5e5882', wl5: '#857ea6',
     fw1: '#3a262800', fw2: '#7e563e00', fw3: '#c8996a00',
     gw1: '#0c0a14ff', gw2: '#2c2844ff', gw3: '#7a74a2ff',
@@ -228,7 +232,7 @@ export const ANIM = {
 // `vignette` is the dark edge strength (0 to 1, 0 off) in `vignetteColor` (r, g, b); `music` names a
 // variant in src/audio.js; `props` names the theme's clutter set in src/art/props.js (PROP_SETS); `tiles` names
 // its floor, decal and wall-face set in src/art/data.js (TILE_SETS; 'classic' when unset, as Keep and Crypt). A
-// theme marked `standIn` has no art or music of its own yet and borrows its base (T4 and T5 in MILESTONES.md).
+// theme marked `standIn` has no art or music of its own and borrows its base; since T5 no theme is one.
 export const THEMES = {
   keep: { name: 'KEEP', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep' },
   sunken: {
@@ -388,7 +392,56 @@ export const THEMES = {
       bossB3: '#62032c',
     },
   },
-  hell: { name: 'HELL', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
+  hell: {
+    name: 'HELL', base: 'gothic', tiles: 'hell', props: 'hell', music: 'hell', vignette: 0.5, vignetteColor: [18, 2, 4],
+    colors: {
+      // T5 Hell: crimson and black with sulphur-yellow fire. Cracked crimson brimstone plates with black
+      // cracks (a few glow dim sulphur), blood-black rock walls with an iron spike band; chains, spikes and
+      // bone. Blood red, bone and sulphur, never the Forge's lava orange: flame is crimson under a sulphur
+      // core, liquid is blood, cap is the sulphur glow, leaf is ash.
+      ink: '#060204',
+      fl1: '#2e0608', fl2: '#480a10', fl3: '#781820', fl4: '#842028', fl5: '#922a2e',
+      fSeam: '#360a0e', fDark: '#6c141c', fLite: '#842026', fHi: '#902a2c',
+      sulf1: '#b0900c60', sulf2: '#9a7418', sulf3: '#e0c050', brim1: '#7a6a1ccc', brim2: '#a8962ecc', ash: '#0a0304a0',
+      crack: '#050102f0', blood: '#3a0208d8', blood2: '#9a0c1cd0', skull: '#d8ccb0', web: '#d8ccb040', pebble: '#3a0e12',
+      bone1: '#6a5a4c', bone2: '#b8a68a', bone3: '#f0e2c4',
+      wl1: '#060203', wl2: '#140506', wl3: '#1e0708', wl4: '#2e0c0c', wl5: '#4a1816',
+      gw1: '#080203', gw2: '#160506', gw3: '#3a1210',
+      top1: '#080203', top2: '#0e0405', top3: '#180708',
+      rim1: '#4a0c10', rim2: '#8a1a1c', rim3: '#d0402e',
+      torch: '#f0c828', torch2: '#fff8c0',
+      wood1: '#120808', wood2: '#2e1612', wood3: '#4a2a20', wood4: '#6a4030',
+      stone1: '#100606', stone2: '#2a1212', stone3: '#482424', stone4: '#6e3e3a',
+      iron1: '#0e0a0c', iron2: '#2e2628', iron3: '#605458',
+      gold1: '#4a3010', gold2: '#9a7020', gold3: '#e8c860',
+      cloth1: '#2a0408', cloth2: '#6a0a14', cloth3: '#a01a24',
+      flame1: '#a8140e', flame2: '#f0c420', flame3: '#fffac0',
+      ooze1: '#2e0206', ooze2: '#7a0a14', ooze3: '#d83a44', // blood
+      cap1: '#6a5008', cap2: '#c8a418', cap3: '#fff07a', // the sulphur glow
+      leaf1: '#1a1010', leaf2: '#3a2a24', leaf3: '#6a584a', // ash and cinder
+      magic1: '#7a0a1a', magic2: '#e0283a', magic3: '#ffb0a0',
+      // enemy shots, telegraphs and the stairs glow sulphur: red would sink into the crimson floor
+      ebolt1: '#a87808', ebolt2: '#ffd030', ebolt3: '#fffbe0',
+      hazard: '#ffcc30', hazard2: '#fff0a0', rune: '#ffd860',
+      stair1: '#040102', stair2: '#140606', stair3: '#260c0c', stair4: '#3e1414', stairLock: '#8a6a5a',
+      glow1: '#a88010', glow2: '#f0d040', glow3: '#fffbe0',
+      mapBg: '#0a0204c4', mapFloor: '#8a3a3a', mapWall: '#2a0a0c', mapProp: '#6a4a20',
+      sclera1: '#c8b890', sclera2: '#fff4d0', iris1: '#8a6a08', iris2: '#ffd83a',
+      // creatures: own ramps chosen to stand off the crimson floor, none of them red (never the player)
+      chaser1: '#3a2008', chaser2: '#7a5010', chaser3: '#c89a18', chaser4: '#f0d040', chaser5: '#fff8b0',
+      chaserB1: '#1a1214', chaserB2: '#4a3a3c', chaserB3: '#8a7a7a',
+      shooter1: '#1e0a2e', shooter2: '#4a1a6a', shooter3: '#8a3ab0', shooter4: '#c070e8', shooter5: '#f0c8ff',
+      shooterB1: '#0a2a2a', shooterB2: '#1a6a62', shooterB3: '#5ac8b0',
+      swarmer1: '#2a2628', swarmer2: '#5a5458', swarmer3: '#9a9298', swarmer4: '#d0c8cc', swarmer5: '#fffaf8',
+      swarmerB1: '#140c0e', swarmerB2: '#c8a040', swarmerB3: '#fff0c0a8',
+      tank1: '#2a1a10', tank2: '#5a3a24', tank3: '#9a7050', tank4: '#c8a07a', tank5: '#f0dcc0',
+      tankB1: '#141018', tankB2: '#3e3640', tankB3: '#8a8090',
+      summoner1: '#06202a', summoner2: '#0a4a5a', summoner3: '#1890a0', summoner4: '#50d0d8', summoner5: '#c8fcff',
+      summonerB1: '#1a0a2a', summonerB2: '#e0c020', summonerB3: '#fff8c0',
+      boss1: '#1a0e08', boss2: '#3e2614', boss3: '#7a5630', boss4: '#b88c56', boss5: '#f4dca0',
+      bossB1: '#2a0408', bossB2: '#6a0a14', bossB3: '#b01a26',
+    },
+  },
 };
 // The player, the player's shots and the reticle look the same on every floor, so the one thing you
 // steer never changes: they are always drawn in this theme's colours (src/art/sheet.js, PLAYER_KEYS).

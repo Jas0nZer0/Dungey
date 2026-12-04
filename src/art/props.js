@@ -1803,6 +1803,264 @@ const K_A_COFFIN = {
   },
 };
 
+// ---------- T5: Hell ----------
+// Hell colours: stone is blood-black rock, iron is blackened, wood is charred, bone is warm, flame is
+// crimson round a sulphur-yellow core, ooze is blood, cap is the sulphur glow, cloth is blood red, leaf is ash.
+const H_PIT = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '.....oooooo.....',
+  '...oo433332oo...',
+  '..o43zzzzzz21o..',
+  '.o43zZZZZZZz21o.',
+  '.o3zZZxZZZZZz1o.',
+  'o43zZZZZZZxZz21o',
+  'o32zZZZZZZZZz21o',
+  '.o2zzZZZZZZzz1o.',
+  '.o21zzzzzzzz11o.',
+  '..o2211111111o..',
+  '...oo111111oo...',
+  '.....oooooo.....',
+];
+const H_VENT = [
+  '................',
+  '................',
+  '.......F........',
+  '......FyF.......',
+  '......fyFf......',
+  '.....ofFyfo.....',
+  '.....oKhhKo.....',
+  '....o4kKKk3o....',
+  '....o43kk32o....',
+  '...o433kK321o...',
+  '...o4332k221o...',
+  '..o43322k2211o..',
+  '..o4332222211o..',
+  '.o43322222111o..',
+  '.o322221111111o.',
+  '..oooooooooooo..',
+];
+const H_SPIKES = [
+  '................',
+  '................',
+  '................',
+  '....o.......o...',
+  '...oJo..o..oJo..',
+  '...oJo.oJo.oJo..',
+  '..ojJIooJo.oJIo.',
+  '..oJJIoJJIooJIo.',
+  '..oJIIoJJIoJJIo.',
+  '.ojJIIoJIIoJIIo.',
+  '.oJIIioJIIoJIiio',
+  '.oIIiioIIiiIiiio',
+  'o43221111111112o',
+  'o32221111111111o',
+  '.oooooooooooooo.',
+  '................',
+];
+const H_BONES = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '......ooo.......',
+  '.....oVVVo......',
+  '....oVoVoVo.....',
+  '...ooVVVVVoo.o..',
+  '..oVvoouoooVVvo.',
+  '.oVvvVVvvo.ovo..',
+  'oVvoovvVVvVVvoo.',
+  'ovo.oVVvvvvuuVvo',
+  '.oovVvuuuvVVvuo.',
+  '..oooooooooooo..',
+  '................',
+];
+const H_TOTEM = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '....ooo.ooo.....',
+  '...oVVVoVVVo....',
+  '...oVoVoVoVo....',
+  '...oVVvoVVvo....',
+  '....ouo.ouo.....',
+  '.....oVVVo......',
+  '....oVoVoVo.....',
+  '....oVVVVvo.....',
+  '.....ovuvo......',
+  '......otq.......',
+  '......otq.......',
+  '......otq.......',
+  '......otq.......',
+  '.....oTtqo......',
+  '....oo1111o.....',
+  '....oooooo......',
+];
+const H_RACK = [
+  '................',
+  '................',
+  '................',
+  '................',
+  'oooooooooooooooo',
+  'TTTTTTToTTTTTTTT',
+  'tttttttottttttTt',
+  'TtttrttoTttrtttt',
+  'tttttttotttttrtt',
+  'rrrrrrrorrrrrrrr',
+  'oooooooooooooooo',
+  'qrrrqrrrqrrrqrrr',
+  'oooooooooooooooo',
+  '..otqo....otqo..',
+  '..otqo....otqo..',
+  '..oqqo....oqqo..',
+  '..oooo....oooo..',
+];
+const H_STAKES = [
+  '................',
+  '.o...o...o...o..',
+  'oTo.oTo.oTo.oTo.',
+  'oTo.oTo.oTo.oTo.',
+  'oTovoTovoTovoTov',
+  'oTtooTtooTtooTto',
+  'oTtooTtooTtooTto',
+  'oTtooTtooTtooTto',
+  'oTovoTovoTovoTov',
+  'otroortoootrooto',
+  'otroortoootrooto',
+  'otroortoootrooto',
+  'oqroorqooqroorqo',
+  'oqqooqqooqqooqqo',
+  'oooooooooooooooo',
+  '................',
+];
+const H_PYRE = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '........F.......',
+  '.....F.FyF......',
+  '....FyFyyF.F....',
+  '....fyyyyyFyF...',
+  '...ofFyyyyyFfo..',
+  '..oTTofFFFfoTTo.',
+  '.oTttTToooTTtrro',
+  'oTtrrqTTTTTtrqo.',
+  '.otrrqoTtttooo..',
+  'oTTTTTTTTTTTTTTo',
+  'ottttrrrtrrrrrqo',
+  '.oooooooooooooo.',
+];
+
+const K_H_BRAZIER = base('brazier', {
+  name: 'brazier', anim: 'fire',
+  variant(g, v) {
+    if (v === 1) block(g, 9, 15, ['ooo', 'oVo']); // a skull at its foot
+    if (v === 2) swap(g, { I: 'K', j: 'h', i: 'k' }, 7, 9); // the bowl glowing sulphur
+    if (v === 3) for (let y = 11; y <= 15; y++) if (g[y][7] === 'j' || g[y][7] === 'I') g[y][7] = 'd'; // blood down the stem
+  },
+  frame(g, f) { fire(g, f, 0, 6); },
+});
+const K_H_CHAINS = {
+  name: 'chains', rows: S_CHAINS, decals: [], anim: 'hanging',
+  variant(g, v) {
+    if (v === 1) block(g, 8, 11, ['oj.o', 'ojjo', '.oo.', '....']); // a meat hook
+    if (v === 2) block(g, 5, 11, ['oVVVo.', 'oVoVo.', '.ovo..', '......']); // a skull hung by the jaw
+    if (v === 3) block(g, 4, 11, ['.ojjo.', 'oj..jo', '.ojjo.', '......']); // a shackle
+    swap(g, { T: 't', r: 'q' }, 2, 3); // the beam is charred
+  },
+  frame(g, f) { hangSwing(g, f, 5, 14); },
+};
+const K_H_PIT = {
+  name: 'bloodpit', rows: H_PIT, free: true, anim: 'liquid', decals: [],
+  variant(g, v) {
+    if (v === 1) block(g, 9, 9, ['oVo', 'ovo']); // a skull afloat
+    if (v === 2) { put(g, 1, 5, 'oVvo'); put(g, 12, 13, 'oVo'); } // bones on the rim
+    if (v === 3) { put(g, 5, 7, 'ooo'); put(g, 6, 8, 'ojo'); put(g, 7, 9, 'o'); } // a chain sinking into it
+  },
+  frame(g, f) { bubbles(g, f, [[5, 8], [9, 10], [11, 8], [7, 11], [4, 10]], 'x', 'z', ['Z']); },
+};
+const K_H_VENT = {
+  name: 'vent', rows: H_VENT, free: true, anim: 'fire',
+  decals: ['................', '................', '................', '................', '................', '................', '................', '................', '................', '................', '.....c..........', '......c.........', '................', '..........c.....', '................', '................'],
+  variant(g, v) {
+    if (v === 1) { put(g, 2, 14, 'oVo'); put(g, 11, 14, 'ovo'); } // bones at its foot
+    if (v === 2) { put(g, 4, 11, 'h'); put(g, 11, 12, 'K'); put(g, 3, 13, 'K'); } // crust spilled down the sides
+    if (v === 3) swap(g, { 4: '3', 3: '2' }, 7, 14); // an older, darker cone
+  },
+  frame(g, f) { fire(g, f, 0, 5); motes(g, f, [[5, 2], [9, 1]], 'e'); },
+};
+const K_H_SPIKES = {
+  name: 'spikes', rows: H_SPIKES, free: true,
+  decals: ['................', '................', '................', '................', '................', '................', '................', '........b.......', '........d.......', '................', '................', '................', '................', '................', '................', '................'],
+  variant(g, v) {
+    if (v === 1) block(g, 6, 1, ['.ooo.', 'oVVVo', 'oVoVo', '.ovo.']); // a skull spitted on the middle spike
+    if (v === 2) for (const [x, y] of [[4, 4], [4, 5], [12, 4], [12, 5], [12, 6]]) g[y][x] = 'd'; // bloodied tips
+    if (v === 3) swap(g, { J: 'V', j: 'v', I: 'v', i: 'u' }, 0, 11); // spikes of bone
+  },
+};
+const K_H_BONES = {
+  name: 'bones', rows: H_BONES, free: true, decals: [],
+  variant(g, v) {
+    if (v === 1) block(g, 10, 5, ['.ooo.', 'oVVVo', 'oVoVo', '.ovo.']); // a second skull
+    if (v === 2) block(g, 1, 6, ['.o..', 'oj..', 'oIo.', '.oj.']); // a broken blade in the pile
+    if (v === 3) { put(g, 3, 13, 'dd'); put(g, 9, 12, 'bdd'); } // fresh blood on them
+  },
+};
+const K_H_TOTEM = {
+  name: 'totem', rows: H_TOTEM, free: true, anim: 'fire', decals: [],
+  variant(g, v) {
+    if (v === 1) { put(g, 11, 15, 'oVo'); put(g, 11, 16, 'ovo'); } // a skull dropped at its foot
+    if (v === 2) swap(g, { V: 'v', v: 'u' }, 9, 12); // the lower skull older and darker
+    if (v === 3) { put(g, 6, 9, '.ooo.'); put(g, 9, 6, 'Kh'); } // the lower skull gone; sulphur in an eye
+  },
+  frame(g, f) { candle(g, 3, 1, f); candle(g, 8, 1, (f + 2) % 4); },
+};
+const K_H_CAGE = {
+  name: 'gibbet', rows: CAGE, decals: [], anim: 'hanging',
+  variant(g, v) {
+    if (v === 1) swap(g, { v: 'h', V: 'K' }, 8, 13, 6, 14); // sulphur glowing in it
+    if (v === 2) { put(g, 9, 9, 'vVv'); put(g, 9, 10, '.V.'); put(g, 10, 12, 'vvv'); } // a skeleton
+    if (v === 3) { put(g, 10, 13, 'd'); put(g, 12, 13, 'b'); put(g, 9, 11, 'dd'); } // blood in the floor of it
+  },
+  frame(g, f) {
+    const d = [0, 1, 0, -1][f];
+    shiftRows(g, 6, 13, d);
+    for (let y = 6; y <= 13; y++) for (let x = 0; x < 4; x++) g[y][x] = CAGE[y][x];
+    for (let y = 6; y <= 13; y++) if (d > 0 && g[y][4] !== '.') g[y][4] = '.';
+  },
+};
+const K_H_RACK = {
+  name: 'rack', rows: H_RACK, wood: true, row: true, decals: [],
+  variant(g, v) {
+    if (v === 1) { put(g, 3, 6, 'ojjo'); put(g, 10, 6, 'ojjo'); put(g, 4, 7, 'jIIIIIj'); } // shackles and a chain
+    if (v === 2) { put(g, 4, 6, 'dd'); put(g, 5, 7, 'bdd'); put(g, 9, 8, 'd'); put(g, 6, 11, 'd'); } // blood soaked in
+    if (v === 3) { put(g, 3, 5, 'oVVo'); put(g, 4, 6, 'ovvvvvvvo'); put(g, 5, 7, 'V.V.V'); } // a skeleton laid on it
+  },
+};
+const K_H_STAKES = {
+  name: 'stakes', rows: H_STAKES, wood: true, row: true, decals: [],
+  variant(g, v) {
+    if (v === 1) block(g, 4, 0, ['.ooo', 'oVVV', 'oVoV', '.ovo']); // a skull on a stake
+    if (v === 2) for (const [x, y] of [[5, 2], [5, 3], [9, 2], [9, 3], [9, 4]]) g[y][x] = 'd'; // bloodied points
+    if (v === 3) { put(g, 8, 1, '...'); put(g, 8, 2, '...'); put(g, 8, 3, '.o.'); put(g, 8, 4, 'oTo'); } // one stake broken short
+  },
+};
+const K_H_PYRE = {
+  name: 'pyre', rows: H_PYRE, wood: true, free: true, anim: 'fire', decals: [],
+  variant(g, v) {
+    if (v === 1) block(g, 11, 6, ['.oo', 'oVo', 'ovo']); // a skull in the flames
+    if (v === 2) { put(g, 0, 13, 'oVo'); put(g, 13, 13, 'ovo'); } // bones in the ash
+    if (v === 3) swap(g, { T: 't', t: 'r', r: 'q' }, 10, 15); // burnt down to char
+  },
+  frame(g, f) { fire(g, f, 0, 9); },
+};
+
 // Each set in the order of its slots (a tile's kind is its slot). Themes name a set in THEMES.
 export const PROP_SETS = {
   keep: [K_BARREL, K_BOOKS, K_TABLE, K_WARDROBE, K_RACK, K_BRAZIER, K_CAULDRON, K_MUSHROOMS, K_FERN, K_BANNER, K_RUBBLE],
@@ -1811,6 +2069,7 @@ export const PROP_SETS = {
   caverns: [K_C_CAPS, K_C_PUFF, K_C_GEODE, K_C_CART, K_C_ROOTS, K_C_POOL, K_C_STALAG, K_C_LOG, K_C_MOSS, K_C_HEAP],
   forge: [K_F_ANVIL, K_F_BELLOWS, K_F_BRAZIER, K_F_RACK, K_F_QUENCH, K_F_CRUCIBLE, K_F_INGOTS, K_F_SLAG, K_F_CHAINS, K_F_GRIND, K_F_ORE],
   abyss: [K_A_STATUE, K_A_BONES, K_A_URN, K_A_TOMB, K_A_PILLAR, K_A_POOL, K_A_CANDLES, K_A_CAGE, K_A_TREE, K_A_COFFIN],
+  hell: [K_H_BRAZIER, K_H_CHAINS, K_H_PIT, K_H_VENT, K_H_SPIKES, K_H_BONES, K_H_TOTEM, K_H_CAGE, K_H_RACK, K_H_STAKES, K_H_PYRE],
 };
 export const PROP_SET_IDS = Object.keys(PROP_SETS);
 

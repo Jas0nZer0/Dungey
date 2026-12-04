@@ -127,7 +127,7 @@ const pixelsOf = (px, key) => {
 };
 
 test('T2 sprites: 4 variants per kind differ on screen in every drawn theme; animated kinds move, still kinds do not', () => {
-  assert.deepEqual(DRAWN, ['keep', 'sunken', 'crypt', 'caverns', 'forge', 'abyss']);
+  assert.deepEqual(DRAWN, ['keep', 'sunken', 'crypt', 'caverns', 'forge', 'abyss', 'hell']);
   for (const theme of DRAWN) {
     const px = art.rawPixels(theme);
     const info = D.propSetInfo(A.THEMES[theme].props);

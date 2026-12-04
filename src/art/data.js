@@ -26,7 +26,7 @@
 //             a red glow through the eye tokens. Keep and Crypt use this `classic` tile set; T3
 //             gave Sunken Halls and Fungal Caverns their own floor, decal and wall-face grids
 //             (TILE_SETS, near tileEntries), which fill the same atlas keys; T4 did the same for
-//             Ember Forge and The Abyss.
+//             Ember Forge and The Abyss, and T5 for Hell.
 //
 // Grid characters: '.' is transparent. Each grid names its legend (character -> palette token).
 import { SPRITE_SIZE, ANIM } from '../art.config.js';
@@ -1053,7 +1053,7 @@ function stairOpen(k) {
 // Keep and Crypt share the `classic` set above (two stoneworks over one fill, picked by alpha). The
 // T3 themes draw their own floor pattern, decals and wall faces; the wall tops are shared and take the
 // theme's top* and rim* colours. Every set fills the same atlas keys, so the sheet layout never changes.
-export const TILE_SETS = ['classic', 'sunken', 'caverns', 'forge', 'abyss'];
+export const TILE_SETS = ['classic', 'sunken', 'caverns', 'forge', 'abyss', 'hell'];
 const T3_FLOOR_LEGEND = {
   ...FLOOR_LEGEND,
   P: 'pud1', Q: 'pud2', a: 'alg1', A: 'alg2', w: 'drp', n: 'brn1', N: 'brn2',
@@ -1765,6 +1765,178 @@ function t4FaceTile(set, v, mask) {
 }
 const t4Floor = (set) => (t3Macro[set] ??= set === 'forge' ? forgeFloor() : abyssFloor());
 
+// ---------- T5 tile set: Hell ----------
+// Built like the T3 and T4 sets. Hell: cracked crimson brimstone plates with black cracks, a few of them
+// glowing dim sulphur; blood pools, sulphur crust, scorch, bone, chains and blood runes as decals. Wall
+// faces are blood-black rock with an iron spike band; shackles, a hellfire cradle and a skull on a spike
+// by a sulphur rift. The floor is kept calm (low contrast inside a plate) so the creatures read on it.
+const T5_FLOOR_LEGEND = {
+  ...FLOOR_LEGEND,
+  e: 'sulf1', E: 'sulf2', F: 'sulf3', u: 'brim1', U: 'brim2', a: 'ash',
+  n: 'bone1', N: 'bone2', O: 'bone3', i: 'iron1', j: 'iron2', J: 'iron3',
+};
+const T5_WALL_LEGEND = {
+  ...WALL_LEGEND,
+  a: 'sulf1', e: 'sulf2', l: 'sulf3', n: 'ash', p: 'brim1', s: 'brim2',
+  L: 'bone1', N: 'bone2', O: 'bone3', T: 'wood3', U: 'wood2',
+};
+
+// Hell: big irregular brimstone plates (a jittered 4x4 Voronoi) split by 1 px black cracks; the pixel
+// under or right of a crack is lit, some plates sit a shade darker, a few carry a short hairline crack.
+// About one joint in twenty has opened onto sulphur fire: a dim yellow core that seldom flares, with a
+// faint glow on the stone beside it.
+function hellFloor() {
+  const rnd = lcg(6661);
+  const N = 4;
+  const step = MACRO / N;
+  const pts = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push([i * step + step * (0.2 + rnd() * 0.6), j * step + step * (0.2 + rnd() * 0.6), rnd()]);
+  const { id, at } = voronoi(pts);
+  const open = new Set();
+  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) if (rnd() < 0.05) open.add(a * 64 + b);
+  const joint = (a, b) => open.has(Math.min(a, b) * 64 + Math.max(a, b));
+  const fire = (x, y) => { const k = at(x, y); const r = at(x + 1, y); const d = at(x, y + 1); return (k !== r && joint(k, r)) || (k !== d && joint(k, d)); };
+  const seam = (x, y) => at(x, y) !== at(x + 1, y) || at(x, y) !== at(x, y + 1);
+  const glow = wrapNoise(rnd, 16); // only part of an open joint glows
+  const g = blank(MACRO, MACRO);
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const k = id[y][x];
+      let c = '.';
+      if (seam(x, y)) c = fire(x, y) && glow(x, y) > 0.45 ? (glow(x, y) > 0.7 ? 'F' : 'E') : 's';
+      else if (seam(x - 1, y) || seam(x, y - 1)) c = 'l';
+      else if (pts[k][2] < 0.3) c = 'd';
+      g[y][x] = c;
+    }
+  }
+  for (let k = 0; k < pts.length; k++) { // short hairline cracks across a few plates
+    if (pts[k][2] < 0.8) continue;
+    let x = Math.floor(pts[k][0]) - 3;
+    let y = Math.floor(pts[k][1]) - 2;
+    for (let i = 0; i < 6; i++, x++) {
+      const xx = (x + MACRO) % MACRO;
+      const yy = (y + MACRO) % MACRO;
+      if (id[yy][xx] === k && (g[yy][xx] === '.' || g[yy][xx] === 'd')) g[yy][xx] = 's';
+      if (rnd() < 0.5) y += rnd() < 0.5 ? 1 : -1;
+    }
+  }
+  const out = g.map((r) => r.slice());
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      if (g[y][x] === 'E' || g[y][x] === 'F') continue;
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => 'EF'.includes(g[(y + dy + MACRO) % MACRO][(x + dx + MACRO) % MACRO]));
+      if (near && rnd() < 0.2) out[y][x] = 'e';
+    }
+  }
+  return out;
+}
+
+const T5_DECALS = {
+  pool: ['.rr.', 'rRRr', 'rRrr', '.rr.'],
+  pool2: ['.rrr.', 'rRRRr', '.rRr.', '..r..'],
+  drips: ['r..', '.R.', 'r.r'],
+  crust: ['.uU.', 'uUUu', '.uu.'],
+  crust2: ['u.U', '.Uu', 'uE.'],
+  scorch: ['.aa.', 'aaaa', 'aaa.', '.a..'],
+  scorch2: ['aa...', 'aaaa.', '.aaaa', '..aa.'],
+  bone: ['n..', 'NNO', '..n'],
+  bones: ['O...n', '.NNN.', 'n...O'],
+  skull: ['.NNO.', 'NKNKO', 'nNNNN', '.n.n.'],
+  chain: ['Jj....', 'j.J...', '.Jj.J.', '...jJj', '....J.'],
+  rune: ['.rrr.', 'r.R.r', 'rRRRr', 'r.R.r', '.rrr.'],
+};
+const T5_FLOOR_DECOR = [
+  [['pool', 2, 9], ['crust', 10, 3]], [['scorch', 9, 4], ['bone', 3, 11]], [['crust2', 5, 10], ['drips', 11, 2]],
+  [['chain', 9, 9], ['scorch2', 2, 2]], [['bones', 4, 3], ['pool2', 10, 10]], [['crust', 11, 2], ['scorch', 3, 8]],
+  [['rune', 3, 5], ['bone', 11, 11]], [['scorch2', 2, 11], ['crust2', 10, 5]], [['skull', 6, 4], ['drips', 11, 11]],
+  [['pool2', 10, 9], ['crust', 3, 3]], [['chain', 2, 2], ['bones', 9, 11]], [['scorch', 4, 9], ['pool', 10, 3]],
+  [['crust2', 10, 6], ['scorch2', 3, 3]], [['drips', 2, 2], ['skull', 10, 10]], [['bone', 9, 11], ['crust', 3, 3]],
+  [['scorch', 6, 10], ['rune', 10, 2]],
+];
+const t5Placed = (list) => { const g = blank(16, 16); for (const [name, x, y] of list) paint(g, T5_DECALS[name], x, y); return toRows(g); };
+
+// Hell wall face: rough blood-black rock in two courses under a lit coping, a riveted iron band near the
+// foot with two big spikes rising from it, a shadow under the band and a dark plinth.
+function hellFace(seed) {
+  const rnd = lcg(seed);
+  const g = blank(16, 16, 'b');
+  for (let x = 0; x < 16; x++) { g[0][x] = rnd() < 0.85 ? 'D' : 'C'; g[1][x] = 'C'; g[14][x] = 'B'; g[15][x] = 'A'; }
+  const st = blank(16, 16);
+  for (const [y0, y1, off] of [[2, 5, 0], [6, 9, 4]]) {
+    for (let b = -1; b < 3; b++) {
+      const x0 = b * 7 + off + Math.floor(rnd() * 2);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x < x0 + 7; x++) {
+          if (x < 0 || x > 15) continue;
+          if (y === y1 || x === x0 + 6) st[y][x] = '4';
+          else if (y === y0 || x === x0) st[y][x] = '6';
+          else if (y === y1 - 1 && rnd() < 0.6) st[y][x] = '5';
+        }
+      }
+    }
+  }
+  const ex = blank(16, 16);
+  const sx = Math.floor(rnd() * 8);
+  for (let x = 0; x < 16; x++) { ex[11][x] = (x + sx) % 5 === 2 ? 'J' : 'j'; ex[12][x] = 'h'; ex[13][x] = 'x'; } // the iron band, riveted
+  const SPIKE = ['..J..', '..J..', '..Jj.', '.JJj.', '.JJjh', 'hJJjh']; // lit from the top left
+  for (const x0 of [sx, sx + 8]) for (let y = 0; y < SPIKE.length; y++) for (let i = 0; i < 5; i++) if (SPIKE[y][i] !== '.') ex[5 + y][(x0 + i) % 16] = SPIKE[y][i];
+  if (rnd() < 0.5) { const x = (sx + 2 + 8 * Math.floor(rnd() * 2)) % 16; ex[6][x] = 'r'; ex[7][x] = 'R'; } // blood down one spike
+  return [toRows(g), toRows(st), toRows(ex)];
+}
+const pad16 = (rows) => [...rows, ...Array(16 - rows.length).fill('.'.repeat(16))];
+const HELL_FACE_DECOR = [
+  null,
+  null,
+  pad16([ // shackles hung on chains
+    '................',
+    '..h.........h...',
+    '..j.........j...',
+    '..J.........J...',
+    '..j.........j...',
+    '..J.........J...',
+    '..j.........j...',
+    '.hJh.......hJh..',
+    '.j.J.......j.J..',
+    '.hJh.......hJh..',
+  ]),
+  pad16([ // a hellfire cradle: crimson flames round a sulphur core
+    '................',
+    '......F..F......',
+    '.....FfFFfF.....',
+    '.....fFllFf.....',
+    '....hJjjjjJh....',
+    '.....hjjjjh.....',
+    '......hjjh......',
+    '.......jh.......',
+    '.......jh.......',
+    '......hhhh......',
+  ]),
+  pad16([ // a skull on a spike beside a rift glowing sulphur
+    '................',
+    '.....oNNOo......',
+    '....oNoNoOo.....',
+    '....oNNNNNo.....',
+    '.....oLoLo..a...',
+    '.......J....ea..',
+    '.......j...ael..',
+    '.......J....ea..',
+    '.......j...aela.',
+    '.......J....ea..',
+    '.......j.....a..',
+  ]),
+];
+function t5FaceTile(v, mask) {
+  const [base, pat, extra] = hellFace(640 + v * 31);
+  const decor = HELL_FACE_DECOR[v] ?? blank(16, 16).map((r) => r.join(''));
+  const cap = blank(16, 16);
+  for (let y = 0; y < 16; y++) {
+    if (mask & 1) { cap[y][0] = 'o'; cap[y][1] = y < 2 ? 'D' : 'C'; }
+    if (mask & 2) { cap[y][15] = 'o'; cap[y][14] = y < 2 ? 'C' : 'B'; }
+  }
+  return [base, pat, extra, decor, toRows(cap)];
+}
+const t5Floor = () => (t3Macro.hell ??= hellFloor());
+
 const EMPTY_PROP = { rows: Array(PROP_H).fill('.'.repeat(16)), decals: Array(PROP_H).fill('.'.repeat(16)) };
 
 // Tile entries: key -> { legend, layers: [rows, rows...], h? } (layers are composited in order).
@@ -1776,14 +1948,15 @@ export function tileEntries(propSet = 'keep', tileSet = 'classic') {
   const classic = tileSet === 'classic';
   const { f, g } = floorPattern();
   const t4 = tileSet === 'forge' || tileSet === 'abyss';
-  const t3 = classic ? null : (t4 ? t4Floor(tileSet) : t3Floor(tileSet));
-  const fl = classic ? FLOOR_LEGEND : (t4 ? T4_FLOOR_LEGEND : T3_FLOOR_LEGEND);
+  const t5 = tileSet === 'hell';
+  const t3 = classic ? null : (t5 ? t5Floor() : (t4 ? t4Floor(tileSet) : t3Floor(tileSet)));
+  const fl = classic ? FLOOR_LEGEND : (t5 ? T5_FLOOR_LEGEND : (t4 ? T4_FLOOR_LEGEND : T3_FLOOR_LEGEND));
   const fill = blank(16, 16, 'b').map((r) => r.join(''));
   for (let cy = 0; cy < FLOOR_CELLS; cy++) {
     for (let cx = 0; cx < FLOOR_CELLS; cx++) {
       const c = cy * FLOOR_CELLS + cx;
       const layers = classic ? [fill, cellOf(f, cx, cy), cellOf(g, cx, cy)] : [fill, cellOf(t3, cx, cy)];
-      const decor = classic ? placed(FLOOR_DECOR[c]) : (t4 ? t4Placed(T4_FLOOR_DECOR[tileSet][c]) : t3Placed(T3_FLOOR_DECOR[tileSet][c]));
+      const decor = classic ? placed(FLOOR_DECOR[c]) : (t5 ? t5Placed(T5_FLOOR_DECOR[c]) : (t4 ? t4Placed(T4_FLOOR_DECOR[tileSet][c]) : t3Placed(T3_FLOOR_DECOR[tileSet][c])));
       out[`floor${c}`] = { legend: fl, layers };
       out[`floorD${c}`] = { legend: fl, layers: [...layers, decor] };
       for (const side of ['N', 'W', 'NW']) out[`floorShade${side}${c}`] = { legend: fl, layers: [...layers, SHADE[side]] };
@@ -1792,6 +1965,7 @@ export function tileEntries(propSet = 'keep', tileSet = 'classic') {
   for (let v = 0; v < FACE_VARIANTS; v++) {
     for (let mask = 0; mask < 4; mask++) {
       if (classic) out[`wallFace${v}_${mask}`] = { legend: WALL_LEGEND, layers: wallFaceTile(v, mask) };
+      else if (t5) out[`wallFace${v}_${mask}`] = { legend: T5_WALL_LEGEND, layers: t5FaceTile(v, mask) };
       else if (t4) out[`wallFace${v}_${mask}`] = { legend: T4_WALL_LEGEND, layers: t4FaceTile(tileSet, v, mask) };
       else out[`wallFace${v}_${mask}`] = { legend: T3_WALL_LEGEND, layers: t3FaceTile(tileSet, v, mask) };
     }

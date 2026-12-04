@@ -197,6 +197,79 @@ export const MUSIC = {
       }
     },
   },
+  // Hell: D Locrian at 176 bpm, quick and chaotic. Blast beats (kick and snare trading sixteenths), tremolo-
+  // picked saws over a riff that leans on the flat second, tritone stabs (D with G sharp, written Ab), and
+  // random stutters (three picks squeezed into one sixteenth), dropouts, kick runs and falling tom fills.
+  // The randomness comes from this variant's own small RNG (mulberry32 on `rngState`), never the game's,
+  // so the seeded simulation never sees it. `reseed(k)` restarts it (the tests pin the pattern with it);
+  // otherwise it runs on, so no two passes of the four bars sound the same.
+  hell: {
+    bpm: 176,
+    bass: [38, 39, 38, 44], // D2 Eb2 D2 Ab2
+    riff: [[62, 63, 62, 60], [63, 65, 63, 62], [62, 63, 68, 67], [68, 67, 65, 63]], // the tremolo note of each beat
+    stab: [50, 50, 50, 56], // D3 + Ab3 + D4; over the Ab bar, Ab3 + D4 + Ab4
+    rngState: 0x5eed,
+    plan: null,
+    reseed(k) { this.rngState = k >>> 0; this.plan = null; },
+    rand() {
+      let x = (this.rngState = (this.rngState + 0x6d2b79f5) >>> 0);
+      x = Math.imul(x ^ (x >>> 15), x | 1);
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    },
+    // What one bar does: the drum mode, which sixteenths stutter or drop out, an extra stab, a fill at the end.
+    newPlan(bar) {
+      const r = () => this.rand();
+      const roll = r();
+      const mode = roll < 0.55 ? 'blast' : (roll < 0.8 ? 'double' : 'groove');
+      const stutters = [];
+      for (let i = 0; i < 3; i++) if (r() < 0.6) stutters.push(Math.floor(r() * 16));
+      const gaps = [];
+      if (r() < 0.35) { const g0 = 4 + Math.floor(r() * 9); gaps.push(g0, g0 + 1); }
+      const fill = r() < (bar === 3 ? 0.75 : 0.2);
+      const stab = 2 + Math.floor(r() * 12);
+      return { mode, stutters, gaps, fill, stab };
+    },
+    play(n, t, { tone, noise, midi: m, stepDur, bar, s, dest: h }) {
+      if (s === 0 || !this.plan) this.plan = this.newPlan(bar);
+      const P = this.plan;
+      const fill = P.fill && s >= 12;
+      const kick = (tt) => { tone({ type: 'sine', f0: 110, f1: 40, t: tt, dur: 0.09, vol: 0.45, dest: h }); noise({ t: tt, dur: 0.015, vol: 0.1, type: 'lowpass', f0: 3000, dest: h }); };
+      const snare = (tt) => noise({ t: tt, dur: 0.08, vol: 0.2, type: 'bandpass', f0: 1900, q: 0.7, dest: h });
+      if (fill) { // a tom fill in thirty-seconds, falling
+        for (let k = 0; k < 2; k++) {
+          const tt = t + (k * stepDur) / 2;
+          const f0 = 260 - (s - 12) * 40 - k * 20;
+          tone({ type: 'sine', f0, f1: f0 * 0.45, t: tt, dur: 0.09, vol: 0.32, dest: h });
+          noise({ t: tt, dur: 0.04, vol: 0.1, type: 'bandpass', f0: 1400, q: 0.9, dest: h });
+        }
+      } else if (P.mode === 'blast') { // kick and snare trade sixteenths
+        if (s % 2 === 0) kick(t); else snare(t);
+      } else if (P.mode === 'double') { // a kick on every sixteenth, snare on the backbeat
+        kick(t);
+        if (s % 8 === 4) snare(t);
+      } else { // a half beat to breathe: kick on the beat and before it, snare on 3
+        if (s % 4 === 0 || s % 8 === 6) kick(t);
+        if (s === 8) snare(t);
+      }
+      if (s === 0) noise({ t, dur: 0.6, vol: 0.08, type: 'highpass', f0: 5000, dest: h }); // crash
+      if (s % 2 === 0 && !fill) noise({ t, dur: 0.03, vol: 0.035, type: 'highpass', f0: 8000, dest: h });
+      if (!P.gaps.includes(s)) { // tremolo-picked saws, the bass under them
+        const note = this.riff[bar][s >> 2];
+        const picks = P.stutters.includes(s) ? 3 : 1;
+        for (let k = 0; k < picks; k++) {
+          const tt = t + (k * stepDur) / picks;
+          const d = (stepDur / picks) * 0.85;
+          tone({ type: 'sawtooth', f0: m(note), t: tt, dur: d, vol: 0.065, attack: 0.002, detune: -9, dest: h });
+          tone({ type: 'sawtooth', f0: m(note), t: tt, dur: d, vol: 0.065, attack: 0.002, detune: 9, dest: h });
+        }
+        tone({ type: 'square', f0: m(this.bass[bar]), t, dur: stepDur * 0.8, vol: 0.12, attack: 0.002, dest: h });
+      }
+      if (s === 0 || s === 10 || s === P.stab) { // the tritone stab: root, tritone, octave
+        for (const iv of [0, 6, 12]) tone({ type: 'sawtooth', f0: m(this.stab[bar] + iv), t, dur: stepDur * 1.8, vol: 0.055, attack: 0.003, detune: iv === 6 ? 10 : -10, dest: h });
+      }
+    },
+  },
 };
 export const MUSIC_IDS = Object.keys(MUSIC);
 // The music variant a floor theme plays (an unknown theme plays the first variant).
