@@ -100,12 +100,12 @@ test('keyboard: arrows move by position and the web follows, Q and E jump branch
   assert.equal(TREE.find((n) => n.id === ui.focus).branch, 'plunder', 'Q wraps to the last branch');
   press('e', 'e');
   assert.equal(TREE.find((n) => n.id === ui.focus).branch, 'horde');
-  Object.assign(store.data.ranks, { hourglass: 9, bosslair: 1, stairs: 1, floor2: 1, floor3: 1, floor4: 1, floor5: 1 }); // see the whole Depths chain
+  Object.assign(store.data.ranks, { hourglass: 9, bosslair: 1, stairs: 1, floor2: 1, floor3: 1, floor4: 1, floor5: 1, floor6: 1, floor7: 1 }); // see the whole Depths chain
   press('e');
   assert.equal(ui.focus, 'map', 'MAP heads the Depths branch');
   press('ArrowDown');
   assert.equal(ui.focus, 'bosslair');
-  for (let i = 0; i < 6; i++) press('ArrowRight');
+  for (let i = 0; i < 8; i++) press('ArrowRight');
   assert.equal(ui.focus, 'endless', 'right along the Depths chain to the end');
   assert.ok(rectOf('endless').full, 'the web scrolled to keep it in view');
   assert.ok(ui.cam.x > 1000);

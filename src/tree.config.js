@@ -98,7 +98,7 @@ export const TREE = [
   },
 
   // ---------- DEPTHS ----------
-  // Laid out as a snake so the chain to Endless Depths fits four columns.
+  // One long chain from Stairs through Floor 7 to Endless Depths; the web scrolls to follow it.
   {
     id: 'map', name: 'MAP', branch: 'depths', web: [400, -80], live: true,
     costs: [15],
@@ -126,31 +126,43 @@ export const TREE = [
   {
     id: 'floor2', name: 'FLOOR 2', branch: 'depths', web: [840, 30],
     costs: [300], needs: [['stairs', 1]],
-    effect: 'Stairs go down to floor 2. Half dungeon, half crypt.',
-    quips: ['Mind the step. And the skeletons. Mostly the skeletons.'],
+    effect: 'Stairs go down to floor 2: the Sunken Halls.',
+    quips: ['Mind the step. It is wet. Everything down here is wet.'],
   },
   {
     id: 'floor3', name: 'FLOOR 3', branch: 'depths', web: [1070, 30],
     costs: [600], needs: [['floor2', 1]],
-    effect: 'Stairs go down to floor 3. Gothic from here.',
+    effect: 'Stairs go down to floor 3: the Crypt.',
     quips: ['The decor has gone goth. Do not comment on it. It is sensitive.'],
   },
   {
     id: 'floor4', name: 'FLOOR 4', branch: 'depths', web: [1300, 30],
     costs: [900], needs: [['floor3', 1]],
-    effect: 'Stairs go down to floor 4.',
+    effect: 'Stairs go down to floor 4: the Fungal Caverns.',
     quips: ['Population: fewer every time you visit.'],
   },
   {
     id: 'floor5', name: 'FLOOR 5', branch: 'depths', web: [1530, 30],
     costs: [1300], needs: [['floor4', 1]],
-    effect: 'Stairs go down to floor 5.',
+    effect: 'Stairs go down to floor 5: the Ember Forge.',
     quips: ['You are now deeper than anyone who wrote a guidebook. Write one. Make it short.'],
   },
   {
-    id: 'endless', name: 'ENDLESS DEPTHS', branch: 'depths', web: [1760, 30],
-    costs: [2000], needs: [['floor5', 1], ['hourglass', 9]],
-    effect: 'No bottom floor. Each one is harder.',
+    id: 'floor6', name: 'FLOOR 6', branch: 'depths', web: [1760, 30],
+    costs: [1800], needs: [['floor5', 1]],
+    effect: 'Stairs go down to floor 6: the Abyss.',
+    quips: ['You looked into it. It is still making up its mind about you.'],
+  },
+  {
+    id: 'floor7', name: 'FLOOR 7', branch: 'depths', web: [1990, 30],
+    costs: [2400], needs: [['floor6', 1]],
+    effect: 'Stairs go down to floor 7: Hell.',
+    quips: ['The heating bill down here is somebody else\'s problem.'],
+  },
+  {
+    id: 'endless', name: 'ENDLESS DEPTHS', branch: 'depths', web: [2220, 30],
+    costs: [3200], needs: [['floor7', 1], ['hourglass', 9]],
+    effect: 'No bottom floor. Hell goes on, each floor harder.',
     quips: ['There is no bottom. Gravity sends its regards.'],
   },
 

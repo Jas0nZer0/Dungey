@@ -87,23 +87,31 @@ Stairs open when the boss dies.
 *Congratulations. You have found the exit. It goes further in.*
 
 **FLOOR 2** (300, needs Stairs)
-Stairs go down to floor 2. Half dungeon, half crypt.
-*Mind the step. And the skeletons. Mostly the skeletons.*
+Stairs go down to floor 2: the Sunken Halls.
+*Mind the step. It is wet. Everything down here is wet.*
 
 **FLOOR 3** (600, needs Floor 2)
-Stairs go down to floor 3. Gothic from here.
+Stairs go down to floor 3: the Crypt.
 *The decor has gone goth. Do not comment on it. It is sensitive.*
 
 **FLOOR 4** (900, needs Floor 3)
-Stairs go down to floor 4.
+Stairs go down to floor 4: the Fungal Caverns.
 *Population: fewer every time you visit.*
 
 **FLOOR 5** (1300, needs Floor 4)
-Stairs go down to floor 5.
+Stairs go down to floor 5: the Ember Forge.
 *You are now deeper than anyone who wrote a guidebook. Write one. Make it short.*
 
-**ENDLESS DEPTHS** (2000, needs Floor 5 and Hourglass IX)
-No bottom floor. Each one is harder.
+**FLOOR 6** (1800, needs Floor 5)
+Stairs go down to floor 6: the Abyss.
+*You looked into it. It is still making up its mind about you.*
+
+**FLOOR 7** (2400, needs Floor 6)
+Stairs go down to floor 7: Hell.
+*The heating bill down here is somebody else's problem.*
+
+**ENDLESS DEPTHS** (3200, needs Floor 7 and Hourglass IX)
+No bottom floor. Hell goes on, each floor harder.
 *There is no bottom. Gravity sends its regards.*
 Detail: the stairs never stop.
 

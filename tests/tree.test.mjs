@@ -60,7 +60,7 @@ function needOf(text) {
 const design = parseDesign();
 
 test('design: the parser found every node in design/skill-tree.md', () => {
-  assert.equal(design.length, 43); // 42, plus MAP (owner, 0.2.0)
+  assert.equal(design.length, 45); // 42, plus MAP (owner, 0.2.0), plus FLOOR 6 and FLOOR 7 (T1)
   for (const d of design) {
     assert.ok(d.effect, `${d.name}: effect`);
     assert.ok(d.quips.length >= 1, `${d.name}: quip`);
@@ -144,7 +144,7 @@ test('rules: next cost walks the ranks, then null once maxed; ranks clamp', () =
 test('rules: needs with ranks, all-of and any-of, and their labels', () => {
   assert.deepEqual(T.missingNeeds('overtime', { hourglass: 8 }), ['Hourglass IX']);
   assert.deepEqual(T.missingNeeds('overtime', { hourglass: 9 }), []);
-  assert.deepEqual(T.missingNeeds('endless', { hourglass: 3 }), ['Floor 5', 'Hourglass IX']);
+  assert.deepEqual(T.missingNeeds('endless', { hourglass: 3 }), ['Floor 7', 'Hourglass IX']);
   assert.deepEqual(T.missingNeeds('relicfinds', { embercaches: 1 }), ['Awakening']);
   assert.deepEqual(T.missingNeeds('tactician', {}), ['Marksman cards or Guardian cards']);
   assert.deepEqual(T.missingNeeds('tactician', { guardian: 1 }), []);
@@ -294,7 +294,7 @@ test('fog: a fresh save sees the root and one ring of ????; buying reveals the n
   assert.equal(v.bosslair, 'mystery');
   assert.equal(v.swarmers, 'mystery');
   assert.equal(v.tanks, 'hidden');
-  assert.equal(v.endless, 'hidden', 'its own-branch need (Floor 5) decides, not Hourglass');
+  assert.equal(v.endless, 'hidden', 'its own-branch need (Floor 7) decides, not Hourglass');
   assert.equal(v.borrowedtime, 'mystery', 'one step out from Awakening (shown)');
   assert.equal(T.visibility('borrowedtime', {}), 'hidden', 'before the root, Awakening is ???? itself');
   v = vis({ skilltree: 1, hourglass: 3 });
