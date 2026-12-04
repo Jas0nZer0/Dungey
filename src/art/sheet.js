@@ -1,9 +1,9 @@
 // Builds the sprite atlas from the grids in data.js. One canvas holds every tile, sprite and icon
-// for one theme level (a palette lerped between fantasy and gothic), so drawing is one drawImage
+// for one theme (src/art.config.js THEMES), so drawing is one drawImage
 // per thing from a single source. Pure of the DOM except the injected `makeCanvas(w, h)`, so tests
 // pass a fake canvas and Node can build the atlas without a browser.
 import {
-  PALETTE, SCALE, SPRITE_SIZE, THEME, CREATURE_SHADOW,
+  PALETTE, SCALE, SPRITE_SIZE, THEMES, CREATURE_SHADOW,
 } from '../art.config.js';
 import { VIEW_W, VIEW_H } from '../config.js';
 import {
@@ -19,37 +19,24 @@ export function parseColor(hex) {
 
 const baseColors = {};
 for (const [k, v] of Object.entries(PALETTE.base)) baseColors[k] = parseColor(v);
-const fantasyColors = {};
-const gothicColors = {};
-for (const [k, v] of Object.entries(PALETTE.fantasy)) fantasyColors[k] = parseColor(v);
-for (const [k, v] of Object.entries(PALETTE.gothic)) gothicColors[k] = parseColor(v);
-
-// Tokens that exist in one theme only (alpha 0 in the other) carry theme-only stonework and
-// decals. They do not cross-fade over the whole shift: the fantasy-only ones fade out between blend
-// 0.35 and 0.5, then the gothic-only ones fade in between 0.5 and 0.65, so the two sets of
-// stonework never sit on top of each other; for a moment around 6:00 the floor is plain stone.
-const FANTASY_ONLY = new Set(Object.keys(fantasyColors).filter((k) => fantasyColors[k][3] > 0 && gothicColors[k][3] === 0));
-const GOTHIC_ONLY = new Set(Object.keys(fantasyColors).filter((k) => fantasyColors[k][3] === 0 && gothicColors[k][3] > 0));
-export const SWAP = { out: [0.35, 0.5], in: [0.5, 0.65] };
-const ease = (t, [a, b]) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-
-// Every token of the palette at blend t (0 fantasy, 1 gothic). Alpha lerps too.
-export function paletteAt(t) {
-  const out = { ...baseColors };
-  const tOut = ease(t, SWAP.out);
-  const tIn = ease(t, SWAP.in);
-  for (const k of Object.keys(fantasyColors)) {
-    const a = fantasyColors[k];
-    const b = gothicColors[k];
-    let u = t;
-    if (FANTASY_ONLY.has(k)) u = tOut;
-    else if (GOTHIC_ONLY.has(k)) u = tIn;
-    out[k] = [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * u));
-  }
-  return out;
+const setColors = {};
+for (const set of ['fantasy', 'gothic']) {
+  setColors[set] = {};
+  for (const [k, v] of Object.entries(PALETTE[set])) setColors[set][k] = parseColor(v);
 }
 
-export const levelOf = (blend) => Math.max(0, Math.min(THEME.steps, Math.round(blend * THEME.steps)));
+// Every token of a theme: the shared base, its token set, then its own overrides.
+const paletteCache = new Map();
+export function paletteOf(themeId) {
+  let out = paletteCache.get(themeId);
+  if (out) return out;
+  const t = THEMES[themeId];
+  if (!t) throw new Error(`unknown theme ${themeId}`);
+  out = { ...baseColors, ...setColors[t.base] };
+  for (const [k, v] of Object.entries(t.colors ?? {})) out[k] = parseColor(v);
+  paletteCache.set(themeId, out);
+  return out;
+}
 
 // ---------- entries ----------
 // An entry is one rectangle of the atlas: { key, pw, ph, layers: [{ rows, legend, noSil }], flip, silhouette }.
@@ -219,15 +206,18 @@ function vignetteCanvas(makeCanvas, rgb) {
   return canvas;
 }
 
-// The atlas cache. `sheet(level)` builds on first use; only the last few levels stay in memory.
+export const SHEETS_KEPT = 2;
+
+// The atlas cache. `sheet(themeId)` builds on first use; only the current and the last theme stay in
+// memory (a floor change builds the next one while the screen is black).
 export function createArt({ makeCanvas }) {
   const cache = new Map();
-  const buildLog = []; // { level, ms } for each atlas build, newest last, capped (profiling and tests)
+  const buildLog = []; // { theme, ms } for each atlas build, newest last, capped (profiling and tests)
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let statics = null;
   const lay = layout();
-  function build(level) {
-    const colors = paletteAt(level / THEME.steps);
+  function build(theme) {
+    const colors = paletteOf(theme);
     const canvas = makeCanvas(lay.width, lay.height);
     const ctx = canvas.getContext('2d');
     const img = ctx.createImageData(lay.width, lay.height);
@@ -242,32 +232,38 @@ export function createArt({ makeCanvas }) {
     const he = entries().find((e) => e.key === 'tg_hatch:0');
     stamp(himg.data, 16, he, 0, 0, colors);
     hctx.putImageData(himg, 0, 0);
-    return { level, canvas, rects: lay.rects, hatch: hatchCanvas, pattern: null, colors };
+    return { theme, canvas, rects: lay.rects, hatch: hatchCanvas, pattern: null, colors };
   }
   return {
     layout: lay,
     buildLog,
-    sheet(level) {
-      let s = cache.get(level);
+    sheet(theme) {
+      let s = cache.get(theme);
       if (!s) {
         const t0 = now();
-        s = build(level);
-        buildLog.push({ level, ms: now() - t0 });
+        s = build(theme);
+        buildLog.push({ theme, ms: now() - t0 });
         if (buildLog.length > 32) buildLog.shift();
-        cache.set(level, s);
-        if (cache.size > 4) cache.delete(cache.keys().next().value); // 1.6 MB a level; split mode needs 3
+        cache.set(theme, s);
+        if (cache.size > SHEETS_KEPT) cache.delete(cache.keys().next().value); // about 1.8 MB a sheet
+      } else if (cache.size > 1) { // most recently used last, so the oldest one goes first
+        cache.delete(theme);
+        cache.set(theme, s);
       }
       return s;
     },
-    // The full-size edge images, built the first time each is drawn.
-    vignette(kind) {
+    cachedThemes: () => [...cache.keys()],
+    // The full-size edge images, built the first time each is drawn: 'hurt' (red) or a theme's dark
+    // edge in its `vignetteColor`.
+    vignette(kind, rgb = [8, 2, 14]) {
       statics ??= {};
-      statics[kind] ??= vignetteCanvas(makeCanvas, kind === 'hurt' ? [200, 20, 30] : [8, 2, 14]);
-      return statics[kind];
+      const key = kind === 'hurt' ? 'hurt' : `dark:${rgb.join(',')}`;
+      statics[key] ??= vignetteCanvas(makeCanvas, kind === 'hurt' ? [200, 20, 30] : rgb);
+      return statics[key];
     },
-    // Every atlas pixel at a level as RGBA, for the preview script and tests (no canvas needed).
-    rawPixels(level) {
-      const colors = paletteAt(level / THEME.steps);
+    // Every atlas pixel of a theme as RGBA, for the preview script and tests (no canvas needed).
+    rawPixels(theme) {
+      const colors = paletteOf(theme);
       const buf = new Uint8ClampedArray(lay.width * lay.height * 4);
       for (const e of entries()) {
         const r = lay.rects[e.key];

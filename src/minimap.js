@@ -8,8 +8,8 @@
 // the only pointer to them.
 //
 // Drawing: a cache canvas of one pixel per tile holds everything explored. Revealing writes the
-// new pixels and uploads only the changed rectangle; the theme level changing (25 steps over a
-// run) repaints the cache once from `explored`. A frame is then one drawImage of the window around
+// new pixels and uploads only the changed rectangle; the theme changing (at most once a floor)
+// repaints the cache once from `explored`. A frame is then one drawImage of the window around
 // the player, a few small rectangles for markers, and nothing that loops over tiles.
 import { map, mapWidth, mapHeight } from './map.js';
 import { TILE } from './config.js';
@@ -34,8 +34,8 @@ export function createMinimap({ makeCanvas }) {
   let cctx = null;
   let img = null;
   let dirty = null; // { x0, y0, x1, y1 } changed pixels not yet uploaded
-  let level = -1; // theme level the pixels are painted for
-  let pal = null; // { floor, wall, prop, bg, player, enemy, boss } colours for that level
+  let level = -1; // theme the pixels are painted for
+  let pal = null; // { floor, wall, prop, bg, player, enemy, boss } colours for that theme
 
   function allocate() {
     w = mapWidth;
@@ -133,7 +133,7 @@ export function createMinimap({ makeCanvas }) {
       flush();
       return count !== before;
     },
-    // Paint colours for a theme level. `colors` is the sheet's token table ([r, g, b, a] each).
+    // Paint colours for a theme (any key; a new key repaints). `colors` is the sheet's token table ([r, g, b, a] each).
     setColors(lv, colors) {
       if (lv === level && pal) return;
       pal = {

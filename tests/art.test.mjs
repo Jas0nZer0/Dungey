@@ -194,10 +194,16 @@ test('the atlas layout has no overlapping or out-of-bounds rectangles and is sma
   assert.ok(lay.width * lay.height * 4 < 2 * 1024 * 1024);
 });
 
-test('both themes actually differ: the palette distance on floor, wall and creatures is large', () => {
+// Themes with art of their own (not `standIn`) must differ from each other on every pair.
+const drawnThemes = Object.keys(A.THEMES).filter((id) => !A.THEMES[id].standIn);
+test('themes with their own art actually differ: the palette distance on floor, wall, props and creatures is large', () => {
+  assert.ok(drawnThemes.includes('keep') && drawnThemes.includes('crypt'));
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
-  const p0 = art.rawPixels(0);
-  const p1 = art.rawPixels(A.THEME.steps);
+  for (let ia = 0; ia < drawnThemes.length; ia++) for (let ib = ia + 1; ib < drawnThemes.length; ib++) themePair(art, drawnThemes[ia], drawnThemes[ib]);
+});
+function themePair(art, ta, tb) {
+  const p0 = art.rawPixels(ta);
+  const p1 = art.rawPixels(tb);
   const dist = (key) => {
     const r = art.layout.rects[key];
     let sum = 0;
@@ -212,15 +218,15 @@ test('both themes actually differ: the palette distance on floor, wall and creat
     }
     return sum / n;
   };
-  for (const key of ['tile:floor0', 'tile:floor9', 'tile:wallFace0_0', 'tile:wallFace3_1']) assert.ok(dist(key) > 25, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
-  for (const key of ['tile:cover_block', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_mushrooms']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
-  for (const key of ['chaser:walk0', 'player:walk0', 'boss:walk0', 'summoner:walk0']) assert.ok(dist(key) > 15, `${key} differs between themes (mean channel diff ${dist(key).toFixed(1)})`);
-});
+  for (const key of ['tile:floor0', 'tile:floor9', 'tile:wallFace0_0', 'tile:wallFace3_1']) assert.ok(dist(key) > 25, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['tile:cover_block', 'tile:cover_books', 'tile:cover_altar', 'tile:cover_mushrooms']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
+  for (const key of ['chaser:walk0', 'player:walk0', 'boss:walk0', 'summoner:walk0']) assert.ok(dist(key) > 15, `${ta}/${tb}: ${key} differs (mean channel diff ${dist(key).toFixed(1)})`);
+}
 
-test('the five enemies keep distinct hues and stay readable on the gothic floor', () => {
+test('the five enemies keep distinct hues and stay readable on the floor of every theme', () => {
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-  for (const level of [0, 12, A.THEME.steps]) {
+  for (const level of Object.keys(A.THEMES)) {
     const px = art.rawPixels(level);
     const pixels = (key) => {
       const r = art.layout.rects[key];
@@ -233,7 +239,7 @@ test('the five enemies keep distinct hues and stay readable on the gothic floor'
     const floorRgb = [0, 1, 2].map((k) => fp.reduce((s, c) => s + c[k], 0) / fp.length);
     const types = Object.keys(ENEMIES);
     // the body colour of each enemy: mean of its ramp steps 3 and 4 as stored in the palette at this level
-    const pal = Sheet.paletteAt(level / A.THEME.steps);
+    const pal = Sheet.paletteOf(level);
     const body = Object.fromEntries(types.map((t) => [t, [0, 1, 2].map((k) => (pal[`${t}3`][k] + pal[`${t}4`][k]) / 2)]));
     for (const a of types) {
       for (const b of types) {
@@ -253,9 +259,9 @@ test('the five enemies keep distinct hues and stay readable on the gothic floor'
   }
 });
 
-test('walls read as walls in both themes: luminance and texture differ from floor, edges are outlined', () => {
+test('walls read as walls in every theme: luminance and texture differ from floor, edges are outlined', () => {
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
-  for (const level of [0, 12, A.THEME.steps]) {
+  for (const level of Object.keys(A.THEMES)) {
     const px = art.rawPixels(level);
     const tile = (key) => {
       const r = art.layout.rects[key];
@@ -341,44 +347,91 @@ test('tile kinds: a wall cell never draws as floor and a floor cell never draws 
 });
 
 // ---------- the theme rule ----------
-// Cleanup item 1 replaced the time-driven fantasy to gothic blend (four tests: values at 0:00 to 10:00,
-// smoothness in time, palette distance at 6:00 and 8:00, and the override test) because the look no
-// longer reads the run clock. These tests pin the floor rule instead.
+// T1 replaced the fantasy/mix/gothic rule (and before it, cleanup item 1 the time-driven blend) with one
+// named theme per floor. These tests pin the floor table, the theme data and the per-theme atlas cache.
 
-test('theme rule: floor 1 fantasy, floor 2 a mix, floor 3 and deeper gothic', () => {
-  assert.equal(Theme.floorTheme(1), 'fantasy');
-  assert.equal(Theme.floorTheme(2), 'mix');
-  for (const f of [3, 4, 10, 50]) assert.equal(Theme.floorTheme(f), 'gothic', `floor ${f}`);
-  assert.deepEqual([1, 2, 3, 10].map((f) => Theme.floorBlend(f)), [0, 0.5, 1, 1]);
+test('T1 theme rule: floors 1 to 7 wear seven themes in order, every deeper floor stays in Hell', () => {
+  const want = ['keep', 'sunken', 'crypt', 'caverns', 'forge', 'abyss', 'hell'];
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((f) => Theme.floorTheme(f)), want);
+  for (const f of [8, 10, 50, 1000]) assert.equal(Theme.floorTheme(f), 'hell', `floor ${f}`);
+  assert.equal(Theme.floorTheme(0), 'keep', 'a floor below 1 reads as floor 1');
+  assert.equal(Theme.floorTheme(), 'keep');
+  assert.deepEqual(A.FLOOR_THEMES, want);
+  assert.equal(new Set(want).size, want.length, 'no theme repeats');
 });
 
-test('theme rule: the run clock and overtime never change the look', () => {
-  assert.equal(Theme.currentBlend.length <= 1, true, 'currentBlend takes the floor only');
+test('T1 theme rule: the run clock and overtime never change the look (the theme takes the floor only)', () => {
+  assert.equal(Theme.currentTheme.length <= 1, true, 'currentTheme takes the floor only');
+  assert.equal(Theme.floorTheme.length <= 1, true);
   Theme.setThemeMode('auto');
-  assert.equal(Theme.currentBlend(1), 0);
-  assert.equal(Theme.currentBlend(3), 1);
-  assert.equal(Theme.themeSplit(2), true);
-  assert.equal(Theme.themeSplit(1), false);
-  assert.equal(Theme.themeSplit(3), false);
+  assert.equal(Theme.currentTheme(1), 'keep');
+  assert.equal(Theme.currentTheme(3), 'crypt');
+  assert.equal(Theme.currentTheme(9), 'hell');
+  const src = fs.readFileSync(path.join(root, 'src', 'theme.js'), 'utf8');
+  assert.doesNotMatch(src, /import[^;]*(game|director|overtime)\.js/, 'theme.js reads no clock');
 });
 
-test('theme override parsing (?theme=)', () => {
+test('T1 theme override parsing (?theme=): every id, the old fantasy and gothic names, auto and nonsense', () => {
+  for (const id of Object.keys(A.THEMES)) {
+    Theme.setThemeMode(id);
+    assert.equal(Theme.currentTheme(1), id);
+    assert.equal(Theme.currentTheme(9), id);
+  }
   Theme.setThemeMode('gothic');
-  assert.equal(Theme.currentBlend(1), 1);
-  assert.equal(Theme.themeSplit(2), false);
+  assert.equal(Theme.currentTheme(1), 'crypt');
   Theme.setThemeMode('fantasy');
-  assert.equal(Theme.currentBlend(5), 0);
-  Theme.setThemeMode('0.25');
-  assert.equal(Theme.currentBlend(5), 0.25);
-  Theme.setThemeMode('split');
-  assert.equal(Theme.themeSplit(1), true, 'split forces the per-room mix on any floor');
-  assert.equal(Theme.themeSplit(5), true);
-  Theme.setThemeMode('auto');
-  assert.equal(Theme.themeOverride(), null);
-  assert.equal(Theme.currentBlend(2), 0.5);
-  Theme.setThemeMode('nonsense');
-  assert.equal(Theme.themeOverride(), null);
-  Theme.setThemeMode(null);
+  assert.equal(Theme.currentTheme(5), 'keep');
+  for (const off of ['auto', 'nonsense', 'split', '0.25', '', null, undefined, 'constructor', 'toString']) {
+    Theme.setThemeMode(off);
+    assert.equal(Theme.themeOverride(), null, `${off} is no override`);
+  }
+  assert.equal(Theme.currentTheme(2), 'sunken');
+});
+
+test('T1 theme data: every theme resolves every token to a valid colour, overrides only known tokens, and names its music', () => {
+  const tokens = Object.keys(A.PALETTE.fantasy);
+  for (const [id, t] of Object.entries(A.THEMES)) {
+    assert.ok(t.base === 'fantasy' || t.base === 'gothic', `${id}: base`);
+    assert.ok(typeof t.name === 'string' && t.name === t.name.toUpperCase(), `${id}: name`);
+    for (const k of Object.keys(t.colors)) assert.ok(tokens.includes(k), `${id}: ${k} is a palette token`);
+    for (const v of Object.values(t.colors)) assert.match(v, /^#[0-9a-f]{6}([0-9a-f]{2})?$/i);
+    const pal = Sheet.paletteOf(id);
+    for (const k of [...tokens, ...Object.keys(A.PALETTE.base)]) {
+      assert.ok(Array.isArray(pal[k]) && pal[k].length === 4 && pal[k].every((c) => Number.isInteger(c) && c >= 0 && c <= 255), `${id}: ${k}`);
+    }
+    assert.ok(t.vignette >= 0 && t.vignette <= 1 && t.vignetteColor.length === 3, `${id}: vignette`);
+    assert.equal(typeof t.music, 'string', `${id}: music`);
+  }
+  for (const id of A.FLOOR_THEMES) assert.ok(id in A.THEMES, `${id} in the floor table is a theme`);
+  for (const id of Object.values(A.THEME_ALIASES)) assert.ok(id in A.THEMES);
+});
+
+test('T1: Keep and Crypt are exactly the fantasy and gothic token sets, so floors 1 and 3 look as before', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  for (const [id, set] of [['keep', 'fantasy'], ['crypt', 'gothic']]) {
+    assert.deepEqual(A.THEMES[id].colors, {}, `${id} overrides nothing`);
+    assert.equal(A.THEMES[id].base, set);
+    const pal = Sheet.paletteOf(id);
+    for (const [k, v] of Object.entries(A.PALETTE[set])) assert.deepEqual(pal[k], Sheet.parseColor(v), `${id}: ${k}`);
+    assert.equal(art.rawPixels(id).data.length, art.layout.width * art.layout.height * 4);
+  }
+  assert.equal(A.THEMES.keep.vignette, 0, 'floor 1 has no dark edge, as before');
+  assert.equal(A.THEMES.crypt.vignette, 0.55, 'floor 3 keeps the 0.55 dark edge');
+});
+
+test('T1 atlas cache: one sheet per theme, built once, at most two kept, most recently used kept', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const a = art.sheet('keep');
+  assert.equal(art.sheet('keep'), a, 'a second call reuses the sheet');
+  art.sheet('sunken');
+  art.sheet('keep'); // keep is now the most recent
+  art.sheet('crypt'); // evicts sunken, not keep
+  assert.deepEqual(art.cachedThemes().sort(), ['crypt', 'keep']);
+  assert.equal(art.sheet('keep'), a);
+  assert.deepEqual(art.buildLog.map((b) => b.theme), ['keep', 'sunken', 'crypt']);
+  assert.ok(art.cachedThemes().length <= Sheet.SHEETS_KEPT);
+  for (const id of Object.keys(A.THEMES)) assert.equal(art.sheet(id).rects, art.layout.rects, `${id} shares the one layout`);
+  assert.throws(() => art.sheet('no-such-theme'));
 });
 
 // ---------- placeholders ----------

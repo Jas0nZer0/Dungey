@@ -11,10 +11,9 @@ export const SCALE = 2; // screen pixels per native art pixel
 export const TILE_PX = TILE; // 32; a tile is 16x16 native pixels at SCALE 2
 
 // ---------- palette ----------
-// Colours are '#rrggbb' or '#rrggbbaa'. BASE is shared by both themes and never shifts. FANTASY and
-// GOTHIC define the same token names; the game draws with a blend of the two (see THEME), which
-// lerps every token, alpha included. A decal or pattern that exists only in one theme has alpha 00
-// in the other, so it fades in and out instead of popping.
+// Colours are '#rrggbb' or '#rrggbbaa'. BASE is shared by every theme. FANTASY and GOTHIC define the
+// same token names and are the two complete sets a theme starts from (see THEMES). A decal or
+// pattern that belongs to one set only has alpha 00 in the other, so it does not draw there.
 //
 // Ramps run 1 (darkest) to 5 (highlight) and shift hue as they go: shadows lean toward blue and
 // purple, lights toward yellow (fantasy, warm torchlight) or toward pale lavender (gothic, cold
@@ -209,18 +208,27 @@ export const ANIM = {
   puff: { frames: 6, time: 0.36 }, // death puff effect, seconds
 };
 
-// ---------- theme per floor ----------
-// The look depends on the floor only (src/theme.js): floor 1 fantasy, floor 2 a 50/50 mix where each
-// room is fantasy or gothic (src/roomstyle.js), floor 3 and deeper gothic. The run clock and overtime
-// never change it. The atlas is built at two levels only (0 and `steps`), so a mix floor holds two
-// full tile sets at once; a `?theme=<number>` override uses one in-between level.
-export const THEME = {
-  mixFrom: 2, // first floor that mixes both styles, room by room (50/50)
-  gothicFrom: 3, // first fully gothic floor; floor 1 is fully fantasy
-  gothicRoomChance: 0.5, // chance a room on a mix floor is gothic (at least one of each is guaranteed)
-  steps: 24, // cached palette levels (0 fantasy .. steps gothic)
-  vignette: 0.55, // gothic vignette strength at blend 1 (0 disables); a mix floor uses blend 0.5
+// ---------- themes ----------
+// Every floor has one theme (src/theme.js). A theme names the token set it starts from (`base`:
+// PALETTE.fantasy or PALETTE.gothic, which hold every token) and overrides any token in `colors`.
+// The atlas is built once per theme (src/art/sheet.js); the look never blends between themes and
+// changes only at full black during a floor change. The run clock and overtime never change it.
+// `vignette` is the dark edge strength (0 to 1, 0 off) in `vignetteColor` (r, g, b); `music` names a
+// variant in src/audio.js. A theme marked `standIn` has no art or music of its own yet and borrows
+// its base (T3 to T5 in MILESTONES.md draw them).
+export const THEMES = {
+  keep: { name: 'KEEP', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep' },
+  sunken: { name: 'SUNKEN HALLS', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', standIn: true },
+  crypt: { name: 'CRYPT', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt' },
+  caverns: { name: 'FUNGAL CAVERNS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', standIn: true },
+  forge: { name: 'EMBER FORGE', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', standIn: true },
+  abyss: { name: 'THE ABYSS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', standIn: true },
+  hell: { name: 'HELL', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', standIn: true },
 };
+// Floor n wears FLOOR_THEMES[n - 1]; every floor past the end wears the last one (Endless Depths).
+export const FLOOR_THEMES = ['keep', 'sunken', 'crypt', 'caverns', 'forge', 'abyss', 'hell'];
+// Old `?theme=` names, kept so existing links and scripts still work.
+export const THEME_ALIASES = { fantasy: 'keep', gothic: 'crypt' };
 
 // ---------- overtime cue ----------
 // At the 10:00 soft cap a faint red pulse breathes along the screen edge and the music gains a step

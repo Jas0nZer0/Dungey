@@ -1,12 +1,12 @@
 // Writes PNG previews of a real generated floor drawn with the atlas, with every creature,
 // projectile and pickup placed in one room, so the art can be judged in context without a browser.
 // Usage: node scripts/art-scene.mjs <out-dir> [seed] [zoom]
-// Writes <out-dir>/scene-fantasy.png, scene-mid.png and scene-gothic.png. A viewing aid only:
+// Writes <out-dir>/scene-<theme>.png for every theme in THEMES. A viewing aid only:
 // nothing here is an asset or is used by the game.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { png } from './art-preview.mjs';
 import { createArt } from '../src/art/sheet.js';
-import { THEME, SPRITE_SIZE, SCALE } from '../src/art.config.js';
+import { THEMES, SPRITE_SIZE, SCALE } from '../src/art.config.js';
 import { computeKinds, KIND_KEYS, isPropKind } from '../src/tiles.js';
 import { generateFloor } from '../src/floorgen.js';
 import { floorSeed } from '../src/rng.js';
@@ -91,7 +91,8 @@ function compose(level) {
   return { W, H, buf };
 }
 
-for (const [name, level] of [['fantasy', 0], ['mid', Math.round(THEME.steps / 2)], ['gothic', THEME.steps]]) {
+for (const name of Object.keys(THEMES)) {
+  const level = name;
   const { W, H, buf } = compose(level);
   const OW = W * zoom;
   const OH = H * zoom;

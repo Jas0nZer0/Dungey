@@ -1,12 +1,12 @@
-// Synthesised audio: sound effects and a two-theme step sequencer, all WebAudio oscillators and
+// Synthesised audio: sound effects and a step sequencer with one music variant per floor theme, all WebAudio oscillators and
 // noise. No sample files. Browsers only start audio after a user gesture, so nothing is created
 // until unlock() runs from the first key press or click. Every entry point is wrapped so a missing
 // or throwing WebAudio disables sound and never stops the game.
 //
 // Graph: sources -> sfxGain -> masterGain -> compressor -> destination
-//        music layers (fantasy, gothic) -> musicGain -> masterGain
+//        one layer per music variant (MUSIC order) -> musicGain -> masterGain
 // M8's settings screen hooks setMasterVolume, setMusicVolume, setSfxVolume and setMuted.
-import { AUDIO } from './art.config.js';
+import { AUDIO, THEMES } from './art.config.js';
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
@@ -15,22 +15,71 @@ const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
 const STEPS_PER_BAR = 16;
 const BARS = 4;
 const PATTERN_LEN = STEPS_PER_BAR * BARS;
-// Fantasy: D minor, i VII VI VII, a driving dark-fantasy groove: four-on-the-floor kick, snare on 2 and
-// 4, eighth-note saw bass, hats, and short power-chord stabs. No plinky arpeggios.
-const FANTASY = {
-  bass: [38, 36, 34, 36], // D2 C2 Bb1 C2
-  stab: [50, 48, 46, 48], // power chord roots (D3 C3 Bb2 C3), fifth added
-  stabSteps: [0, 3, 6, 10, 12, 14],
-  octaveSteps: [6, 14], // bass jumps an octave here
+// One variant per music id (THEMES[*].music in src/art.config.js). A variant has a tempo, the bass root
+// of each bar (the overtime step reuses it, so it stays in key) and `play(n, t, v)`, which schedules
+// pattern step n (0..PATTERN_LEN-1) at time t. `v` carries tone, noise, midi, the step length, the bar,
+// the step in the bar and the variant's own layer gain (`dest`).
+export const MUSIC = {
+  // Keep: D minor, i VII VI VII, a driving dark-fantasy groove: four-on-the-floor kick, snare on 2 and
+  // 4, eighth-note saw bass, hats, and short power-chord stabs. No plinky arpeggios.
+  keep: {
+    bpm: AUDIO.bpm,
+    bass: [38, 36, 34, 36], // D2 C2 Bb1 C2
+    stab: [50, 48, 46, 48], // power chord roots (D3 C3 Bb2 C3), fifth added
+    stabSteps: [0, 3, 6, 10, 12, 14],
+    octaveSteps: [6, 14], // bass jumps an octave here
+    play(n, t, { tone, noise, midi: m, stepDur, bar, s, dest: f }) {
+      if (s % 4 === 0) { // kick
+        tone({ type: 'sine', f0: 130, f1: 42, t, dur: 0.16, vol: 0.55, dest: f });
+        noise({ t, dur: 0.02, vol: 0.12, type: 'lowpass', f0: 3000, dest: f });
+      }
+      if (s === 4 || s === 12) { // snare
+        noise({ t, dur: 0.16, vol: 0.3, type: 'bandpass', f0: 1900, q: 0.7, dest: f });
+        tone({ type: 'triangle', f0: 210, f1: 110, t, dur: 0.1, vol: 0.2, dest: f });
+      }
+      noise({ t, dur: 0.03, vol: s % 2 === 0 ? 0.05 : 0.025, type: 'highpass', f0: 7000, dest: f }); // hats on every 16th
+      if (s % 2 === 0) { // eighth-note bass
+        const note = this.bass[bar] + (this.octaveSteps.includes(s) ? 12 : 0);
+        tone({ type: 'sawtooth', f0: m(note), t, dur: stepDur * 1.7, vol: 0.2, attack: 0.003, dest: f });
+        tone({ type: 'square', f0: m(note - 12), t, dur: stepDur * 1.7, vol: 0.14, attack: 0.003, dest: f });
+      }
+      if (this.stabSteps.includes(s)) { // power-chord stab
+        for (const iv of [0, 7, 12]) tone({ type: 'sawtooth', f0: m(this.stab[bar] + iv), t, dur: stepDur * 1.6, vol: 0.055, attack: 0.004, detune: iv === 7 ? 6 : -6, dest: f });
+      }
+    },
+  },
+  // Crypt: A harmonic minor, i VI iv V (E major carries the raised seventh), slow pad, drone, a heartbeat
+  // kick, a heavy bass pulse and sparse bells.
+  crypt: {
+    bpm: AUDIO.bpm,
+    bass: [45, 41, 38, 40],
+    chord: [[0, 3, 7], [0, 4, 7], [0, 3, 7], [0, 4, 7]],
+    root: [57, 53, 50, 52],
+    bells: { 0: 81, 10: 80, 16: 77, 26: 76, 32: 74, 42: 77, 48: 80, 58: 81 },
+    play(n, t, { tone, noise, midi: m, stepDur, bar, s, dest: g }) {
+      if (s === 0) { // pad and drone hold the whole bar
+        const bd = stepDur * STEPS_PER_BAR;
+        for (const iv of this.chord[bar]) {
+          tone({ type: 'sawtooth', f0: m(this.root[bar] + iv), t, dur: bd, vol: 0.05, attack: 0.5, dest: g, detune: -7 });
+          tone({ type: 'sawtooth', f0: m(this.root[bar] + iv), t, dur: bd, vol: 0.05, attack: 0.5, dest: g, detune: 7 });
+        }
+        tone({ type: 'sawtooth', f0: m(this.bass[bar]), t, dur: bd, vol: 0.16, attack: 0.3, dest: g });
+      }
+      if (s === 0 || s === 3 || s === 8 || s === 11) tone({ type: 'sine', f0: 78, f1: 38, t, dur: 0.18, vol: s % 8 === 0 ? 0.45 : 0.3, dest: g });
+      if (s === 4 || s === 12) noise({ t, dur: 0.18, vol: 0.2, type: 'bandpass', f0: 1200, q: 0.7, dest: g });
+      if (s % 2 === 0) tone({ type: 'sawtooth', f0: m(this.bass[bar]), t, dur: stepDur * 1.5, vol: 0.12, attack: 0.003, dest: g });
+      if (s % 2 === 1) noise({ t, dur: 0.03, vol: 0.03, type: 'highpass', f0: 6500, dest: g });
+      const b = this.bells[n];
+      if (b) {
+        tone({ type: 'sine', f0: m(b), t, dur: 1.4, vol: 0.12, attack: 0.005, dest: g });
+        tone({ type: 'sine', f0: m(b) * 2.76, t, dur: 0.5, vol: 0.04, attack: 0.005, dest: g });
+      }
+    },
+  },
 };
-// Gothic: A harmonic minor, i VI iv V (E major carries the raised seventh), slow pad, drone, a heartbeat
-// kick, a heavy bass pulse and sparse bells.
-const GOTHIC = {
-  bass: [45, 41, 38, 40],
-  chord: [[0, 3, 7], [0, 4, 7], [0, 3, 7], [0, 4, 7]],
-  root: [57, 53, 50, 52],
-  bells: { 0: 81, 10: 80, 16: 77, 26: 76, 32: 74, 42: 77, 48: 80, 58: 81 },
-};
+export const MUSIC_IDS = Object.keys(MUSIC);
+// The music variant a floor theme plays (an unknown theme plays the first variant).
+export const musicOf = (themeId) => (Object.prototype.hasOwnProperty.call(MUSIC, THEMES[themeId]?.music ?? '') ? THEMES[themeId].music : MUSIC_IDS[0]);
 
 export function createAudio({
   AudioContextCtor = globalThis.AudioContext ?? globalThis.webkitAudioContext,
@@ -48,14 +97,13 @@ export function createAudio({
     paused: false,
     hidden: false, // tab in the background: the context is suspended
     intensity: 0, // overtime music step 0..1
-    blend: 0, // theme blend 0 fantasy .. 1 gothic, set by setThemeBlend
+    variant: MUSIC_IDS[0], // the music variant playing (an id in MUSIC), set through setTheme
   };
   let ctx = null;
   let masterG = null;
   let musicG = null;
   let sfxG = null;
-  let fantasyG = null;
-  let gothicG = null;
+  let layers = {}; // music id -> its layer gain
   let noiseBuf = null;
   let timer = null;
   let nextTime = 0;
@@ -63,7 +111,7 @@ export function createAudio({
   let voiceEnds = [];
   let live = 0; // one-shot nodes created and not yet ended (tests read it through api.liveNodes())
   const lastPlayed = {};
-  const stepDur = 60 / AUDIO.bpm / 4;
+  const stepDurOf = (id) => 60 / MUSIC[id].bpm / 4; // a sixteenth at the variant's tempo
 
   // resume() can reject (no gesture yet) and older Safari returns undefined: never let either surface.
   function resumeContext() {
@@ -93,8 +141,7 @@ export function createAudio({
     ramp(masterG.gain, state.muted ? 0 : state.master);
     ramp(musicG.gain, state.paused ? AUDIO.pauseDuck : state.music, state.paused ? 0.03 : 0.12);
     ramp(sfxG.gain, state.sfx);
-    ramp(fantasyG.gain, 1 - state.blend, 0.5);
-    ramp(gothicG.gain, state.blend, 0.5);
+    for (const id of MUSIC_IDS) ramp(layers[id].gain, id === state.variant ? 1 : 0, 0.5);
   }
 
   // ---------- graph ----------
@@ -103,11 +150,10 @@ export function createAudio({
     masterG = ctx.createGain();
     musicG = ctx.createGain();
     sfxG = ctx.createGain();
-    fantasyG = ctx.createGain();
-    gothicG = ctx.createGain();
+    layers = {};
+    for (const id of MUSIC_IDS) layers[id] = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
-    fantasyG.connect(musicG);
-    gothicG.connect(musicG);
+    for (const id of MUSIC_IDS) layers[id].connect(musicG);
     musicG.connect(masterG);
     sfxG.connect(masterG);
     masterG.connect(comp);
@@ -121,8 +167,7 @@ export function createAudio({
     masterG.gain.value = state.muted ? 0 : state.master;
     musicG.gain.value = state.music;
     sfxG.gain.value = state.sfx;
-    fantasyG.gain.value = 1 - state.blend;
-    gothicG.gain.value = state.blend;
+    for (const id of MUSIC_IDS) layers[id].gain.value = id === state.variant ? 1 : 0;
   }
 
   // ---------- voices ----------
@@ -215,54 +260,16 @@ export function createAudio({
   };
 
   // ---------- music ----------
+  // Only the current variant schedules notes; on a switch the old layer's last notes fade with its gain.
   function scheduleStep(n, t) {
     const bar = Math.floor(n / STEPS_PER_BAR) % BARS;
     const s = n % STEPS_PER_BAR;
-    const floor = AUDIO.musicLayerFloor;
-    if (1 - state.blend > floor) { // fantasy
-      const F = FANTASY;
-      const f = fantasyG;
-      if (s % 4 === 0) { // kick
-        tone({ type: 'sine', f0: 130, f1: 42, t, dur: 0.16, vol: 0.55, dest: f });
-        noise({ t, dur: 0.02, vol: 0.12, type: 'lowpass', f0: 3000, dest: f });
-      }
-      if (s === 4 || s === 12) { // snare
-        noise({ t, dur: 0.16, vol: 0.3, type: 'bandpass', f0: 1900, q: 0.7, dest: f });
-        tone({ type: 'triangle', f0: 210, f1: 110, t, dur: 0.1, vol: 0.2, dest: f });
-      }
-      noise({ t, dur: 0.03, vol: s % 2 === 0 ? 0.05 : 0.025, type: 'highpass', f0: 7000, dest: f }); // hats on every 16th
-      if (s % 2 === 0) { // eighth-note bass
-        const note = F.bass[bar] + (F.octaveSteps.includes(s) ? 12 : 0);
-        tone({ type: 'sawtooth', f0: midi(note), t, dur: stepDur * 1.7, vol: 0.2, attack: 0.003, dest: f });
-        tone({ type: 'square', f0: midi(note - 12), t, dur: stepDur * 1.7, vol: 0.14, attack: 0.003, dest: f });
-      }
-      if (F.stabSteps.includes(s)) { // power-chord stab
-        for (const iv of [0, 7, 12]) tone({ type: 'sawtooth', f0: midi(F.stab[bar] + iv), t, dur: stepDur * 1.6, vol: 0.055, attack: 0.004, detune: iv === 7 ? 6 : -6, dest: f });
-      }
-    }
-    if (state.blend > floor) { // gothic
-      const G = GOTHIC;
-      if (s === 0) { // pad and drone hold the whole bar
-        const bd = stepDur * STEPS_PER_BAR;
-        for (const iv of G.chord[bar]) {
-          tone({ type: 'sawtooth', f0: midi(G.root[bar] + iv), t, dur: bd, vol: 0.05, attack: 0.5, dest: gothicG, detune: -7 });
-          tone({ type: 'sawtooth', f0: midi(G.root[bar] + iv), t, dur: bd, vol: 0.05, attack: 0.5, dest: gothicG, detune: 7 });
-        }
-        tone({ type: 'sawtooth', f0: midi(G.bass[bar]), t, dur: bd, vol: 0.16, attack: 0.3, dest: gothicG });
-      }
-      if (s === 0 || s === 3 || s === 8 || s === 11) tone({ type: 'sine', f0: 78, f1: 38, t, dur: 0.18, vol: s % 8 === 0 ? 0.45 : 0.3, dest: gothicG });
-      if (s === 4 || s === 12) noise({ t, dur: 0.18, vol: 0.2, type: 'bandpass', f0: 1200, q: 0.7, dest: gothicG });
-      if (s % 2 === 0) tone({ type: 'sawtooth', f0: midi(G.bass[bar]), t, dur: stepDur * 1.5, vol: 0.12, attack: 0.003, dest: gothicG });
-      if (s % 2 === 1) noise({ t, dur: 0.03, vol: 0.03, type: 'highpass', f0: 6500, dest: gothicG });
-      const b = G.bells[n];
-      if (b) {
-        tone({ type: 'sine', f0: midi(b), t, dur: 1.4, vol: 0.12, attack: 0.005, dest: gothicG });
-        tone({ type: 'sine', f0: midi(b) * 2.76, t, dur: 0.5, vol: 0.04, attack: 0.005, dest: gothicG });
-      }
-    }
+    const V = MUSIC[state.variant];
+    const stepDur = stepDurOf(state.variant);
+    V.play(n, t, { tone, noise, midi, stepDur, bar, s, dest: layers[state.variant] });
     if (state.intensity > 0) { // overtime step: stays inside the floor's key (it reuses the bass root) and its layer gains
       const I = state.intensity;
-      const root = state.blend > 0.5 ? GOTHIC.bass[bar] : FANTASY.bass[bar];
+      const root = V.bass[bar];
       if (s % 4 === 2) tone({ type: 'sine', f0: 120, f1: 45, t, dur: 0.12, vol: 0.4 * I, dest: musicG });
       noise({ t, dur: 0.03, vol: 0.06 * I, type: 'highpass', f0: 8000, dest: musicG });
       if (s === 0) tone({ type: 'triangle', f0: midi(root - 12), t, dur: stepDur * STEPS_PER_BAR, vol: 0.2 * I, attack: 0.4, dest: musicG });
@@ -275,7 +282,7 @@ export function createAudio({
     if (nextTime < now) nextTime = now + 0.05; // after a stall, do not replay the backlog
     while (nextTime < now + 0.25) {
       scheduleStep(step, nextTime);
-      nextTime += stepDur;
+      nextTime += stepDurOf(state.variant);
       step = (step + 1) % PATTERN_LEN;
     }
   }
@@ -345,15 +352,16 @@ export function createAudio({
       if (state.paused) stopTimer();
       else if (state.unlocked) startTimer();
     }),
-    // 0 fantasy .. 1 gothic: crossfades the two music layers.
-    setThemeBlend: guard((b) => {
-      const v = clamp01(b);
-      if (Math.abs(v - state.blend) < 0.01 && v !== 0 && v !== 1) return;
-      state.blend = v;
+    // The floor's theme id (src/art.config.js THEMES): switches to its music variant with a short
+    // crossfade. Called every frame; it does nothing while the variant stays the same.
+    setTheme: guard((themeId) => {
+      const id = musicOf(themeId);
+      if (id === state.variant) return;
+      state.variant = id;
       applyGains();
     }),
-    // 0..1: the overtime step. Adds an off-beat kick, hats and a low drone on top of the current layers;
-    // 0 plays nothing extra. It never changes which theme layers play.
+    // 0..1: the overtime step. Adds an off-beat kick, hats and a low drone on top of the current variant;
+    // 0 plays nothing extra. It never changes which variant plays.
     setIntensity: guard((v) => { state.intensity = clamp01(v); }),
     liveNodes: () => live, // one-shot nodes still connected (a leak check: it must fall back to near 0)
     tick: guard(tick), // the timer calls this; tests call it to drive the clock by hand

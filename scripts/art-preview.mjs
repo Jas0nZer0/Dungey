@@ -1,12 +1,12 @@
 // Writes PNG previews of the generated atlas so a human (or Claude) can look at the art.
 // Usage: node scripts/art-preview.mjs <out-dir> [zoom]
-// Writes <out-dir>/atlas-fantasy.png and atlas-gothic.png (theme levels 0 and max). Nothing in
+// Writes <out-dir>/atlas-<theme>.png for every theme in THEMES (src/art.config.js). Nothing in
 // assets/ is produced by this script: it is a viewing aid, not an asset source.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { createArt } from '../src/art/sheet.js';
-import { THEME } from '../src/art.config.js';
+import { THEMES } from '../src/art.config.js';
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -30,9 +30,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const zoom = Number(zoomArg ?? 2);
   mkdirSync(outDir, { recursive: true });
   const art = createArt({ makeCanvas: () => { throw new Error('no canvas needed'); } });
-  for (const [name, level] of [['fantasy', 0], ['mid', Math.round(THEME.steps / 2)], ['gothic', THEME.steps]]) {
+  for (const name of Object.keys(THEMES)) {
+  const level = name;
     const { data, width, height } = art.rawPixels(level);
-    const bg = name === 'gothic' ? [24, 20, 30] : [90, 100, 110];
+    const bg = THEMES[name].base === 'gothic' ? [24, 20, 30] : [90, 100, 110];
     const W = width * zoom; const H = height * zoom;
     const out = new Uint8ClampedArray(W * H * 4);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {

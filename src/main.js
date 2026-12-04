@@ -17,7 +17,7 @@ import { audio } from './audio.js';
 import { on } from './fx.js';
 import { addShake, updateShake, setShakeScale } from './shake.js';
 import { SHAKE } from './art.config.js';
-import { setThemeMode, currentBlend } from './theme.js';
+import { setThemeMode, currentTheme } from './theme.js';
 import { overtimeCue } from './overtime.js';
 import { store } from './storage.js';
 import { sanctumRects } from './sanctumLayout.js';
@@ -44,7 +44,7 @@ function startRun(seed) {
   console.log(`Dungey run seed ${game.seed} (add ?seed=${game.seed} to the URL to replay these floors)`);
 }
 const params = new URLSearchParams(location.search);
-// ?theme=fantasy|gothic|auto|split (or a number 0 to 1) forces the look; ?shake=0 turns screen shake off
+// ?theme=<id> (keep, sunken, crypt, caverns, forge, abyss, hell; or fantasy and gothic) forces the look; ?shake=0 turns screen shake off
 // (a number scales it). Both are for checking the look quickly; the default is the automatic shift.
 // ?play skips the title screen (for developers and tests). ?seed=N fixes the first run's floors.
 setThemeMode(params.get('theme'));
@@ -146,7 +146,7 @@ startLoop({
     updateShake((now - lastFrame) / 1000);
     lastFrame = now;
     audio.setPaused(isPaused()); // pause silences the music; it resumes where the sequencer left off
-    audio.setThemeBlend(currentBlend(game.floor)); // music follows the floor's look
+    audio.setTheme(currentTheme(game.floor)); // music follows the floor's theme
     audio.setIntensity(overtimeCue(clockTime()).music); // overtime adds a layer, the base theme stays
     render(isPaused());
     if (!firstFrameMarked) { firstFrameMarked = true; mark('first-frame'); }

@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const { createAudio } = await import('../src/audio.js');
-const { AUDIO } = await import('../src/art.config.js');
+const { createAudio, MUSIC, MUSIC_IDS, musicOf } = await import('../src/audio.js');
+const { AUDIO, THEMES } = await import('../src/art.config.js');
 
 function makeFake({ failOn } = {}) {
   const made = { ctx: null, oscillators: [], gains: [], filters: [], sources: [], constructed: 0, timers: [] };
@@ -56,8 +56,11 @@ const make = (opts) => {
   });
   return { audio, made, timers };
 };
-// gain nodes in creation order: master, music, sfx, fantasy layer, gothic layer
-const gains = (made) => ({ master: made.gains[0], music: made.gains[1], sfx: made.gains[2], fantasy: made.gains[3], gothic: made.gains[4] });
+// gain nodes in creation order: master, music, sfx, then one layer per music variant (MUSIC order: keep, crypt, ...)
+const gains = (made) => ({
+  master: made.gains[0], music: made.gains[1], sfx: made.gains[2],
+  ...Object.fromEntries(MUSIC_IDS.map((id, i) => [id, made.gains[3 + i]])),
+});
 const last = (g) => g.gain.targets.at(-1) ?? g.gain.value;
 
 test('nothing is created before the first gesture, and sounds before it are dropped quietly', () => {
@@ -83,9 +86,9 @@ test('the graph has separate master, music and sfx gains, plus one gain per musi
   const { audio, made } = make();
   audio.unlock();
   const g = gains(made);
-  assert.equal(made.gains.length, 5);
+  assert.equal(made.gains.length, 3 + MUSIC_IDS.length);
   assert.ok(g.music.out.includes(g.master) && g.sfx.out.includes(g.master));
-  assert.ok(g.fantasy.out.includes(g.music) && g.gothic.out.includes(g.music));
+  for (const id of MUSIC_IDS) assert.ok(g[id].out.includes(g.music), `${id} layer feeds the music gain`);
   assert.equal(g.master.gain.value, AUDIO.master);
   assert.equal(g.music.gain.value, AUDIO.music);
   assert.equal(g.sfx.gain.value, AUDIO.sfx);
@@ -163,33 +166,61 @@ test('the sequencer schedules ahead in time order and never replays a backlog af
   assert.ok(burst < 80, `a stall schedules a small burst, not ten minutes of music (${burst})`);
 });
 
-test('the theme blend crossfades the two music layers and gates their notes', () => {
-  const a = make();
-  a.audio.unlock();
-  a.audio.setThemeBlend(0);
-  a.made.ctx.currentTime = 0;
-  for (let i = 0; i < 40; i++) { a.made.ctx.currentTime += 0.1; a.audio.tick(); }
-  const g = gains(a.made);
-  const fantasyOnly = a.made.oscillators.filter((o) => o.out?.includes(g.fantasy)).length;
-  const gothicInFantasy = a.made.oscillators.filter((o) => o.out?.includes(g.gothic)).length;
-  // oscillators connect to a per-voice gain, so count through the voice gain's destination
-  const toLayer = (made, layer) => made.gains.filter((v) => v.out?.includes(layer)).length;
-  assert.ok(toLayer(a.made, g.fantasy) > 0);
-  assert.equal(toLayer(a.made, g.gothic), 0, 'no gothic notes at blend 0');
-  void fantasyOnly; void gothicInFantasy;
-  const b = make();
-  b.audio.unlock();
-  b.audio.setThemeBlend(1);
-  b.made.ctx.currentTime = 0;
-  for (let i = 0; i < 40; i++) { b.made.ctx.currentTime += 0.1; b.audio.tick(); }
-  const gb = gains(b.made);
-  assert.ok(toLayer(b.made, gb.gothic) > 0, 'gothic notes at blend 1');
-  assert.equal(toLayer(b.made, gb.fantasy), 0, 'no fantasy notes at blend 1');
-  assert.equal(last(gb.fantasy), 0);
-  assert.equal(last(gb.gothic), 1);
-  b.audio.setThemeBlend(0.5);
-  assert.equal(last(gb.fantasy), 0.5);
-  assert.equal(last(gb.gothic), 0.5);
+// oscillators connect to a per-voice gain, so count notes through the voice gain's destination
+const toLayer = (made, layer) => made.gains.filter((v) => v.out?.includes(layer)).length;
+const play = (x, seconds = 4) => { for (let i = 0; i < seconds * 10; i++) { x.made.ctx.currentTime += 0.1; x.audio.tick(); } };
+
+test('T1: every floor theme plays its own music variant, and only that variant schedules notes', () => {
+  for (const theme of Object.keys(THEMES)) {
+    const x = make();
+    x.audio.unlock();
+    x.audio.setTheme(theme);
+    play(x);
+    const g = gains(x.made);
+    const want = musicOf(theme);
+    assert.equal(want, THEMES[theme].music, `${theme} names a variant that exists`);
+    assert.ok(toLayer(x.made, g[want]) > 0, `${theme}: notes on the ${want} layer`);
+    for (const id of MUSIC_IDS) {
+      if (id !== want) assert.equal(toLayer(x.made, g[id]), 0, `${theme}: no notes on the ${id} layer`);
+      assert.equal(last(g[id]), id === want ? 1 : 0, `${theme}: ${id} layer gain`);
+    }
+  }
+});
+
+test('T1: a theme switch crossfades the layers, and an unknown theme plays the first', () => {
+  const x = make();
+  x.audio.unlock();
+  x.audio.setTheme('keep');
+  play(x, 2);
+  const g = gains(x.made);
+  const before = toLayer(x.made, g.crypt);
+  x.audio.setTheme('crypt');
+  assert.equal(x.audio.state.variant, 'crypt');
+  assert.equal(last(g.keep), 0);
+  assert.equal(last(g.crypt), 1);
+  const keepBefore = toLayer(x.made, g.keep);
+  play(x, 2);
+  assert.ok(toLayer(x.made, g.crypt) > before, 'crypt notes after the switch');
+  assert.equal(toLayer(x.made, g.keep), keepBefore, 'no new keep notes after the switch');
+  x.audio.setTheme('no-such-theme');
+  assert.equal(x.audio.state.variant, MUSIC_IDS[0]);
+  for (const id of MUSIC_IDS) assert.ok(MUSIC[id].bpm > 0 && MUSIC[id].bass.length === 4 && typeof MUSIC[id].play === 'function', id);
+});
+
+test('T1: the overtime step uses the current variant\'s bass root', () => {
+  for (const id of MUSIC_IDS) {
+    const theme = Object.keys(THEMES).find((t) => THEMES[t].music === id);
+    const x = make();
+    x.audio.unlock();
+    x.audio.setTheme(theme);
+    x.audio.setIntensity(1);
+    const freqs = [];
+    const orig = x.made.ctx.createOscillator.bind(x.made.ctx);
+    x.made.ctx.createOscillator = () => { const o = orig(); const set = o.frequency.setValueAtTime.bind(o.frequency); o.frequency.setValueAtTime = (v, t) => { freqs.push(v); set(v, t); }; return o; };
+    play(x, 2);
+    const drone = 440 * 2 ** ((MUSIC[id].bass[0] - 12 - 69) / 12);
+    assert.ok(freqs.some((f) => Math.abs(f - drone) < 1e-6), `${id}: the overtime drone sits on the bar's bass root an octave down`);
+  }
 });
 
 test('sound effects are throttled and capped so a crowd of hits cannot flood the graph', () => {
@@ -228,7 +259,7 @@ test('fail-safe: no WebAudio at all', () => {
   audio.setMasterVolume(0.5);
   audio.setMuted(true);
   audio.setPaused(true);
-  audio.setThemeBlend(1);
+  audio.setTheme('crypt');
   audio.tick();
   assert.equal(audio.toggleMute(), false);
 });
@@ -240,7 +271,7 @@ test('fail-safe: a constructor that throws disables sound and never reaches the 
   try {
     audio.unlock();
     audio.sfx('hit');
-    audio.setThemeBlend(1);
+    audio.setTheme('crypt');
     audio.tick();
   } finally { console.warn = warn; }
   assert.equal(audio.state.failed, true);
@@ -307,16 +338,16 @@ test('XP drop and pickup sounds are loud: well above the hit and shoot sounds', 
 });
 
 test('the music is fast and driving: at least 125 bpm, a kick on every beat, snare on 2 and 4', () => {
-  assert.ok(AUDIO.bpm >= 125, `${AUDIO.bpm} bpm`);
+  assert.ok(MUSIC.keep.bpm >= 125, `${MUSIC.keep.bpm} bpm`);
   const { audio, made } = make();
   audio.unlock();
-  audio.setThemeBlend(0);
+  audio.setTheme('keep');
   made.ctx.currentTime = 0;
   const kicks = [];
   const origCreate = made.ctx.createOscillator.bind(made.ctx);
   made.ctx.createOscillator = () => { const o = origCreate(); const f = o.frequency; const set = f.setValueAtTime.bind(f); f.setValueAtTime = (v, t) => { if (v === 130) kicks.push(t); set(v, t); }; return o; };
   for (let i = 0; i < 60; i++) { made.ctx.currentTime += 0.1; audio.tick(); }
-  const beat = 60 / AUDIO.bpm;
+  const beat = 60 / MUSIC.keep.bpm;
   assert.ok(kicks.length >= 8, `kicks ${kicks.length}`);
   for (let i = 1; i < kicks.length; i++) assert.ok(Math.abs(kicks[i] - kicks[i - 1] - beat) < 1e-6, 'kicks land on every beat');
 });

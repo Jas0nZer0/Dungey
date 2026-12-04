@@ -1,51 +1,36 @@
-// The look of a floor. Pure functions, no DOM, no game import. The look depends on the floor only,
-// never on the run clock: floor 1 is fantasy, floor 2 mixes both styles room by room, floor 3 and
-// deeper are gothic (numbers in THEME, src/art.config.js). Overtime does not change it.
-import { THEME } from './art.config.js';
+// The look of a floor. Pure functions, no DOM, no game import. Each floor wears one named theme
+// (THEMES and FLOOR_THEMES in src/art.config.js): the look depends on the floor only, never on the run
+// clock, and overtime does not change it. Floors past the end of the table wear the last theme.
+import { THEMES, FLOOR_THEMES, THEME_ALIASES } from './art.config.js';
 
-const clamp01 = (v) => Math.max(0, Math.min(1, v));
+export const THEME_IDS = Object.keys(THEMES);
 
-// 'fantasy' | 'mix' | 'gothic' for a 1-based floor number.
-export function floorTheme(floor = 1, cfg = THEME) {
-  if (floor >= cfg.gothicFrom) return 'gothic';
-  if (floor >= cfg.mixFrom) return 'mix';
-  return 'fantasy';
+// Theme id for a 1-based floor number.
+export function floorTheme(floor = 1) {
+  const n = Math.max(1, Math.floor(Number(floor) || 1));
+  return FLOOR_THEMES[Math.min(n, FLOOR_THEMES.length) - 1];
 }
 
-// Blend 0 (fantasy) to 1 (gothic) used for the mood vignette and the music. A mix floor is 0.5, so
-// the music layers both styles at equal strength.
-export function floorBlend(floor = 1, cfg = THEME) {
-  const t = floorTheme(floor, cfg);
-  return t === 'gothic' ? 1 : t === 'mix' ? 0.5 : 0;
+// A theme id from a name or alias, or null when it names no theme.
+export function resolveTheme(name) {
+  if (typeof name !== 'string') return null;
+  const id = THEME_ALIASES[name] ?? name;
+  return Object.prototype.hasOwnProperty.call(THEMES, id) ? id : null;
 }
 
-// Manual override for checking the look: `?theme=fantasy|gothic|split|auto` or a number from 0 to 1
-// (one palette level for the whole floor). null means automatic. 'split' forces the per-room mix
-// on any floor.
+// Manual override for checking the look: `?theme=<id>` (or the old `fantasy` and `gothic`) forces one
+// theme on every floor; `auto`, nothing or an unknown name means automatic.
 let override = null;
-let split = false;
 
 export function setThemeMode(mode) {
-  override = null;
-  split = false;
-  if (mode === undefined || mode === null || mode === '' || mode === 'auto') return;
-  if (mode === 'fantasy') override = 0;
-  else if (mode === 'gothic') override = 1;
-  else if (mode === 'split') split = true;
-  else if (Number.isFinite(Number(mode))) override = clamp01(Number(mode));
+  override = resolveTheme(mode);
 }
 
 export const themeOverride = () => override;
 
-// True when this floor draws two styles side by side (rooms are fantasy or gothic).
-export function themeSplit(floor = 1) {
-  if (override !== null) return false;
-  return split || floorTheme(floor) === 'mix';
+// The theme the renderer, the minimap and the music use for this floor right now.
+export function currentTheme(floor = 1) {
+  return override ?? floorTheme(floor);
 }
 
-// The blend the renderer, the minimap and the music should use for this floor right now.
-export function currentBlend(floor = 1) {
-  if (override !== null) return override;
-  if (split) return 0.5;
-  return floorBlend(floor);
-}
+export const themeInfo = (id) => THEMES[id];

@@ -10,7 +10,6 @@ import { camera } from './camera.js';
 import { fitCanvas, mapToGame } from './viewport.js';
 import { mouse } from './input.js';
 import { game, runSummary, clockTime, bossTimeLeft, fadeLevel, timeLeft } from './game.js';
-import { styleMap } from './roomstyle.js';
 import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { ENEMIES, BOSS } from './enemies.config.js';
@@ -22,13 +21,13 @@ import { SYNERGIES } from './synergies.config.js';
 import { PICK } from './build.config.js';
 import { pickCardRects, cardAt, cardTextRows } from './pickLayout.js';
 import {
-  SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, THEME, FLASH,
+  SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, FLASH,
 } from './art.config.js';
-import { createArt, levelOf } from './art/sheet.js';
+import { createArt } from './art/sheet.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
 import { rasterText, fontScale, measureText, wrapText, FONTS } from './art/font.js';
 import { KIND_KEYS, computeKinds, isPropKind } from './tiles.js';
-import { currentBlend, themeSplit } from './theme.js';
+import { currentTheme, themeInfo } from './theme.js';
 import { shakeOffset } from './shake.js';
 import { createMinimap } from './minimap.js';
 import { ui, context } from './ui.js';
@@ -75,29 +74,9 @@ let S = null;
 let R = null;
 let T = 0; // animation clock: game.time, so a pause freezes every animation
 
-function useLevel(level) {
-  S = getArt().sheet(level);
+function useTheme(theme) {
+  S = getArt().sheet(theme);
   R = S.rects;
-}
-
-// Mix floors draw two passes, one per style, each with its own atlas: `only` is the style being drawn
-// (0 fantasy, 1 gothic) or -1 when the whole world uses one sheet. Tiles and bodies skip themselves
-// when the tile under them wears the other style.
-let only = -1;
-let styles = null;
-let stylesFor = { version: -1, layout: null };
-function refreshStyles() {
-  if (stylesFor.version !== game.mapVersion || stylesFor.layout !== game.layout || !styles || styles.length !== mapWidth * mapHeight) {
-    styles = styleMap(game.layout, mapWidth, mapHeight);
-    stylesFor = { version: game.mapVersion, layout: game.layout };
-  }
-}
-function skipAt(wx, wy) {
-  if (only < 0) return false;
-  const tx = Math.floor(wx / TILE);
-  const ty = Math.floor(wy / TILE);
-  if (tx < 0 || ty < 0 || tx >= mapWidth || ty >= mapHeight) return only !== 0;
-  return styles[ty * mapWidth + tx] !== only;
 }
 
 // Draw atlas entry `key` with its top-left at (x, y), optionally scaled.
@@ -211,19 +190,16 @@ function drawMap() {
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const i = y * mapWidth + x;
-      if (only >= 0 && styles[i] !== only) continue;
       let k = kinds[i];
       if (isPropKind(k)) { propCells.push(i); k = under[i]; }
       const r = R[KIND_KEYS[k]];
       ctx.drawImage(img, r.x, r.y, TILE, TILE, x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
     }
   }
-  const ex = game.layout.exit;
-  if (!ex || only < 0 || styles[ex.ty * mapWidth + ex.tx] === only) drawExit();
+  drawExit();
   // props one row below the view can rise into it
   if (y1 + 1 < mapHeight) for (let x = x0; x <= x1; x++) if (isPropKind(kinds[(y1 + 1) * mapWidth + x])) propCells.push((y1 + 1) * mapWidth + x);
   for (const i of propCells) {
-    if (only >= 0 && styles[i] !== only) continue;
     const r = R[KIND_KEYS[kinds[i]]];
     const x = i % mapWidth;
     const y = (i - x) / mapWidth;
@@ -243,7 +219,6 @@ function drawExit() {
 
 // ---------- player ----------
 function drawPlayer() {
-  if (skipAt(player.x, player.y)) return;
   const sx = Math.round(player.x - camera.x);
   const sy = Math.round(player.y - camera.y);
   const moving = Math.hypot(player.vx, player.vy) > 20;
@@ -359,13 +334,13 @@ function drawEnemies() {
   for (const e of game.enemies) {
     const sx = Math.round(e.x - camera.x);
     const sy = Math.round(e.y - camera.y);
-    if (sx < -260 || sx > VIEW_W + 260 || sy < -260 || sy > VIEW_H + 260 || skipAt(e.x, e.y)) continue;
+    if (sx < -260 || sx > VIEW_W + 260 || sy < -260 || sy > VIEW_H + 260) continue;
     drawTell(e);
   }
   for (const e of game.enemies) {
     const sx = Math.round(e.x - camera.x);
     const sy = Math.round(e.y - camera.y);
-    if (sx < -40 || sx > VIEW_W + 40 || sy < -40 || sy > VIEW_H + 40 || skipAt(e.x, e.y)) continue;
+    if (sx < -40 || sx > VIEW_W + 40 || sy < -40 || sy > VIEW_H + 40) continue;
     const anims = CREATURE_ANIM[e.type];
     const name = e.tell && anims.tell ? 'tell' : 'walk'; // the telegraph pose while an attack winds up
     const f = frameAt(anims[name], e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anims[name].frames);
@@ -380,7 +355,7 @@ function drawEnemies() {
       }
     }
   }
-  for (const fx of game.effects) if (!skipAt(fx.x, fx.y)) drawEffect(fx);
+  for (const fx of game.effects) drawEffect(fx);
 }
 
 function drawEffect(fx) {
@@ -417,7 +392,7 @@ function drawEnemyProjectiles() {
   for (const b of game.enemyProjectiles) {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
-    if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20 || skipAt(b.x, b.y)) continue;
+    if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20) continue;
     blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale((b.r + 2) * 2, 12));
   }
 }
@@ -525,7 +500,7 @@ function drawOrbs() {
     if (o.t < 6 && Math.floor(o.t * 6) % 2 === 0) continue; // blink before it fades
     const x = Math.round(o.x - camera.x);
     const y = Math.round(o.y - camera.y);
-    if (x < -10 || y < -10 || x > VIEW_W + 10 || y > VIEW_H + 10 || skipAt(o.x, o.y)) continue;
+    if (x < -10 || y < -10 || x > VIEW_W + 10 || y > VIEW_H + 10) continue;
     blitC(`${o.xp >= 3 ? 'orbBig' : 'orbSmall'}:${frameAt(ANIM.orb, (o.x + o.y) / 40)}`, x, y);
   }
 }
@@ -539,7 +514,7 @@ function drawProjectiles() {
   for (const b of game.projectiles) {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
-    if (x < -30 || x > VIEW_W + 30 || y < -30 || y > VIEW_H + 30 || skipAt(b.x, b.y)) continue;
+    if (x < -30 || x > VIEW_W + 30 || y < -30 || y > VIEW_H + 30) continue;
     const r = b.r ?? 3;
     const kind = SHOT_KEY.get(b.color) ?? 'bolt';
     // whole-number scales only, so pixels stay square: the default radius draws at x1 and a shot
@@ -549,7 +524,6 @@ function drawProjectiles() {
     else blitC(`bolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale(r * 2 + 6, 12));
   }
   for (const bl of game.blades) { // orbit weapon
-    if (skipAt(bl.x, bl.y)) continue;
     blitC(`blade:${frameAt(ANIM.blade)}`, Math.round(bl.x - camera.x), Math.round(bl.y - camera.y), wholeScale(bl.r * 2, 14));
   }
 }
@@ -752,7 +726,7 @@ function drawHud(colors) {
     fill(game.stuckCount ? '#ffb347' : '#9f9');
     const last = game.stuckLog[game.stuckLog.length - 1];
     txt(`stuck rescues ${game.stuckCount}${last ? `  last: ${last.type} at tile ${last.tx},${last.ty}` : ''}`, 12, 90);
-    txt(`theme ${debugInfo.blend.toFixed(2)} (level ${debugInfo.level})  frame ${debugInfo.ms.toFixed(1)} ms  map ${debugInfo.mapMs.toFixed(2)} ms`, 12, 108);
+    txt(`theme ${debugInfo.theme}  frame ${debugInfo.ms.toFixed(1)} ms  map ${debugInfo.mapMs.toFixed(2)} ms`, 12, 108);
     fill('#fff');
   }
   if (clockTime() > DIFFICULTY.softCap) {
@@ -768,12 +742,13 @@ function drawCrosshair() {
   blitC('cursor:0', Math.round(mouse.x), Math.round(mouse.y));
 }
 
-// A full-screen mood layer: the gothic vignette, and the red edge flash after a hit. Both are
+// A full-screen mood layer: the theme's dark edge, and the red edge flash after a hit. Both are
 // unscaled blits of images baked once at view size.
-function drawMood(blend) {
-  if (THEME.vignette > 0 && blend > 0.02) {
-    ctx.globalAlpha = Math.min(1, THEME.vignette * blend);
-    ctx.drawImage(getArt().vignette('dark'), 0, 0);
+function drawMood(theme) {
+  const t = themeInfo(theme);
+  if (t.vignette > 0) {
+    ctx.globalAlpha = Math.min(1, t.vignette);
+    ctx.drawImage(getArt().vignette('dark', t.vignetteColor), 0, 0);
     ctx.globalAlpha = 1;
   }
   if (game.iframes > 0 && game.state === 'playing') {
@@ -793,7 +768,7 @@ function drawOvertime() {
   ctx.globalAlpha = 1;
 }
 
-// Everything in the world, in draw order, for the sheet already selected with useLevel().
+// Everything in the world, in draw order, for the sheet already selected with useTheme().
 function drawWorld() {
   drawMap();
   drawOrbs();
@@ -803,8 +778,6 @@ function drawWorld() {
   drawPlayer();
 }
 
-// A mix floor: all tiles first (fantasy sheet, then gothic sheet), then all bodies the same way, so
-// a body near a seam is never painted over by a tile of the other style.
 // Floor change: everything fades to black, then the floor number shows in white pixel text on the black.
 function drawFade() {
   const a = fadeLevel();
@@ -821,24 +794,8 @@ function drawFade() {
   ctx.globalAlpha = 1;
 }
 
-function drawWorldMixed() {
-  refreshStyles();
-  const passes = [[0, 0], [1, THEME.steps]];
-  for (const [st, lv] of passes) { only = st; useLevel(lv); drawMap(); }
-  for (const [st, lv] of passes) {
-    only = st;
-    useLevel(lv);
-    drawOrbs();
-    drawEnemies();
-    drawProjectiles();
-    drawEnemyProjectiles();
-    drawPlayer();
-  }
-  only = -1;
-}
-
 const debugInfo = {
-  blend: 0, level: 0, ms: 0, mapMs: 0,
+  theme: '', ms: 0, mapMs: 0,
 };
 const gfx = {
   ctx, txt, TXT, fill, panel: (...a) => drawPanel(...a), VIEW_W, VIEW_H,
@@ -876,34 +833,26 @@ export function render(paused) {
 }
 
 function renderScene(paused) {
-  if (!warmed) { // build the edge images now (about 12 ms each) so the first hit or gothic frame does not stutter
+  if (!warmed) { // build the hit-flash image now (about 12 ms) so the first hit does not stutter; a theme's dark edge is built on its first frame, at full black
     warmed = true;
-    getArt().vignette('dark');
     getArt().vignette('hurt');
   }
   const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
   textCount = 0;
   T = game.time;
-  const mixed = themeSplit(game.floor);
-  const blend = currentBlend(game.floor);
-  const level = mixed ? 0 : levelOf(blend); // HUD and minimap colours: the fantasy sheet on a mix floor
-  debugInfo.blend = blend;
-  debugInfo.level = level;
+  const theme = currentTheme(game.floor);
+  debugInfo.theme = theme;
   fill('#000');
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   const off = shakeOffset(); // the world shakes; the HUD, the arrow and the aim never read this
   ctx.save();
   ctx.translate(off.x, off.y);
-  if (mixed) drawWorldMixed();
-  else {
-    useLevel(level);
-    drawWorld();
-  }
+  useTheme(theme); // a new floor's sheet is built on the first frame after the swap, at full black
+  drawWorld();
   ctx.restore();
-  useLevel(level);
   const colors = S.colors;
   if (ui.screen) { // title, how to play or settings: the world is only a dimmed backdrop
-    drawMood(blend);
+    drawMood(theme);
     if (ui.screen === 'title') drawTitle(gfx);
     else if (ui.screen === 'howto') drawHowto(gfx);
     else if (ui.screen === 'history') drawHistory(gfx);
@@ -914,12 +863,12 @@ function renderScene(paused) {
     return;
   }
   drawStairsArrow();
-  drawMood(blend);
+  drawMood(theme);
   drawOvertime();
   drawBossBar();
   drawHud(colors);
   const mapTimer = typeof performance !== 'undefined' ? performance.now() : 0;
-  minimap.setColors(level, colors);
+  minimap.setColors(theme, colors);
   minimap.track(game.mapVersion, game.layout, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
   if (!ui.mapOpen && game.state === 'playing' && game.rules.map) minimap.draw(ctx, player, game.enemies); // MAP unlocks it
   debugInfo.mapMs = debugInfo.mapMs * 0.9 + ((typeof performance !== 'undefined' ? performance.now() : 0) - mapTimer) * 0.1;

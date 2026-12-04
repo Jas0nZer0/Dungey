@@ -1,5 +1,5 @@
 // Cleanup items 1 and 3: the floor change (fade, hold, fade), frozen clocks, no spawns, the arrival
-// grace, the per-room style map of a mix floor, and the fade drawn on a recording fake canvas.
+// grace, one theme sheet per floor (T1), and the fade drawn on a recording fake canvas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -27,8 +27,6 @@ const { game, resetGame, updateGame, unlockExit, spawnEnemy, beginDescend, fadeL
 const Entities = await import('../src/entities.js');
 const { player } = Entities;
 const { TILE, STEP, TRANSITION, ARRIVAL_GRACE } = await import('../src/config.js');
-const { styleMap, roomStyles } = await import('../src/roomstyle.js');
-const { generateFloor } = await import('../src/floorgen.js');
 const Theme = await import('../src/theme.js');
 
 const onStairs = () => {
@@ -203,33 +201,6 @@ test('grace: enemy attacks are dropped, not queued', () => {
   assert.ok(hurt, 'the same chaser hurts once the grace is over');
 });
 
-test('mix floor: styles are deterministic, both present, and every tile has one', () => {
-  let both = 0;
-  for (let seed = 0; seed < 150; seed++) {
-    const f = generateFloor(seed);
-    const a = styleMap(f);
-    const b = styleMap(generateFloor(seed));
-    assert.deepEqual(a, b, 'same seed, same styles');
-    const st = roomStyles(f);
-    assert.ok(st.includes(0) && st.includes(1), `seed ${seed} has both styles`);
-    both++;
-    f.rooms.forEach((r, n) => assert.equal(a[(r.cy) * f.width + r.cx], st[n], 'a room centre wears its room style'));
-    assert.ok(a.every((v) => v === 0 || v === 1));
-  }
-  assert.equal(both, 150);
-  const gothic = roomStyles(generateFloor(1)).filter((v) => v).length / generateFloor(1).rooms.length;
-  assert.ok(gothic > 0.2 && gothic < 0.8, `roughly half gothic (${gothic})`);
-});
-
-test('mix floor: the style map is cheap', () => {
-  const f = generateFloor(9);
-  const t0 = process.hrtime.bigint();
-  for (let i = 0; i < 20; i++) styleMap(f);
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 20;
-  console.log(`# style map for a 120x80 floor: ${ms.toFixed(2)} ms`);
-  assert.ok(ms < 10);
-});
-
 test('render: the fade covers the screen and shows FLOOR N; nothing is drawn outside a transition', () => {
   fresh();
   log.fills = [];
@@ -246,22 +217,33 @@ test('render: the fade covers the screen and shows FLOOR N; nothing is drawn out
   assert.equal(game.transition.to, 2);
 });
 
-test('render: a mix floor draws with both sheets and floors 1 and 3 with one', () => {
+test('T1 render: each floor draws with its own theme sheet, built only while the screen is black', () => {
+  Theme.setThemeMode('auto');
+  R.setCanvasFactory(fakeOffscreen); // a fresh atlas cache
   fresh(3);
-  const built = () => R.artBuildLog().length;
   R.render(false);
-  const b1 = built();
-  while (game.floor < 2) G.descend();
-  assert.equal(Theme.themeSplit(game.floor), true);
-  log.calls = {};
   R.render(false);
-  assert.ok(log.calls.drawImage > 100, 'drew the world');
-  const levels = new Set(R.artBuildLog().map((b) => b.level));
-  assert.ok(levels.has(0) && levels.has(24), 'the fantasy and gothic sheets both exist for the mix floor');
-  assert.ok(built() >= b1);
-  G.descend();
-  assert.equal(Theme.themeSplit(game.floor), false);
-  R.render(false);
+  assert.deepEqual(R.artBuildLog().map((b) => b.theme), ['keep'], 'floor 1 builds the Keep sheet once');
+  const seen = [];
+  for (const target of [2, 3]) {
+    onStairs();
+    let frames = 0;
+    while (game.transition || frames < 30) {
+      updateGame(STEP);
+      const n = R.artBuildLog().length;
+      log.calls = {};
+      R.render(false);
+      frames++;
+      if (R.artBuildLog().length > n) {
+        seen.push(R.artBuildLog().at(-1).theme);
+        assert.ok(game.transition && fadeLevel() >= 1, `the ${R.artBuildLog().at(-1).theme} sheet was built at full black`);
+      }
+      if (!game.transition) assert.ok(log.calls.drawImage > 100, 'drew the world');
+    }
+    assert.equal(game.floor, target);
+  }
+  assert.deepEqual(seen, ['sunken', 'crypt'], 'floor 2 and floor 3 each built their own sheet once');
+  assert.equal(Theme.currentTheme(game.floor), 'crypt');
 });
 
 // Floor-change view: the camera, minimap and player screen position must already be right during

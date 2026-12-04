@@ -12,9 +12,6 @@ const { launch, serve, parseArgs, GAME_ORIGIN, root } = await import('./harness-
 const { buildDist } = await import('./build.mjs');
 const { rasterText, measureText } = await import('../src/art/font.js');
 const { encodeGif } = await import('./gif-lib.mjs');
-const { generateFloor } = await import('../src/floorgen.js');
-const { floorSeed } = await import('../src/rng.js');
-const { styleMap } = await import('../src/roomstyle.js');
 
 const args = parseArgs();
 const out = path.resolve(args.out ?? path.join(root, 'release', 'itch'));
@@ -128,31 +125,16 @@ let fantasyFile; let coverShot = null; let coverPlayer = null; let coverScore = 
   await g.page.close();
 }
 
-// ---------- 2. floor 2, the room mix ----------
+// ---------- 2. floor 2 (its own theme since T1; the file name stays until P7 renames the page kit) ----------
 {
   const g = await boot();
   await g.setup(() => { __dungey.descend(); });
   await g.tick(5);
-  // Find, in Node from the same floor data, the floor tile whose 30x17 view holds the most even mix of fantasy and gothic floor
-  const layout = generateFloor(floorSeed(SEED, 2));
-  const styles = styleMap(layout);
-  let best = null;
-  for (let ty = 8; ty < layout.height - 8; ty++) {
-    for (let tx = 15; tx < layout.width - 15; tx++) {
-      if (layout.tiles[ty][tx] !== '.') continue;
-      let c0 = 0; let c1 = 0;
-      for (let y = ty - 8; y <= ty + 8; y++) for (let x = tx - 15; x < tx + 15; x++) if (layout.tiles[y][x] === '.') { if (styles[y * layout.width + x]) c1++; else c0++; }
-      const score = Math.min(c0, c1) - Math.abs(c0 - c1) * 0.2;
-      if (c0 + c1 >= 220 && (!best || score > best.score)) best = { tx, ty, score, c0, c1 };
-    }
-  }
-  await g.setup(([x, y]) => { __dungey.player.x = (x + 0.5) * 32; __dungey.player.y = (y + 0.5) * 32; }, [best.tx, best.ty]);
   await g.setup(STAGE, CROWD);
   await aim(g.page, 700, 250);
   await g.ticksUntil(BUSY, 300);
   await shot(g, '02-floor2-mix.png');
-  console.log('mix spot', JSON.stringify(best));
-  if (g.problems.length) console.log('PROBLEMS (mix):', g.problems);
+  if (g.problems.length) console.log('PROBLEMS (floor 2):', g.problems);
   await g.page.close();
 }
 
