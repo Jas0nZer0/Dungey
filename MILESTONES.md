@@ -472,7 +472,8 @@ inside its box and the tooltip), and the layout (no overlapping boxes, every ite
 keyboard).
 *Known gaps:* the how-to-play goal line still says "After 10:00 the dark closes in" (P4 moves the
 overtime cue). The run history screen and the title run list still do not show embers. With only
-Time and Kindling live, a new save buys Hourglass I after its first or second 20 s run.
+Time and Kindling live, how many 20 s runs a new save needs for Hourglass I (10 embers) is not
+measured yet (P7 sim).
 
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
