@@ -10,7 +10,7 @@ Dungey is a browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no 
 - **Run shape:** 10 minute soft cap. After 10:00 the run is in overtime and difficulty grows exponentially. Permadeath. Nothing carries over between runs.
 - **Floors:** procedural, 120x80 tiles. A boss spawns on each floor after 2:00 and hunts the player. Killing it unlocks the stairs. A pulsing arrow points at the stairs once unlocked.
 - **Build depth:** weapons, upgrades (pick 1 of 3 on level-up and on boss kill), a few synergies.
-- **Theme:** floor 1 fantasy, floor 2 a per-room mix of fantasy and gothic, floor 3 and deeper gothic. Art and music follow the floor, never the run clock.
+- **Theme:** one named theme per floor (T-series in `MILESTONES.md`): 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Art and music follow the floor, never the run clock. Until T3 to T5 are done, the new themes borrow the Keep or Crypt art and music.
 - **Art and audio:** pixel art written as text grids in code, audio synthesised with WebAudio. No asset files. Made with Claude, and the game says so.
 - **Release state:** 0.1 and 0.1.1 are uploaded to itch.io (free, 960x540, fullscreen button). The live dev build deploys from `main` to https://jas0nzer0.github.io/Dungey/.
 - **License:** all rights reserved. No LICENSE file.
@@ -30,7 +30,7 @@ npm run release               # the gate: tests, package, bundle smoke, iframe h
 - Version lives in one place: `VERSION` in `src/config.js`. `package.json` must match it (a test checks). The zip name and `release/itch/PAGE.md` derive from it.
 - The page kit for itch.io is `release/itch/` (`PAGE.md`, cover, screenshots, GIF). `node scripts/make-page-assets.mjs` regenerates the images from the bundle.
 - The old `release/dungey-0.1.zip` stays as the record of what was uploaded. Keep one zip per released version.
-- URL parameters in the dev build: `?play` skips the title, `?seed=N` fixes the run seed, `?debug` shows frame and map timings, `?theme=fantasy|gothic|split|<0..1>` forces the look, `?shake=0` turns screen shake off.
+- URL parameters in the dev build: `?play` skips the title, `?seed=N` fixes the run seed, `?debug` shows frame and map timings, `?theme=<id>` forces one floor theme (keep, sunken, crypt, caverns, forge, abyss, hell; `fantasy` and `gothic` still work), `?shake=0` turns screen shake off.
 - Console hooks: `window.__dungey` exposes `game`, `player`, `camera`, `store`, `ui`, `spawnEnemy`, `spawnBoss`, `descend`, `beginDescend` and more. Useful: `__dungey.game.hp = 0` to die, `__dungey.game.timeOffset = 600` to jump the director clock, `__dungey.game.floorTime = 119.5` to meet the boss, `__dungey.store.clear()` to forget saves.
 
 ## Where things are
@@ -40,12 +40,12 @@ Source is in `src/`. Plain-data tuning files end in `.config.js`. Edit those fir
 | Area | Files |
 |---|---|
 | Loop, input, entry | `main.js`, `loop.js` (fixed 60 Hz accumulator, dt clamp 0.25 s), `input.js` (`GAME_KEYS`), `viewport.js` (integer device-pixel fit), `crash.js` |
-| World | `map.js` (live `mapWidth` and `mapHeight` bindings), `tiles.js`, `floorgen.js` + `floorgen.config.js` (BSP rooms, corridors, props, boss room), `rng.js`, `roomstyle.js`, `spatial.js` (spatial hash) |
+| World | `map.js` (live `mapWidth` and `mapHeight` bindings), `tiles.js`, `floorgen.js` + `floorgen.config.js` (BSP rooms, corridors, props, boss room), `rng.js`, `spatial.js` (spatial hash) |
 | Movement, camera | `entities.js` (player, `syncView`), `collision.js` (axis-separated AABB with sub-steps), `camera.js` |
 | Rules | `game.js` (state, combat, transitions, `loadFloor`, `descend`, `beginDescend`), `director.js` + `difficulty.config.js`, `overtime.js` |
 | Enemies | `enemies.js` + `enemies.config.js`, `flowfield.js` (one shared BFS from the player), `arrow.js` (stairs arrow) |
 | Build depth | `build.js`, `build.config.js`, `weapons.config.js`, `upgrades.config.js`, `synergies.config.js` |
-| Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, theme, shake), `art/data.js` (every sprite and tile as text grids), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
+| Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, `THEMES` and `FLOOR_THEMES`, shake), `art/data.js` (every sprite and tile as text grids), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
 | Audio | `audio.js` |
 | UI | `ui.js` (screens and Esc rules), `menus.js`, `menuLayout.js`, `pickLayout.js`, `ui.config.js` (text tiers, how-to-play, credits), `minimap.js`, `fullscreen.js`, `storage.js` |
 
@@ -64,7 +64,7 @@ These were learned the hard way and are enforced by tests where noted.
 - **`Math.hypot` was left in place on purpose.** Replacing it shifts floating-point results in the last digit and changes the seeded simulation.
 - **`input.js` only queues keys in `GAME_KEYS`.** A new tap key must be added there. Esc, M, F and Tab are handled by `ui.js` `onKeyDown`, outside the update, so they work while paused.
 - **All text goes through `txt()` and the tier names in `ui.config.js`.** The minimum is 2x (14 px capitals). No numeric sizes. The crash screen is the one exception (plain monospace, 14 px or more). Tested.
-- **Everything that costs per frame is cached.** Text strings (400-entry LRU), the tile atlas (one sheet per theme step), the minimap (1 px per tile canvas, updated by rectangle). Do not draw per tile or per string from scratch each frame.
+- **Everything that costs per frame is cached.** Text strings (400-entry LRU), the tile atlas (one sheet per floor theme, two kept), the minimap (1 px per tile canvas, updated by rectangle). Do not draw per tile or per string from scratch each frame.
 - **A floor change is a state machine.** `beginDescend()` starts a fade out, the swap happens at full black in `descend()`, then hold with the floor card, then fade in, then the arrival grace. Every clock, spawn and attack is frozen during it. `loadFloor` also frames the camera, which fixes the 0.1 view snap.
 - **Player stats never change with depth or time.** Only upgrades change them. Tested.
 - **Storage is optional.** Every `localStorage` access is in try/catch inside `storage.js`, including reading `window.localStorage`. The game works from memory if it is blocked, and shows a notice.
@@ -111,7 +111,7 @@ None of these block anything. Pick up the ones you care about.
 ## Ideas and decided-for-later
 
 From the Post-0.1 list in `MILESTONES.md`:
-- Distinct themes per floor, each with its own art and audio. The owner wants this next. Today floors 1, 2 and 3+ map onto two styles. The theme rule is in `src/theme.js`, per-room style choice is in `src/roomstyle.js`, palettes are in `src/art.config.js`, sprites and tiles are in `src/art/data.js`. A new theme means new palette tokens, new tile and decal grids, a music variant and a floor to theme table.
+- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1, the theme system, is done; T2 clutter variants and animation, T3 to T5 the new themes' art and music).
 - Character select. The hooded mage sprites are in the atlas as `mage:*`. Draw them in `drawPlayer` in `render.js` to use them.
 - The extension mechanic or a "part 2". The director already takes a time offset (`game.timeOffset`) so a mechanic that extends the run can hook in.
 - Global leaderboard. Needs hosting outside itch.io.

@@ -53,7 +53,7 @@ Defaults apply until you change them. Update this section when you decide.
 | Pick screen and the clock | Decided in M6: while a pick is open the world freezes (enemies, spawns, bullets, floor timer) but the run clock and per-second score keep counting, and the first card is taken after 8 s (`PICK.timeLimit`). Stalling gains nothing. **Changed in 0.2.0 P1:** the run clock, timer and score pause too | M6, M8, 0.2.0 |
 | Character select | Decided: not in 0.1. The unused `mage:*` sprites stay in the atlas for a later select (Post-0.1 list). `drawPlayer` in `src/render.js` would draw `mage:` keys instead of `player:` | Post-0.1 |
 | Stairs and boss order | Decided after M5: the floor starts with no boss. It spawns in its hiding room after 2:00 on the floor (`BOSS_SPAWN_TIME`). It spawns awake and hunts the player. Only its death unlocks the stairs; the floor timer no longer unlocks them. The 10:00 soft cap is the run clock and stays as in M3: past it the run is in overtime (harder), and the stairs never close. | M3, M4, M5 |
-| Theme per floor | Decided (cleanup item 1): the look depends on the floor only, not the run clock. Floor 1 fully fantasy, floor 2 a 50/50 mix, floor 3 and deeper fully gothic, for art and music. Overtime does not change it | Cleanup 1, M7 |
+| Theme per floor | Decided (T1, owner 2026-12-04, replaces cleanup item 1's two-style rule): one named theme per floor, for art and music. Floors 1 to 7: Keep, Sunken Halls, Crypt, Fungal Caverns, Ember Forge, The Abyss, Hell; every deeper floor stays in Hell. No mixed floors. The run clock and overtime never change it | T-series |
 | Floor transition | Decided: fade to black, then in from black, with the floor number in white pixel text. The style swap happens at full black. Spawns and every timer pause during it | Cleanup 1 |
 | Overtime cue | Decided: at 10:00 a faint red vignette pulse and a music intensity step inside the floor palette, strength in config (0 = off). The HUD OVERTIME line stays | Cleanup 2 |
 | Arrival grace | Decided: about 3 s after each floor transition with no spawns and no enemy attacks (config, 0 = off) | Cleanup 3 |
@@ -75,7 +75,7 @@ Defaults apply until you change them. Update this section when you decide.
 Not built. Pick from here after the 0.1 release.
 
 - Character select, using the unused `mage:*` sprites.
-- Distinct themes per floor with their own art and audio (the owner wants this later, "not quite yet"). The cleanup only maps floor 1, 2 and 3+ onto the two existing styles.
+- Distinct themes per floor with their own art and audio. **Now the T-series below.** The cleanup only maps floor 1, 2 and 3+ onto the two existing styles.
 - The extension mechanic, or "part 2".
 - Leaderboard (needs separate hosting).
 - Gamepad.
@@ -634,6 +634,110 @@ Status: not started
 - [ ] `FULL` rules sim matches the 0.1.1 baseline.
 - [ ] Version 0.2.0, release gate, page kit, `HANDOVER.md` updated.
 - [ ] `needs human`: progression feel.
+
+## T-series: a distinct theme per floor
+
+The owner's goal (2026-12-04): every floor has its own theme with its own palette, tiles, decals, clutter and
+music, replacing the fantasy/gothic two-style mapping. One session per phase, each ends with `npm test` green
+and a Handoff line. Work is on branch `claude/floor-themes` (the direct push to `main` was refused in T1).
+
+**Decisions (owner, 2026-12-04).**
+- Seven themes, in floor order: 1 **Keep** (today's fantasy), 2 **Sunken Halls** (teal and green, wet stone,
+  puddles, algae; D Dorian), 3 **Crypt** (today's gothic), 4 **Fungal Caverns** (glowing cyan and magenta on
+  near-black, cave rock; E pentatonic), 5 **Ember Forge** (basalt, lava cracks, iron; E Phrygian), 6 **The Abyss**
+  (grey and pale violet, broken stone and bone; sparse drone), 7 **Hell** (crimson, black, sulphur fire, chains,
+  spikes; music about 176 bpm, quick and chaotic: blast beats, tremolo saws, tritone stabs, random stutters
+  from the audio code's own RNG, never the game's).
+- Floor 8 and deeper stay in Hell. The tree gains FLOOR 6 and FLOOR 7 after FLOOR 5; ENDLESS DEPTHS now needs
+  FLOOR 7 and lets the stairs go on past floor 7 (gating itself is P4's work).
+- The room-by-room mix floor is dropped.
+- Clutter: each theme has its own prop set (8 to 12 kinds, at least 2 wooden kinds for P5's breakables). Every
+  prop kind has **4 sprite variants per theme**, picked by hash so no two clutter tiles that touch, sides or
+  corners, show the same sprite. Fire, liquid, plant and hanging clutter is animated (at least half of a theme's
+  kinds), each tile at its own phase, on game time (a pause freezes it).
+- Seeds stay stable: `floorgen.js`, its config and its RNG order are not touched. Prop kind and variant come
+  from hashes in `src/tiles.js`.
+- `release/itch/PAGE.md` and the page assets are left for P7.
+- Look and sound are `needs human`.
+
+### T1. Theme system
+Status: done (the look and sound check needs a person)
+- [x] A test pins the floor table: floors 1 to 7 are keep, sunken, crypt, caverns, forge, abyss, hell; floors 8,
+  10, 50 and 1000 are hell; the run clock and overtime never change it (`tests/art.test.mjs`, "T1 theme rule").
+- [x] `THEMES` in `src/art.config.js`: every theme resolves every token to a valid colour, overrides only known
+  tokens and names its music; every theme's atlas shares one layout ("T1 theme data", "T1 atlas cache").
+- [x] Atlas cache: one sheet per theme, built once, at most 2 kept (most recently used), and a floor's sheet is
+  built on the first frame after the swap, at full black, never during play (`tests/transition.test.mjs`,
+  "T1 render").
+- [x] Keep and Crypt are pixel-identical to the old fantasy (level 0) and gothic (level 24) sheets: SHA-1 of the
+  raw atlas before and after, `fb427e6a...` and `0ed27461...` (1024x436). A test pins that both are exactly
+  the fantasy and gothic token sets with no overrides, and the old vignette strengths.
+- [x] `src/roomstyle.js` and the two-pass mix drawing are gone; their tests were replaced. The minimap repaints
+  in the current theme's colours (it is keyed by theme id).
+- [x] Music: `MUSIC` in `src/audio.js` has one variant per music id; only the current one schedules notes, a switch
+  crossfades the layers (0.5 s), the step length follows the variant's bpm, and the overtime drone uses the
+  variant's bass root (`tests/audio.test.mjs`, three T1 tests). Keep and Crypt are the old patterns, moved.
+- [x] `?theme=<id>` works for every theme; `fantasy` and `gothic` are aliases; `split` and numbers are retired
+  (they now mean automatic).
+- [x] `src/floorgen.js`, `src/floorgen.config.js` and `tests/floorgen.test.mjs` have no diff.
+- [x] FLOOR 2 to FLOOR 7 name their themes in `src/tree.config.js` and `design/skill-tree.md`.
+- [x] `npm test` green after every commit (375 pass, 1 old skip). Browser walk of floors 1 to 8 in Chromium:
+  no console errors, the right sheet and music on each floor.
+- [ ] `needs human`: floors 1 and 3 look and sound as before, and the floor change still feels clean.
+
+**Handoff:** Layout: `src/art.config.js` lost `THEME` (mixFrom, gothicFrom, gothicRoomChance, steps, vignette) and
+gained `THEMES` (id -> `{ name, base: 'fantasy'|'gothic', colors: {token: '#rrggbb[aa]'}, vignette, vignetteColor,
+music, standIn? }`), `FLOOR_THEMES` (floor n -> `FLOOR_THEMES[n-1]`, the last one for every deeper floor) and
+`THEME_ALIASES` (`fantasy` -> keep, `gothic` -> crypt). `PALETTE.fantasy` and `PALETTE.gothic` stay as the two
+complete token sets a theme starts from. `src/theme.js`: `floorTheme(floor)`, `resolveTheme(name)`,
+`setThemeMode(mode)`, `themeOverride()`, `currentTheme(floor)`, `themeInfo(id)`, `THEME_IDS`; `floorBlend`,
+`currentBlend` and `themeSplit` are gone. `src/art/sheet.js`: `paletteOf(themeId)` (cached token table: base, then
+the set, then overrides) replaces `paletteAt`, `levelOf` and `SWAP`; `createArt().sheet(themeId)` keeps
+`SHEETS_KEPT` = 2 sheets, least recently used goes first; `cachedThemes()`; `buildLog` entries are `{ theme, ms }`;
+`rawPixels(themeId)`; `vignette('dark', rgb)` is cached per colour. A sheet builds in about 11 to 15 ms in Node.
+`src/render.js`: `useTheme(theme)` replaces `useLevel`; one pass per frame; `drawMood(theme)` draws the theme's
+dark edge (keep 0, crypt 0.55, as before); the `?debug` line shows `theme <id>`. `src/minimap.js` `setColors(key,
+colors)` takes the theme id as its key. `src/audio.js`: `MUSIC` (id -> `{ bpm, bass[4], play(n, t, v) }`, `v` =
+`{ tone, noise, midi, stepDur, bar, s, dest }`), `MUSIC_IDS`, `musicOf(themeId)`; `api.setTheme(themeId)` replaces
+`setThemeBlend`; `state.variant` is the playing id (`state.music` is still the music volume); the graph is master,
+music, sfx, then one gain per `MUSIC_IDS` entry. `src/main.js` calls `audio.setTheme(currentTheme(game.floor))` each
+frame. Scripts: `art-preview.mjs` and `art-scene.mjs` write one PNG per theme; `make-page-assets.mjs` shoots floor 2
+plainly (file name `02-floor2-mix.png` kept until P7). **Stand-ins:** sunken and forge borrow keep's art and music,
+caverns, abyss and hell borrow crypt's (`standIn: true`). The "themes differ" art test covers every pair of themes
+without `standIn`, so removing the flag in T3 to T5 makes the test hold the new art to it. Every theme's floor
+already runs the enemy-readability and wall tests. To add a theme's art: give it `colors` overrides, then (T2/T3)
+its own floor, wall, decal and prop generators; to add its music: a `MUSIC` entry and `music: '<id>'`. **Tree:**
+FLOOR 6 (1800) and FLOOR 7 (2400) after FLOOR 5; ENDLESS DEPTHS (3200, was 2000) needs FLOOR 7 and Hourglass IX;
+the Depths chain runs to web x 2220. **How to see it:** `?play&unlock=all&seed=1&theme=<id>`, or
+`__dungey.descend()` in the console to walk the floors; `?debug` shows the theme id. Interim: until T3 to T5,
+floor 2 looks like floor 1, and floors 4 to 7 look like floor 3.
+
+### T2. Clutter system: prop sets, variants, animation
+Status: not started
+- [ ] Each theme names its prop set (8 to 12 kinds, 2 or more wooden); `computeKinds` picks kinds from the floor's
+  theme by hash, with no new RNG draws.
+- [ ] 4 variants per prop kind per theme; no two clutter tiles that touch (sides or corners) show the same sprite,
+  checked over 200 seeds; rows (bookshelves, tables) still join up.
+- [ ] Animated clutter: frame loops in the atlas, a per-tile phase, game time (pause freezes); at least half of each
+  theme's kinds animate; no extra per-frame cost beyond one drawImage per prop.
+- [ ] Keep and Crypt prop sets drawn with variants and animation.
+- [ ] Kinds stay within the `Uint8Array` range in `src/tiles.js` (index < 256), or the array widens.
+- [ ] `needs human`: clutter variety and animation look good.
+
+### T3. Sunken Halls and Fungal Caverns
+Status: not started
+- [ ] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music for each; `standIn`
+  removed; the "themes differ" and readability tests pass for every pair.
+- [ ] `needs human`: look and sound.
+
+### T4. Ember Forge and The Abyss
+Status: not started
+- [ ] As T3.
+
+### T5. Hell
+Status: not started
+- [ ] As T3; the music is about 176 bpm, quick and chaotic, with its randomness from an audio-only RNG.
+- [ ] `needs human`: look and sound.
 
 ## Out of scope for v1
 
