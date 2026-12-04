@@ -83,6 +83,10 @@ export const PALETTE = {
     // and Fungal Caverns (glowing caps and stems, spores, roots). Only those themes set them.
     pud1: '#00000000', pud2: '#00000000', alg1: '#00000000', alg2: '#00000000', drp: '#00000000', brn1: '#00000000', brn2: '#00000000',
     gcap1: '#00000000', gcap2: '#00000000', gstem: '#00000000', spore: '#00000000', root1: '#00000000', root2: '#00000000',
+    // T4 theme-only tokens, alpha 00 in both base sets: Ember Forge (lava in the joints and cracks, soot, slag)
+    // and The Abyss (the void glowing through gaps and cracks). Only those themes set them.
+    lava1: '#00000000', lava2: '#00000000', lava3: '#00000000', soot: '#00000000', slag1: '#00000000', slag2: '#00000000',
+    void1: '#00000000', void2: '#00000000', void3: '#00000000',
     // ----- walls -----
     wl1: '#2e1e26', wl2: '#6e4a3e', wl3: '#9c704c', wl4: '#c49464', wl5: '#e6c08a', // face fill
     fw1: '#3a2628', fw2: '#7e563e', fw3: '#c8996a', // fantasy bricks: mortar, shade, light
@@ -151,6 +155,8 @@ export const PALETTE = {
     crack: '#050408f0', blood: '#4a0a18d0', blood2: '#7a1424c8', web: '#c8c4dc60', skull: '#aaa290',
     pud1: '#00000000', pud2: '#00000000', alg1: '#00000000', alg2: '#00000000', drp: '#00000000', brn1: '#00000000', brn2: '#00000000',
     gcap1: '#00000000', gcap2: '#00000000', gstem: '#00000000', spore: '#00000000', root1: '#00000000', root2: '#00000000',
+    lava1: '#00000000', lava2: '#00000000', lava3: '#00000000', soot: '#00000000', slag1: '#00000000', slag2: '#00000000',
+    void1: '#00000000', void2: '#00000000', void3: '#00000000',
     wl1: '#0a0810', wl2: '#2a2642', wl3: '#443e60', wl4: '#5e5882', wl5: '#857ea6',
     fw1: '#3a262800', fw2: '#7e563e00', fw3: '#c8996a00',
     gw1: '#0c0a14ff', gw2: '#2c2844ff', gw3: '#7a74a2ff',
@@ -304,8 +310,80 @@ export const THEMES = {
       bossB1: '#3d0535', bossB2: '#740556', bossB3: '#b50778',
     },
   },
-  forge: { name: 'EMBER FORGE', base: 'fantasy', colors: {}, vignette: 0, vignetteColor: [8, 2, 14], music: 'keep', props: 'keep', standIn: true },
-  abyss: { name: 'THE ABYSS', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
+  forge: {
+    name: 'EMBER FORGE', base: 'fantasy', tiles: 'forge', props: 'keep', music: 'keep', vignette: 0.45, vignetteColor: [14, 4, 2], standIn: true,
+    colors: {
+      // T4 Ember Forge: black basalt columns with lava glowing in the joints, iron-banded walls, soot and
+      // slag; blackened iron, charred wood, molten metal for liquid, a hot orange flame.
+      ink: '#0a0606',
+      fl1: '#1a1415', fl2: '#241c1d', fl3: '#322829', fl4: '#3c3030', fl5: '#483a3a',
+      fSeam: '#0c0708', fDark: '#251c1d', fLite: '#443634', fHi: '#5e4844',
+      lava1: '#8a1a0ce0', lava2: '#ff5a14', lava3: '#ffd27a', soot: '#0402028c', slag1: '#3a2824', slag2: '#6a4c3e',
+      moss: '#1a10108c', moss2: '#2a1a1880', pebble: '#4a3a36', crack: '#0a0405c0',
+      wl1: '#0e0909', wl2: '#2c2222', wl3: '#3e3232', wl4: '#584848', wl5: '#7a6460',
+      fw1: '#1a1212', fw2: '#322626', fw3: '#5a4642',
+      top1: '#0a0707', top2: '#120c0c', top3: '#1e1412',
+      rim1: '#4a2a1e', rim2: '#8a4a28', rim3: '#d07a3a',
+      torch: '#ff7a20', torch2: '#ffe0a0',
+      wood1: '#1c1210', wood2: '#3c2a22', wood3: '#5e4232', wood4: '#866048',
+      stone1: '#141012', stone2: '#2c2426', stone3: '#4a3e3e', stone4: '#76625e',
+      iron1: '#16141a', iron2: '#3a3640', iron3: '#76707a',
+      flame1: '#c02a0a', flame2: '#ff7a1a', flame3: '#ffe27a',
+      ooze1: '#7a1a08', ooze2: '#ff5a14', ooze3: '#ffd27a',
+      stair1: '#060404', stair2: '#160f0e', stair3: '#2a1e1c', stair4: '#44302c', stairLock: '#8a7068',
+      glow1: '#b8400e', glow2: '#ff8a2a', glow3: '#fff0c0',
+      mapBg: '#0a0404c4', mapFloor: '#7a5a4a', mapWall: '#2a1a18', mapProp: '#5a3a2a',
+      // creatures: the Keep ramps scorched, a little warmer and hotter (never the player: PLAYER_LOOK)
+      chaser1: '#24091c', chaser2: '#540c13', chaser3: '#c13822', chaser4: '#ed8245', chaser5: '#ffcc7d',
+      chaserB1: '#7c644c', chaserB2: '#cdc193', chaserB3: '#fbfae2', shooter1: '#311112', shooter2: '#6b3d15',
+      shooter3: '#e5981c', shooter4: '#fed541', shooter5: '#fff79e', shooterB1: '#3b1226', shooterB2: '#9f2d45',
+      shooterB3: '#e0857e', swarmer1: '#30250a', swarmer2: '#736805', swarmer3: '#f0f40d', swarmer4: '#f0ff56',
+      swarmer5: '#f9ffd2', swarmerB1: '#22131d', swarmerB2: '#9fb8e9', swarmerB3: '#f0f6ffa8', tank1: '#210b11',
+      tank2: '#431112', tank3: '#6a3221', tank4: '#c9743b', tank5: '#e8b672', tankB1: '#212032', tankB2: '#5b5b82',
+      tankB3: '#adaecc', summoner1: '#1e082e', summoner2: '#451066', summoner3: '#8930c0', summoner4: '#bc69ea',
+      summoner5: '#eac3ff', summonerB1: '#12282f', summonerB2: '#2ab295', summonerB3: '#baf9d8', boss1: '#19112a',
+      boss2: '#2b2553', boss3: '#5e5aac', boss4: '#9ca0da', boss5: '#f0f1ff', bossB1: '#2d0717', bossB2: '#630f18',
+      bossB3: '#d23c31',
+    },
+  },
+  abyss: {
+    name: 'THE ABYSS', base: 'gothic', tiles: 'abyss', props: 'crypt', music: 'crypt', vignette: 0.5, vignetteColor: [24, 20, 34], standIn: true,
+    colors: {
+      // T4 The Abyss: washed-out grey and pale violet; broken black slabs over a void that glows through the
+      // gaps, pale crumbling walls, bone; grey dead wood, void for liquid, a pale violet soul flame.
+      ink: '#040306',
+      fl1: '#0e0d12', fl2: '#16141a', fl3: '#1e1c24', fl4: '#28252e', fl5: '#34303c',
+      fSeam: '#030205', fDark: '#141219', fLite: '#34303e', fHi: '#5a5468',
+      void1: '#2a1e44', void2: '#6a5a9a', void3: '#c8bcf0',
+      crack: '#020104e0', skull: '#b8b2b0', blood: '#3a2a3ac0', blood2: '#5a4660c0', web: '#c8c4dc50', pebble: '#2e2c36',
+      bone1: '#5a5660', bone2: '#a8a4aa', bone3: '#e4e0e6',
+      wl1: '#16141a', wl2: '#4a4652', wl3: '#6a6672', wl4: '#8a8692', wl5: '#b0acb8',
+      gw1: '#2a2832', gw2: '#5a5664', gw3: '#a6a2b0',
+      top1: '#4a4752', top2: '#55525e', top3: '#625e6c', // pale broken stone above the black pit
+      rim1: '#6a6676', rim2: '#8e8a9a', rim3: '#c0bcca',
+      torch: '#b8a0ff', torch2: '#f4eeff',
+      wood1: '#141214', wood2: '#2e2a2c', wood3: '#4a4446', wood4: '#6c6466',
+      stone1: '#1a1820', stone2: '#3a3644', stone3: '#625e6c', stone4: '#9a96a6',
+      iron1: '#121118', iron2: '#34323e', iron3: '#6e6a7a',
+      cloth1: '#1a1620', cloth2: '#3a3444', cloth3: '#5e566a',
+      flame1: '#5a4a9a', flame2: '#a898e8', flame3: '#f0ecff',
+      ooze1: '#120c22', ooze2: '#3a2a6a', ooze3: '#9a8ad8',
+      stair1: '#020204', stair2: '#0c0b10', stair3: '#1a1820', stair4: '#2c2a34', stairLock: '#6a6676',
+      glow1: '#5a4a9a', glow2: '#a898e8', glow3: '#f4f0ff',
+      mapBg: '#060508c4', mapFloor: '#6a6478', mapWall: '#26242e', mapProp: '#4a4256',
+      // creatures: the Crypt ramps washed out and drawn toward pale violet, lifted to read on the black slabs
+      chaser1: '#391231', chaser2: '#762254', chaser3: '#af3373', chaser4: '#cc6995', chaser5: '#f1bad1',
+      chaserB1: '#575354', chaserB2: '#aaa5a4', chaserB3: '#f6f4f2', shooter1: '#3b232c', shooter2: '#7d4936',
+      shooter3: '#ba774c', shooter4: '#d1ab83', shooter5: '#f3e2c8', shooterB1: '#3e2035', shooterB2: '#723b5c',
+      shooterB3: '#a8708f', swarmer1: '#333418', swarmer2: '#5f642c', swarmer3: '#929d40', swarmer4: '#b6be72',
+      swarmer5: '#e5eac4', swarmerB1: '#271d29', swarmerB2: '#8f869d', swarmerB3: '#dbd7e070', tank1: '#2f1226',
+      tank2: '#5c213c', tank3: '#883657', tank4: '#b65b72', tank5: '#d29ba1', tankB1: '#2e2d3e', tankB2: '#676786',
+      tankB3: '#bcbdcc', summoner1: '#1f1739', summoner2: '#462c77', summoner3: '#6b46ac', summoner4: '#a388cc',
+      summoner5: '#e5dbf7', summonerB1: '#1d2c3d', summonerB2: '#4ac0c4', summonerB3: '#ecfdfd', boss1: '#261f2d',
+      boss2: '#433b4b', boss3: '#696072', boss4: '#a29ca6', boss5: '#f5f4f6', bossB1: '#321125', bossB2: '#581c3a',
+      bossB3: '#872a52',
+    },
+  },
   hell: { name: 'HELL', base: 'gothic', colors: {}, vignette: 0.55, vignetteColor: [8, 2, 14], music: 'crypt', props: 'crypt', standIn: true },
 };
 // The player, the player's shots and the reticle look the same on every floor, so the one thing you

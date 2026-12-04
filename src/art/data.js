@@ -25,7 +25,8 @@
 //             ivy in fantasy; cracks, blood, cobwebs and skulls in gothic). Eyes turn from white to
 //             a red glow through the eye tokens. Keep and Crypt use this `classic` tile set; T3
 //             gave Sunken Halls and Fungal Caverns their own floor, decal and wall-face grids
-//             (TILE_SETS, near tileEntries), which fill the same atlas keys.
+//             (TILE_SETS, near tileEntries), which fill the same atlas keys; T4 did the same for
+//             Ember Forge and The Abyss.
 //
 // Grid characters: '.' is transparent. Each grid names its legend (character -> palette token).
 import { SPRITE_SIZE, ANIM } from '../art.config.js';
@@ -1052,7 +1053,7 @@ function stairOpen(k) {
 // Keep and Crypt share the `classic` set above (two stoneworks over one fill, picked by alpha). The
 // T3 themes draw their own floor pattern, decals and wall faces; the wall tops are shared and take the
 // theme's top* and rim* colours. Every set fills the same atlas keys, so the sheet layout never changes.
-export const TILE_SETS = ['classic', 'sunken', 'caverns'];
+export const TILE_SETS = ['classic', 'sunken', 'caverns', 'forge', 'abyss'];
 const T3_FLOOR_LEGEND = {
   ...FLOOR_LEGEND,
   P: 'pud1', Q: 'pud2', a: 'alg1', A: 'alg2', w: 'drp', n: 'brn1', N: 'brn2',
@@ -1403,6 +1404,367 @@ function t3FaceTile(set, v, mask) {
 const t3Macro = {};
 const t3Floor = (set) => (t3Macro[set] ??= set === 'sunken' ? sunkenFloor() : cavernsFloor());
 
+// ---------- T4 tile sets: Ember Forge and The Abyss ----------
+// Built like the T3 sets: an own floor pattern, decals and wall faces over the shared fill, wall tops
+// and stairs. Forge: columnar basalt with glowing lava in some of its joints; iron-banded wall faces.
+// Abyss: broken black slabs over a void that glows pale violet in the gaps; crumbling pale walls.
+const T4_FLOOR_LEGEND = {
+  ...FLOOR_LEGEND,
+  e: 'lava1', E: 'lava2', F: 'lava3', u: 'soot', U: 'slag1', V: 'slag2',
+  i: 'void1', I: 'void2', J: 'void3', n: 'bone1', N: 'bone2', O: 'bone3',
+};
+const T4_WALL_LEGEND = {
+  ...WALL_LEGEND,
+  a: 'lava1', e: 'lava2', l: 'lava3', n: 'soot', p: 'slag1', s: 'slag2',
+  w: 'void1', z: 'void2', K: 'void3', L: 'bone1', N: 'bone2', O: 'bone3', T: 'wood3', U: 'wood2',
+};
+
+// Smooth value noise that wraps around the 64x64 pattern (lattice step L).
+function wrapNoise(rnd, L) {
+  const n = MACRO / L;
+  const lat = Array.from({ length: n * n }, () => rnd());
+  const lv = (i, j) => lat[(((j % n) + n) % n) * n + (((i % n) + n) % n)];
+  return (x, y) => {
+    const i = Math.floor(x / L);
+    const j = Math.floor(y / L);
+    const fx = (x % L) / L;
+    const fy = (y % L) / L;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = lv(i, j) + (lv(i + 1, j) - lv(i, j)) * sx;
+    const b = lv(i, j + 1) + (lv(i + 1, j + 1) - lv(i, j + 1)) * sx;
+    return a + (b - a) * sy;
+  };
+}
+// Nearest and second-nearest centre of every pixel (distances wrap around the pattern).
+function voronoi(pts, sy = 1) {
+  const id = blank(MACRO, MACRO, 0);
+  const gap = blank(MACRO, MACRO, 0);
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      let b1 = 1e9;
+      let b2 = 1e9;
+      pts.forEach(([px, py], k) => {
+        let dx = Math.abs(x + 0.5 - px); dx = Math.min(dx, MACRO - dx);
+        let dy = Math.abs(y + 0.5 - py); dy = Math.min(dy, MACRO - dy);
+        const d = Math.sqrt(dx * dx + dy * dy * sy);
+        if (d < b1) { b2 = b1; b1 = d; id[y][x] = k; } else if (d < b2) b2 = d;
+      });
+      gap[y][x] = b2 - b1;
+    }
+  }
+  return { id, gap, at: (x, y) => id[(y + MACRO) % MACRO][(x + MACRO) % MACRO] };
+}
+
+// Forge: columnar basalt seen from above, six-sided columns on a staggered grid. Seams are dark, the
+// pixel under or right of one is lit; some columns sit lower (darker). About one joint in seven has split
+// open and lava glows in it: a hot core, a red rim, now and then a white-hot fleck.
+function forgeFloor() {
+  const rnd = lcg(5153);
+  const N = 6;
+  const step = MACRO / N;
+  const pts = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push([(i * step + (j % 2) * step * 0.5 + step * (0.25 + rnd() * 0.5)) % MACRO, j * step + step * (0.25 + rnd() * 0.5), rnd()]);
+  const { id, at } = voronoi(pts);
+  const open = new Set(); // the joints between columns that have split open: about one in seven
+  for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) if (rnd() < 0.15) open.add(a * 64 + b);
+  const joint = (a, b) => open.has(Math.min(a, b) * 64 + Math.max(a, b));
+  const lava = (x, y) => { const k = at(x, y); const r = at(x + 1, y); const d = at(x, y + 1); return (k !== r && joint(k, r)) || (k !== d && joint(k, d)); };
+  const g = blank(MACRO, MACRO);
+  const seam = (x, y) => at(x, y) !== at(x + 1, y) || at(x, y) !== at(x, y + 1);
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const k = id[y][x];
+      let c = '.';
+      if (seam(x, y)) c = lava(x, y) ? 'E' : 's';
+      else if (seam(x - 1, y) || seam(x, y - 1)) c = 'l';
+      else if (seam(x + 1, y) || seam(x, y + 1)) c = 'd';
+      else if (pts[k][2] < 0.3) c = 'd';
+      else if (pts[k][2] > 0.85 && rnd() < 0.3) c = 'l';
+      g[y][x] = c;
+    }
+  }
+  // the lava glows into the stone beside it, and is white-hot where the noise peaks
+  const out = g.map((r) => r.slice());
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      if (g[y][x] === 'E') { if (rnd() < 0.18) out[y][x] = 'F'; continue; }
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[(y + dy + MACRO) % MACRO][(x + dx + MACRO) % MACRO] === 'E');
+      if (near && rnd() < 0.55) out[y][x] = 'e';
+    }
+  }
+  return out;
+}
+
+// Abyss: big broken black slabs with wide gaps between them. In the gaps the void shows: black, with a
+// faint pale violet glow where a slow noise runs high. Slab edges catch the light top left; some slabs
+// sit lower and darker, some carry a crack, and one is gone, leaving a hole.
+function abyssFloor() {
+  const rnd = lcg(8819);
+  const N = 4;
+  const step = MACRO / N;
+  const pts = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push([i * step + step * (0.2 + rnd() * 0.6), j * step + step * (0.2 + rnd() * 0.6), rnd()]);
+  const { id, gap } = voronoi(pts, 1.15);
+  const glow = wrapNoise(rnd, 16);
+  const lost = 6; // the slab that fell into the void
+  const g = blank(MACRO, MACRO);
+  const isGap = (x, y) => { const xx = (x + MACRO) % MACRO; const yy = (y + MACRO) % MACRO; return gap[yy][xx] < 1.6 || id[yy][xx] === lost; };
+  for (let y = 0; y < MACRO; y++) {
+    for (let x = 0; x < MACRO; x++) {
+      const k = id[y][x];
+      let c = '.';
+      if (isGap(x, y)) {
+        c = 's';
+        const v = glow(x, y);
+        if (id[y][x] === lost) c = v > 0.55 ? 'i' : 's';
+        else if (v > 0.6) c = v > 0.72 ? 'I' : 'i';
+      } else if (isGap(x - 1, y) || isGap(x, y - 1)) c = pts[k][2] < 0.3 ? 'l' : 'h';
+      else if (isGap(x + 1, y) || isGap(x, y + 1)) c = 'd';
+      else if (pts[k][2] < 0.3) c = 'd';
+      g[y][x] = c;
+    }
+  }
+  for (let k = 0; k < pts.length; k++) { // hairline cracks across a few slabs
+    if (k === lost || pts[k][2] < 0.45) continue;
+    let x = Math.floor(pts[k][0]) - 4;
+    let y = Math.floor(pts[k][1]) - 3;
+    for (let i = 0; i < 9; i++, x++) {
+      const xx = (x + MACRO) % MACRO;
+      const yy = (y + MACRO) % MACRO;
+      if (g[yy][xx] === '.' || g[yy][xx] === 'd') g[yy][xx] = 's';
+      if (rnd() < 0.45) y += rnd() < 0.5 ? 1 : -1;
+    }
+  }
+  return g;
+}
+
+const T4_DECALS = {
+  ember: ['E...', '.eE.', '..Ee', '...F'],
+  ember2: ['..e', '.EF', 'Ee.', 'e..'],
+  embers: ['F..e', '....', '.e.F'],
+  soot: ['.uu.', 'uuuu', 'uuu.', '.u..'],
+  soot2: ['uu...', 'uuuu.', '.uuuu', '..uu.'],
+  slag: ['.UU.', 'UVVU', 'UUVU', '.UU.'],
+  slag2: ['.U..', 'UVU.', 'UUEU', '.UU.'],
+  voidcrack: ['i....', '.IJ..', '..iI.', '...Ji', '....i'],
+  voidcrack2: ['..i', '.Ji', 'iI.', 'J..', 'i..'],
+  voidspot: ['.ii.', 'iJIi', '.ii.'],
+  bone: ['n..', 'NNO', '..n'],
+  bones: ['O...n', '.NNN.', 'n...O'],
+  skull: ['.NNO.', 'NKNKO', 'nNNNN', '.n.n.'],
+  ribs: ['N.N.N', 'O.O.O', 'n.n.n'],
+};
+const T4_FLOOR_DECOR = {
+  forge: [
+    [['ember', 2, 9], ['soot', 10, 3]], [['slag', 9, 4], ['embers', 3, 11]], [['soot2', 5, 10], ['ember2', 10, 2]],
+    [['embers', 10, 10], ['slag2', 3, 3]], [['soot', 4, 3], ['ember', 10, 10]], [['slag', 11, 2], ['soot2', 3, 8]],
+    [['ember2', 3, 6], ['slag', 10, 10]], [['soot', 2, 11], ['embers', 9, 6]], [['slag2', 6, 4], ['ember2', 11, 11]],
+    [['embers', 11, 9], ['soot', 3, 3]], [['ember', 9, 3], ['slag2', 3, 10]], [['soot2', 4, 9], ['ember', 9, 3]],
+    [['slag', 10, 6], ['embers', 4, 4]], [['ember2', 2, 2], ['soot', 11, 10]], [['soot', 9, 11], ['slag', 3, 3]],
+    [['embers', 6, 10], ['soot2', 10, 2]],
+  ],
+  abyss: [
+    [['voidcrack', 2, 9], ['bone', 10, 3]], [['bones', 9, 4], ['voidspot', 3, 11]], [['skull', 5, 10], ['voidcrack2', 11, 2]],
+    [['voidspot', 10, 10], ['ribs', 3, 3]], [['voidcrack2', 4, 3], ['bone', 10, 10]], [['bones', 10, 2], ['voidcrack', 3, 8]],
+    [['bone', 3, 6], ['skull', 10, 10]], [['voidcrack', 2, 10], ['bones', 9, 5]], [['ribs', 6, 4], ['voidspot', 11, 12]],
+    [['voidspot', 11, 9], ['bone', 3, 3]], [['skull', 9, 3], ['voidcrack', 3, 9]], [['voidcrack2', 4, 8], ['ribs', 9, 3]],
+    [['bones', 10, 6], ['voidspot', 4, 4]], [['voidcrack', 2, 2], ['skull', 10, 10]], [['ribs', 9, 11], ['voidcrack2', 3, 3]],
+    [['bone', 6, 10], ['voidcrack', 10, 2]],
+  ],
+};
+const t4Placed = (list) => { const g = blank(16, 16); for (const [name, x, y] of list) paint(g, T4_DECALS[name], x, y); return toRows(g); };
+
+// Forge wall face: dark stone blocks bound by two iron bands with rivets, soot rising from the plinth.
+function forgeFace(seed) {
+  const rnd = lcg(seed);
+  const g = blank(16, 16, 'b');
+  for (let x = 0; x < 16; x++) { g[0][x] = 'D'; g[1][x] = 'C'; g[14][x] = 'B'; g[15][x] = 'A'; }
+  const st = blank(16, 16);
+  for (const [y0, y1, off] of [[2, 4, 0], [8, 10, 5]]) { // two courses of big blocks between the bands
+    for (let b = -1; b < 3; b++) {
+      const x0 = b * 10 + off;
+      const tone = rnd();
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x < x0 + 10; x++) {
+          if (x < 0 || x > 15) continue;
+          if (x === x0 + 9) st[y][x] = '1';
+          else if (y === y0 || x === x0) st[y][x] = '3';
+          else if (y === y1 || tone < 0.3) st[y][x] = '2';
+        }
+      }
+    }
+  }
+  for (const y of [5, 11]) { // the iron bands: a lit top edge, rivets every 5 px, a shadow under
+    for (let x = 0; x < 16; x++) { st[y][x] = 'J'; st[y + 1][x] = (x + (y === 11 ? 2 : 0)) % 5 === 1 ? 'J' : 'j'; st[y + 2][x] = y === 5 ? 'h' : 'x'; }
+  }
+  for (let y = 12; y < 14; y++) for (let x = 0; x < 16; x++) if (rnd() < 0.5) st[y][x] = 'n';
+  const extra = blank(16, 16);
+  for (let k = 0; k < 2; k++) { const x = Math.floor(rnd() * 16); for (let y = 2; y < 5; y++) if (rnd() < 0.6) extra[y][x] = 'n'; } // soot streaks
+  return [toRows(g), toRows(st), toRows(extra)];
+}
+const FORGE_FACE_DECOR = [
+  null,
+  null,
+  [ // lava seeping from a split block, soot above it
+    '...nn...........',
+    '..nnn...........',
+    '...n............',
+    '...c............',
+    '....c...........',
+    '................',
+    '................',
+    '..........c.....',
+    '.........cea....',
+    '........cela....',
+    '.........ea.....',
+    '................',
+    '.........a......',
+    '.........ea.....',
+    '........aela....',
+    '................',
+  ],
+  [ // a furnace mouth glowing behind an iron grate
+    '................',
+    '................',
+    '.....hhhhhh.....',
+    '....hjaaaajh....',
+    '....hjelleJh....',
+    '....hJelljJh....',
+    '....hjjjjjjh....',
+    '....hjaeeajh....',
+    '....hjjjjjjh....',
+    '.....hhhhhh.....',
+    '.....nnnnnn.....',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  [ // tongs and a hammer hung on pegs
+    '................',
+    '...h......h.....',
+    '...j......j.....',
+    '..jJj....oJo....',
+    '..j.j....JJJo...',
+    '..j.j....jjjo...',
+    '..j.j.....T.....',
+    '..j.j.....T.....',
+    '.j...j....T.....',
+    '.J...J....U.....',
+    '..........U.....',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+];
+
+// Abyss wall face: pale grey ashlar, worn and cracked, crumbling at the foot where chunks have fallen
+// away into black.
+function abyssFace(seed) {
+  const rnd = lcg(seed);
+  const g = blank(16, 16, 'b');
+  for (let x = 0; x < 16; x++) { g[0][x] = rnd() < 0.8 ? 'D' : 'C'; g[1][x] = 'C'; g[14][x] = 'B'; g[15][x] = 'A'; }
+  const st = blank(16, 16);
+  for (let c = 0; c < 2; c++) {
+    const y0 = 2 + c * 6;
+    const off = c * 5;
+    for (let b = -1; b < 3; b++) {
+      const x0 = b * 9 + off;
+      for (let y = y0; y < y0 + 6; y++) {
+        for (let x = x0; x < x0 + 9; x++) {
+          if (x < 0 || x > 15) continue;
+          if (y === y0 + 5 || x === x0 + 8) st[y][x] = '4';
+          else if (y === y0 || x === x0) st[y][x] = '6';
+          else if (y === y0 + 4) st[y][x] = '5';
+        }
+      }
+    }
+  }
+  const ex = blank(16, 16);
+  let x = 2 + Math.floor(rnd() * 12);
+  for (let y = 2; y < 12; y++) { if (rnd() < 0.8) ex[y][x] = 'c'; if (rnd() < 0.4) x = Math.max(0, Math.min(15, x + (rnd() < 0.5 ? 1 : -1))); }
+  for (let k = 0; k < 2; k++) { // chunks broken off the foot
+    const x0 = Math.floor(rnd() * 13);
+    const w = 2 + Math.floor(rnd() * 2);
+    for (let xx = x0; xx < x0 + w; xx++) { ex[13][xx] = 'w'; ex[12][xx] = xx === x0 || xx === x0 + w - 1 ? '.' : 'w'; ex[14][xx] = 'w'; }
+  }
+  return [toRows(g), toRows(st), toRows(ex)];
+}
+const ABYSS_FACE_DECOR = [
+  null,
+  null,
+  [ // a skull and bones set into the wall
+    '................',
+    '..........L.....',
+    '.........NOL....',
+    '..........L.....',
+    '................',
+    '....oNNOo.......',
+    '...oNoNoOo......',
+    '...oNNNNNo......',
+    '....oLoLo.......',
+    '................',
+    '..........LNNO..',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  [ // a pale violet soul flame in an iron sconce
+    '................',
+    '.......FF.......',
+    '......FfFf......',
+    '......fFFf......',
+    '.......ff.......',
+    '......JjjJ......',
+    '.......jh.......',
+    '.......jh.......',
+    '......hjjh......',
+    '.......hh.......',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+  [ // a rift in the stone, the void glowing through
+    '.......w........',
+    '.......ww.......',
+    '......wzw.......',
+    '......wKzw......',
+    '.....wzKKw......',
+    '.....wKzw.......',
+    '......wzw.......',
+    '......wKzw......',
+    '.......wzw......',
+    '.......wKw......',
+    '........ww......',
+    '........w.......',
+    '................',
+    '................',
+    '................',
+    '................',
+  ],
+];
+
+function t4FaceTile(set, v, mask) {
+  const [base, pat, extra] = set === 'forge' ? forgeFace(410 + v * 23) : abyssFace(530 + v * 29);
+  const decor = (set === 'forge' ? FORGE_FACE_DECOR : ABYSS_FACE_DECOR)[v] ?? blank(16, 16).map((r) => r.join(''));
+  const cap = blank(16, 16);
+  for (let y = 0; y < 16; y++) {
+    if (mask & 1) { cap[y][0] = 'o'; cap[y][1] = y < 2 ? 'D' : 'C'; }
+    if (mask & 2) { cap[y][15] = 'o'; cap[y][14] = y < 2 ? 'C' : 'B'; }
+  }
+  return [base, pat, extra, decor, toRows(cap)];
+}
+const t4Floor = (set) => (t3Macro[set] ??= set === 'forge' ? forgeFloor() : abyssFloor());
+
 const EMPTY_PROP = { rows: Array(PROP_H).fill('.'.repeat(16)), decals: Array(PROP_H).fill('.'.repeat(16)) };
 
 // Tile entries: key -> { legend, layers: [rows, rows...], h? } (layers are composited in order).
@@ -1413,14 +1775,15 @@ export function tileEntries(propSet = 'keep', tileSet = 'classic') {
   const out = {};
   const classic = tileSet === 'classic';
   const { f, g } = floorPattern();
-  const t3 = classic ? null : t3Floor(tileSet);
-  const fl = classic ? FLOOR_LEGEND : T3_FLOOR_LEGEND;
+  const t4 = tileSet === 'forge' || tileSet === 'abyss';
+  const t3 = classic ? null : (t4 ? t4Floor(tileSet) : t3Floor(tileSet));
+  const fl = classic ? FLOOR_LEGEND : (t4 ? T4_FLOOR_LEGEND : T3_FLOOR_LEGEND);
   const fill = blank(16, 16, 'b').map((r) => r.join(''));
   for (let cy = 0; cy < FLOOR_CELLS; cy++) {
     for (let cx = 0; cx < FLOOR_CELLS; cx++) {
       const c = cy * FLOOR_CELLS + cx;
       const layers = classic ? [fill, cellOf(f, cx, cy), cellOf(g, cx, cy)] : [fill, cellOf(t3, cx, cy)];
-      const decor = classic ? placed(FLOOR_DECOR[c]) : t3Placed(T3_FLOOR_DECOR[tileSet][c]);
+      const decor = classic ? placed(FLOOR_DECOR[c]) : (t4 ? t4Placed(T4_FLOOR_DECOR[tileSet][c]) : t3Placed(T3_FLOOR_DECOR[tileSet][c]));
       out[`floor${c}`] = { legend: fl, layers };
       out[`floorD${c}`] = { legend: fl, layers: [...layers, decor] };
       for (const side of ['N', 'W', 'NW']) out[`floorShade${side}${c}`] = { legend: fl, layers: [...layers, SHADE[side]] };
@@ -1428,7 +1791,9 @@ export function tileEntries(propSet = 'keep', tileSet = 'classic') {
   }
   for (let v = 0; v < FACE_VARIANTS; v++) {
     for (let mask = 0; mask < 4; mask++) {
-      out[`wallFace${v}_${mask}`] = classic ? { legend: WALL_LEGEND, layers: wallFaceTile(v, mask) } : { legend: T3_WALL_LEGEND, layers: t3FaceTile(tileSet, v, mask) };
+      if (classic) out[`wallFace${v}_${mask}`] = { legend: WALL_LEGEND, layers: wallFaceTile(v, mask) };
+      else if (t4) out[`wallFace${v}_${mask}`] = { legend: T4_WALL_LEGEND, layers: t4FaceTile(tileSet, v, mask) };
+      else out[`wallFace${v}_${mask}`] = { legend: T3_WALL_LEGEND, layers: t3FaceTile(tileSet, v, mask) };
     }
   }
   for (let mask = 0; mask < 32; mask++) out[`wallTop${mask}`] = { legend: WALL_LEGEND, layers: wallTopTile(mask) };
