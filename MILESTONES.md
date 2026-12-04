@@ -825,6 +825,45 @@ Status: not started
 Status: not started
 - [ ] As T3; the music is about 176 bpm, quick and chaotic, with its randomness from an audio-only RNG.
 - [ ] `needs human`: look and sound.
+- T6 (enemy designs per theme) and T7 (a boss per floor) come after T5.
+
+### T6. Enemy designs per theme
+Status: planned (after T5; owner 2026-12-04)
+Decided: every theme gets its own drawings of the five regular enemies (chaser, shooter, swarmer, tank, summoner),
+not a palette swap; Crypt gets its own designs too (today it shares the Keep's grids). Names stay the same in the
+game and in code. The player, the player's shots and the reticle never change (`PLAYER_LOOK`, done in T3).
+- [ ] Seven designs per enemy type (walk, tell where it has one, flash, both facings), filling the same atlas keys on
+  each theme's sheet; the Keep's stay as they are.
+- [ ] A type reads as itself on every floor: same size class and rough outline, the same tell pose, the same colour
+  family (the distinct-hue and readability tests hold on every theme).
+- [ ] Hitboxes and the sprite size rules unchanged (30 px body cap, sprite at most hitbox + 8 wide and + 16 tall).
+- [ ] A test fails if two themes share an enemy grid (designs differ, not just colours).
+- [ ] `needs human`: each floor's enemies look like they belong there and are told apart at a glance.
+
+### T7. A boss per floor: screen-sized arena fights
+Status: planned (after T6; owner 2026-12-04)
+Decided: bosses are much bigger and badder than the regular enemies: about the size of the whole screen, a unique
+design and attack set per floor, themed to it. The fight is in an arena: once the player goes in, the doors lock and
+it ends when the boss or the player dies.
+Proposed (to confirm before the session starts):
+- The arena is its own one-screen room (about 30x17 tiles, fixed camera), entered through the boss room's door with a
+  fade at full black like a floor change, and built outside `floorgen.js` so seeds do not change. The floor's boss
+  room becomes the arena's entrance. The arena's walls are solid; the door is shut behind the player.
+- A screen-sized boss cannot walk corridors (any body over 30 px snags), so it is a set piece: a huge body along one
+  side or the back of the arena with hittable weak points (heads, hands, eyes, cores), parts that move, and attacks
+  that fill the open floor. Contact and hitboxes are per part, never the whole sprite.
+- Each floor's boss has 3 to 4 attacks of its own plus a phase change, every attack with a readable tell, themed:
+  e.g. Keep, a giant armoured warden (sweeping blade, shield slam, crossbow volleys); Sunken Halls, a sea hag rising
+  from flood water (tidal waves across the room, whirlpools, eel bolts); Crypt, a lich on a bone throne (grave hands
+  from the floor, soul bolts, raising the dead); Fungal Caverns, a mother cap (spore clouds, root spikes in lines,
+  puffball bursts); Ember Forge, a forge golem (lava pours, hammer quakes, slag shots); The Abyss, an eye in the dark
+  (lights out, gaze beams, tentacles from the edge); Hell, a demon lord (fire rain, chain whips, tritone roar).
+- When the boss room opens: the boss spawns after 2:00 today; proposed is that the lair door unlocks at 2:00 and the
+  stairs arrow points to it, and the player chooses when to go in. Killing the boss opens the arena door and the stairs.
+  This replaces the walking boss (`BOSS` in `src/enemies.config.js`) and touches P4 (sleeping boss, Boss Lair, Trophies):
+  agree the overlap before building.
+- [ ] Done-when to be written and confirmed with the owner at the start of the session.
+- [ ] `needs human`: each boss feels like a spectacle, is fair (every hit readable), and fits its floor.
 
 ## Out of scope for v1
 

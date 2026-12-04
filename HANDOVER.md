@@ -111,7 +111,7 @@ None of these block anything. Pick up the ones you care about.
 ## Ideas and decided-for-later
 
 From the Post-0.1 list in `MILESTONES.md`:
-- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1 theme system, T2 clutter variants and animation, T3 Sunken Halls and Fungal Caverns are done; T4 and T5 draw the rest).
+- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1 theme system, T2 clutter variants and animation, T3 Sunken Halls and Fungal Caverns are done; T4 and T5 draw the rest; then T6 enemy designs per theme and T7 a screen-sized boss per floor in a locked arena).
 - Character select. The hooded mage sprites are in the atlas as `mage:*`. Draw them in `drawPlayer` in `render.js` to use them.
 - The extension mechanic or a "part 2". The director already takes a time offset (`game.timeOffset`) so a mechanic that extends the run can hook in.
 - Global leaderboard. Needs hosting outside itch.io.
