@@ -19,16 +19,17 @@
 
 export const ROOT = 'skilltree';
 
-// The seven spokes. `hub` is where the branch's label sits on the web: a line runs from the root to
-// the hub, and from the hub to each node of the branch that needs nothing else on its own branch.
+// The seven spokes. `hub` is the (unlabelled) junction where the branch's line splits: a line runs
+// from the root to the hub, and from the hub to each node of the branch that needs nothing else on its
+// own branch. `color` is the branch's line colour on the web (owner, 0.2.0: colours, no labels).
 export const BRANCHES = [
-  { id: 'time', name: 'TIME', hub: [0, -80] },
-  { id: 'horde', name: 'HORDE', hub: [200, -110] },
-  { id: 'depths', name: 'DEPTHS', hub: [210, 10] },
-  { id: 'arsenal', name: 'ARSENAL', hub: [190, 170] },
-  { id: 'abilities', name: 'ABILITIES', hub: [0, 90] },
-  { id: 'body', name: 'BODY', hub: [-200, 20] },
-  { id: 'plunder', name: 'PLUNDER', hub: [-170, -130] },
+  { id: 'time', name: 'TIME', hub: [0, -80], color: '#6fb7ff' },
+  { id: 'horde', name: 'HORDE', hub: [200, -110], color: '#ff6b6b' },
+  { id: 'depths', name: 'DEPTHS', hub: [210, 0], color: '#b48cff' },
+  { id: 'arsenal', name: 'ARSENAL', hub: [190, 170], color: '#ffa24c' },
+  { id: 'abilities', name: 'ABILITIES', hub: [0, 90], color: '#4fd6c8' },
+  { id: 'body', name: 'BODY', hub: [-200, 20], color: '#7ddc6a' },
+  { id: 'plunder', name: 'PLUNDER', hub: [-170, -130], color: '#ff8fd0' },
 ];
 
 export const TREE = [

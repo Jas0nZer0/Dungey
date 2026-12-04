@@ -7,13 +7,13 @@ import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL, TEXT } from './ui.config.js'
 import { store } from './storage.js';
 import { measureText, FONTS } from './art/font.js';
 import {
-  fxNow, prune, flashAlpha, shakeX, nodeAlpha, hubAlpha, lineAlpha, wireProgress, floats, sparks,
+  fxNow, prune, flashAlpha, shakeX, nodeAlpha, lineAlpha, wireProgress, floats, sparks,
 } from './sanctumFx.js';
 import { ui, settingValue, currentNotice } from './ui.js';
-import { BRANCHES, ROOT, NODE } from './tree.config.js';
+import { ROOT, NODE } from './tree.config.js';
 import { floorsShown } from './tree.js';
 import {
-  sanctumRects, webLines, nodeLabels, tooltipLines, hubRect, hubVisible, toScreen, zoomOf, TIP, VIEW, SANCTUM_HINT_Y,
+  sanctumRects, webLines, nodeLabels, tooltipLines, toScreen, zoomOf, branchColor, TIP, VIEW, SANCTUM_HINT_Y,
 } from './sanctumLayout.js';
 
 const GOLD = '#ffd86b';
@@ -253,40 +253,45 @@ export function drawSanctum(g) {
   ctx.beginPath();
   ctx.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
   ctx.clip();
-  ctx.lineWidth = 2;
   const t = fxNow();
   prune(t);
-  const FAINT = 'rgba(255,255,255,0.22)';
-  const seg = (a, b, color) => { ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); };
-  for (const l of webLines(d.ranks, true)) {
-    const a = toScreen(cam, ...l.a);
-    const b = toScreen(cam, ...l.b);
-    ctx.globalAlpha = lineAlpha(l, t); // a line a purchase just revealed fades in
-    const wp = wireProgress(l, t); // a line a purchase just lit fills with gold from its start
-    if (wp !== null) {
-      seg(a, b, FAINT);
-      seg(a, [a[0] + (b[0] - a[0]) * wp, a[1] + (b[1] - a[1]) * wp], GOLD);
-    } else seg(a, b, l.met ? GOLD : FAINT);
-  }
-  ctx.globalAlpha = 1;
-  g.TXT.size = TEXT.small;
-  g.TXT.align = 'center';
-  for (const b of BRANCHES) {
-    if (!hubVisible(b, d.ranks)) continue;
-    ctx.globalAlpha = hubAlpha(b.id, t);
-    const h = hubRect(cam, b);
-    const { x, y } = h;
-    g.fill('rgba(20,16,30,0.92)');
-    ctx.fillRect(x, y, h.w, h.h);
-    ctx.strokeStyle = 'rgba(255,216,107,0.5)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, h.w - 1, h.h - 1);
-    if (x >= VIEW.x && y >= VIEW.y && x + h.w <= VIEW.x + VIEW.w && y + h.h <= VIEW.y + VIEW.h) {
-      g.fill('#cfd8ff');
-      g.txt(b.name, x + h.w / 2, y + 19);
+  // Metro-style lines in the branch colours: faint until lit, then solid. Unlit lines go first so a lit
+  // line shows on top where two share a leg.
+  const Zl = zoomOf(cam);
+  ctx.lineWidth = Math.max(2, Math.round(4 * Zl.s));
+  ctx.lineJoin = 'miter';
+  ctx.lineCap = 'square';
+  const path = (pts, color, upto = 1) => { // the first `upto` (0..1) of a polyline, by length
+    const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+    let left = lens.reduce((x, y) => x + y, 0) * upto;
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(...pts[0]);
+    for (let i = 1; i < pts.length && left > 0; i++) {
+      const f = Math.min(1, left / (lens[i - 1] || 1));
+      ctx.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f);
+      left -= lens[i - 1];
+    }
+    ctx.stroke();
+  };
+  const lines = webLines(d.ranks, true);
+  for (const lit of [false, true]) {
+    for (const l of lines) {
+      const wp = wireProgress(l, t); // a line a purchase just lit fills with colour from its start
+      if (l.met !== lit && wp === null) continue;
+      if (wp !== null && lit) continue; // animating lines are drawn in the unlit pass, then filled below
+      const pts = l.pts.map((p) => toScreen(cam, ...p));
+      const color = branchColor(l.branch);
+      const alpha = lineAlpha(l, t); // a line a purchase just revealed fades in
+      ctx.globalAlpha = alpha * 0.28;
+      path(pts, color);
+      ctx.globalAlpha = alpha;
+      if (wp !== null) path(pts, color, wp);
+      else if (l.met) path(pts, color);
     }
   }
   ctx.globalAlpha = 1;
+  ctx.lineCap = 'butt';
   const focus = sanctumFocus(rects);
   const Z = zoomOf(cam);
   rects.forEach((r0, i) => {
@@ -299,6 +304,13 @@ export function drawSanctum(g) {
     const dull = lab.state === 'locked' || lab.state === 'soon';
     g.panel(r.x, r.y, r.w, r.h, lab.state === 'maxed' || selected || r.id === ROOT ? 'panel:1' : 'panel:0');
     if (dull) { g.fill('rgba(0,0,0,0.45)'); ctx.fillRect(r.x, r.y, r.w, r.h); }
+    if (r.id !== ROOT) { // the branch's colour as a stripe along the top, dimmer while out of reach
+      const a0 = ctx.globalAlpha;
+      ctx.globalAlpha = a0 * (dull ? 0.5 : 1);
+      g.fill(branchColor(NODE[r.id].branch));
+      ctx.fillRect(r.x + 4, r.y + 4, r.w - 8, 2 * Math.max(1, Z.k / 2));
+      ctx.globalAlpha = a0;
+    }
     const fl = flashAlpha(r.id, t); // a purchase flashes the box gold
     if (fl > 0) { g.fill(`rgba(255,216,107,${fl.toFixed(3)})`); ctx.fillRect(r.x, r.y, r.w, r.h); }
     if (selected || r.id === focus) {
@@ -360,7 +372,7 @@ export function drawSanctum(g) {
     g.TXT.align = l.align;
     g.TXT.slant = !!l.slant;
     g.fill({
-      name: GOLD, status: '#fff', effect: '#fff', now: '#9fe08a', quip: QUIP, footer: STATE_COLOR[l.state],
+      name: focus === ROOT ? GOLD : branchColor(NODE[focus]?.branch), status: '#fff', effect: '#fff', now: '#9fe08a', quip: QUIP, footer: STATE_COLOR[l.state],
     }[l.role]);
     g.txt(l.text, l.x, l.y);
   }

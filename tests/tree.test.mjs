@@ -204,31 +204,44 @@ test('quips: Hourglass shows the quip of the next rank, the last one once maxed'
 
 // ---------- the web ----------
 
-test('web: no two boxes (nodes and branch hubs) overlap, and no line runs through a box it does not join', async () => {
+test('web: no two boxes overlap; lines are metro-style legs that never run through a box they do not join', async () => {
   const L = await import('../src/sanctumLayout.js');
-  const boxes = [...TREE.map((n) => ({ id: n.id, ...L.worldBox(n.id), c: n.web })), ...BRANCHES.map((b) => ({ id: `hub:${b.id}`, ...L.hubBox(b), c: b.hub }))];
+  const boxes = TREE.map((n) => ({ id: n.id, ...L.worldBox(n.id), c: n.web }));
   const pad = 4;
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const a = boxes[i]; const b = boxes[j];
     assert.ok(!(a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad), `${a.id} overlaps ${b.id}`);
   }
-  const segHits = ([x0, y0], [x1, y1], r) => { // Liang-Barsky against the box grown by 3 px
-    const g = 3;
-    let t0 = 0; let t1 = 1;
-    const dx = x1 - x0; const dy = y1 - y0;
-    for (const [p, q] of [[-dx, x0 - (r.x - g)], [dx, r.x + r.w + g - x0], [-dy, y0 - (r.y - g)], [dy, r.y + r.h + g - y0]]) {
-      if (p === 0) { if (q < 0) return false; continue; }
-      const t = q / p;
-      if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
-    }
-    return true;
-  };
   const same = (p, q) => p[0] === q[0] && p[1] === q[1];
   const lines = L.webLines({});
-  for (const l of lines) for (const b of boxes) if (!same(b.c, l.a) && !same(b.c, l.b)) assert.ok(!segHits(l.a, l.b, b), `line ${l.a} to ${l.b} runs through ${b.id}`);
-  // every node hangs on a line: the root to each hub, and something to every other node
+  for (const l of lines) {
+    assert.ok(same(l.pts[0], l.a) && same(l.pts[l.pts.length - 1], l.b), 'a route runs from a to b');
+    assert.ok(l.pts.length <= 3, 'two legs at most');
+    for (let i = 1; i < l.pts.length; i++) {
+      const dx = Math.abs(l.pts[i][0] - l.pts[i - 1][0]); const dy = Math.abs(l.pts[i][1] - l.pts[i - 1][1]);
+      assert.ok(dx === 0 || dy === 0 || dx === dy, `leg ${l.pts[i - 1]} to ${l.pts[i]} is horizontal, vertical or 45 degrees`);
+      for (const b of boxes) if (!same(b.c, l.a) && !same(b.c, l.b)) assert.ok(!L.segHits(l.pts[i - 1], l.pts[i], b), `line ${l.a} to ${l.b} runs through ${b.id}`);
+    }
+    assert.ok(BRANCHES.some((b) => b.id === l.branch), 'every line has a branch colour');
+  }
+  // lines of different branches never share track (they would read as one line in two colours)
+  const legs = lines.flatMap((l) => l.pts.slice(1).map((p, i) => ({ a: l.pts[i], b: p, branch: l.branch })));
+  const overlapLen = (s, t) => { // length two collinear legs share, else 0
+    const d = [s.b[0] - s.a[0], s.b[1] - s.a[1]]; const len = Math.hypot(...d); const u = [d[0] / len, d[1] / len];
+    const cross = (p) => (p[0] - s.a[0]) * u[1] - (p[1] - s.a[1]) * u[0];
+    if (Math.abs(cross(t.a)) > 0.5 || Math.abs(cross(t.b)) > 0.5) return 0;
+    const proj = (p) => (p[0] - s.a[0]) * u[0] + (p[1] - s.a[1]) * u[1];
+    const lo = Math.max(0, Math.min(proj(t.a), proj(t.b))); const hi = Math.min(len, Math.max(proj(t.a), proj(t.b)));
+    return Math.max(0, hi - lo);
+  };
+  for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
+    if (legs[i].branch === legs[j].branch) continue;
+    assert.ok(overlapLen(legs[i], legs[j]) < 1, `${legs[i].branch} and ${legs[j].branch} share track near ${legs[i].a}`);
+  }
+  // every node hangs on a line: the root to each branch's junction, and something to every other node
   for (const n of TREE) if (n.id !== 'skilltree') assert.ok(lines.some((l) => same(l.b, n.web)), `${n.id} has a line in`);
   assert.equal(lines.filter((l) => same(l.a, NODE.skilltree.web)).length, BRANCHES.length);
+  assert.equal(new Set(BRANCHES.map((b) => b.color)).size, BRANCHES.length, 'seven different colours');
 });
 
 test('web: the camera starts on the root, clamps to the web, and follows a selected node into view', async () => {

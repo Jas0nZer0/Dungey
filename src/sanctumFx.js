@@ -2,13 +2,13 @@
 // records what a purchase changed, menus.js asks how each thing should look at time `t`.
 //
 // A purchase that works:  the box flashes gold, "-cost" floats up from it, ember sparks burst out (the
-//                         small squares that fade as they fall), gold runs along each line it just lit, and nodes,
-//                         hubs and lines it revealed fade in once the gold arrives.
+//                         small squares that fade as they fall), colour runs along each line it just lit, and nodes
+//                         and lines it revealed fade in once the colour arrives.
 // A purchase that fails:  the box shakes.
 // Purely visual: nothing here touches the store or the rules.
-import { NODE, BRANCHES } from './tree.config.js';
+import { NODE } from './tree.config.js';
 import { visibility } from './tree.js';
-import { webLines, hubVisible, BOX } from './sanctumLayout.js';
+import { webLines, BOX } from './sanctumLayout.js';
 
 export const FX = {
   flash: 0.35,
@@ -67,9 +67,6 @@ export function bought(id, cost, before, after, t = fxNow(), rand = Math.random)
     if (v0 === v1 || v1 === 'hidden') continue;
     L.push({ kind: 'node', id: n.id, from: v0 === 'hidden' ? 0 : 0.35, t0: t, delay: FX.revealDelay, dur: FX.reveal });
   }
-  for (const b of BRANCHES) {
-    if (!hubVisible(b, before) && hubVisible(b, after)) L.push({ kind: 'hub', id: b.id, from: 0, t0: t, delay: FX.revealDelay, dur: FX.reveal });
-  }
 }
 
 // Record a purchase of `id` that could not happen.
@@ -88,7 +85,6 @@ export const clear = () => { sfx.list = []; };
 export const flashAlpha = (id, t) => { const p = find(t, 'flash', (e) => e.id === id); return p === null ? 0 : 0.7 * (1 - p); };
 export const shakeX = (id, t) => { const p = find(t, 'shake', (e) => e.id === id); return p === null ? 0 : Math.round(Math.sin(p * Math.PI * 6) * FX.shakePx * (1 - p)) || 0; };
 export const nodeAlpha = (id, t) => revealAlpha(t, 'node', (e) => e.id === id);
-export const hubAlpha = (id, t) => revealAlpha(t, 'hub', (e) => e.id === id);
 export const lineAlpha = (l, t) => revealAlpha(t, 'line', (e) => e.key === lineKey(l));
 // How far the gold has run along a newly lit line (0..1), or null when it is not animating.
 export const wireProgress = (l, t) => find(t, 'wire', (e) => e.key === lineKey(l));

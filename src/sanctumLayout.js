@@ -48,14 +48,10 @@ export const BUTTONS = [
 ];
 const MARGIN = 24; // the camera keeps a selected node this far inside the view
 
-// World box of a node, and of a branch's hub label.
+// World box of a node.
 export function worldBox(id) {
   const [x, y] = NODE[id].web;
   return { x: x - BOX.w / 2, y: y - BOX.h / 2, w: BOX.w, h: BOX.h };
-}
-export function hubBox(b) {
-  const w = measureText(b.name, 2) + 16;
-  return { x: b.hub[0] - w / 2, y: b.hub[1] - 12, w, h: 24 };
 }
 
 // The world rectangle the camera may show: the visible part of the web (all of it when `ranks` is
@@ -67,10 +63,7 @@ export const hubVisible = (b, ranks) => !ranks || TREE.some((n) => n.branch === 
 export function worldBounds(ranks, z = DEFAULT_ZOOM) {
   const Z = ZOOMS[z];
   const half = (cx, cy, w, h) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
-  const boxes = [
-    ...visibleNodes(ranks).map((n) => half(n.web[0], n.web[1], Z.w / Z.s, Z.h / Z.s)),
-    ...BRANCHES.filter((b) => hubVisible(b, ranks)).map((b) => { const h = hubBox(b); return half(b.hub[0], b.hub[1], h.w / Z.s, h.h / Z.s); }),
-  ];
+  const boxes = visibleNodes(ranks).map((n) => half(n.web[0], n.web[1], Z.w / Z.s, Z.h / Z.s));
   const m = 40 / Z.s;
   const x0 = Math.min(...boxes.map((b) => b.x)) - m;
   const y0 = Math.min(...boxes.map((b) => b.y)) - m;
@@ -115,12 +108,7 @@ export function nodeRect(cam, id) {
   const [cx, cy] = toScreen(cam, ...NODE[id].web);
   return { x: cx - Z.w / 2, y: cy - Z.h / 2, w: Z.w, h: Z.h };
 }
-// A hub label's screen box: always the 2x main font, centred on the hub.
-export function hubRect(cam, b) {
-  const h = hubBox(b);
-  const [cx, cy] = toScreen(cam, ...b.hub);
-  return { x: cx - h.w / 2, y: cy - h.h / 2, w: h.w, h: h.h };
-}
+
 const inside = (r, v) => r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + v.w && r.y + r.h <= v.y + v.h;
 const hits = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 export const inView = (x, y) => hits(VIEW, x, y);
@@ -187,24 +175,65 @@ export function moveSel(rects, i, dx, dy) {
 // The first visible node of each branch in config order, for branches with one (Q and E jump between these).
 export const branchHeads = (ranks) => BRANCHES.map((b) => TREE.find((n) => n.branch === b.id && (!ranks || visibility(n.id, ranks) !== 'hidden'))?.id).filter(Boolean);
 
+// Lines run like a metro map (owner, 0.2.0): only horizontal, vertical and 45 degree legs. A link from
+// a to b is two legs, one diagonal and one straight; `octilinear` puts the diagonal first or last.
+export function octilinear(a, b, diagFirst) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const d = Math.min(Math.abs(dx), Math.abs(dy));
+  const sx = Math.sign(dx);
+  const sy = Math.sign(dy);
+  const mid = diagFirst ? [a[0] + sx * d, a[1] + sy * d] : [b[0] - sx * d, b[1] - sy * d];
+  const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+  return same(mid, a) || same(mid, b) ? [a, b] : [a, mid, b];
+}
+// Does segment p0-p1 pass through box r (grown by `g` px)? Liang-Barsky clipping.
+export function segHits([x0, y0], [x1, y1], r, g = 3) {
+  let t0 = 0; let t1 = 1;
+  const dx = x1 - x0; const dy = y1 - y0;
+  for (const [p, q] of [[-dx, x0 - (r.x - g)], [dx, r.x + r.w + g - x0], [-dy, y0 - (r.y - g)], [dy, r.y + r.h + g - y0]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
+}
+// The route for a link: diagonal first unless that runs through a box it does not join, then diagonal
+// last; if both do, diagonal first (a test keeps the web free of those). Fixed for the whole web, so a
+// purchase never moves a line.
+const ROUTES = new Map();
+function route(a, b) {
+  const key = `${a.join(',')}>${b.join(',')}`;
+  if (ROUTES.has(key)) return ROUTES.get(key);
+  const ends = (n) => (n.web[0] === a[0] && n.web[1] === a[1]) || (n.web[0] === b[0] && n.web[1] === b[1]);
+  const others = TREE.filter((n) => !ends(n)).map((n) => worldBox(n.id));
+  const clear = (pts) => pts.slice(1).every((p, i) => others.every((r) => !segHits(pts[i], p, r)));
+  const first = octilinear(a, b, true);
+  const pts = clear(first) ? first : (clear(octilinear(a, b, false)) ? octilinear(a, b, false) : first);
+  ROUTES.set(key, pts);
+  return pts;
+}
+
 // The web's lines, in world pixels: root to each hub, hub to each node of its branch that needs nothing
 // else on that branch, and node to node within a branch. Needs on another branch are only named in the
-// tooltip. [{ a: [x, y], b: [x, y], met }] where `met` is true once the line's start is owned.
-// With `fog` true, only lines whose two ends are on the visible web.
+// tooltip. [{ a: [x, y], b: [x, y], pts: the route's points (a ... b), branch, met }] where `met` is
+// true once the line's start is owned. With `fog` true, only lines whose two ends are on the visible web.
 export function webLines(ranks, fog = false) {
   const out = [];
   const root = NODE[ROOT].web;
   const rootOwned = rankOf(ranks, ROOT) >= 1;
   const seen = (id) => !fog || visibility(id, ranks) !== 'hidden';
-  for (const b of BRANCHES) if (!fog || hubVisible(b, ranks)) out.push({ a: root, b: b.hub, met: rootOwned });
+  const line = (a, b, branch, met) => out.push({ a, b, pts: route(a, b), branch, met });
+  for (const b of BRANCHES) if (!fog || hubVisible(b, ranks)) line(root, b.hub, b.id, rootOwned);
   for (const n of TREE) {
     if (n.id === ROOT || !seen(n.id)) continue;
     const parents = [...needsOf(n.id), ...(n.any ?? []).map((id) => [id, 1])].filter(([id]) => NODE[id].branch === n.branch);
-    if (!parents.length) out.push({ a: BRANCHES.find((b) => b.id === n.branch).hub, b: n.web, met: rootOwned });
-    for (const [id, r] of parents) if (seen(id)) out.push({ a: NODE[id].web, b: n.web, met: rankOf(ranks, id) >= r });
+    if (!parents.length) line(BRANCHES.find((b) => b.id === n.branch).hub, n.web, n.branch, rootOwned);
+    for (const [id, r] of parents) if (seen(id)) line(NODE[id].web, n.web, n.branch, rankOf(ranks, id) >= r);
   }
   return out;
 }
+export const branchColor = (branch) => BRANCHES.find((b) => b.id === branch)?.color ?? '#ffd86b';
 
 // What a node box says under its name: rank on the left, cost or state on the right.
 export function nodeLabels(id, ranks, embers) {

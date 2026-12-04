@@ -552,6 +552,16 @@ test that required the unbundled copy now requires the bundle.
 
 `npm test`: 364 (363 pass, 1 older skip).
 
+**Revision 5 (owner): branch colours and metro lines.**
+- *Branch labels and colours:* the labels (BODY, PLUNDER...) are gone. Each branch has a `color` in `BRANCHES`, and its `hub` stays as an unlabelled junction where the branch's line splits.
+- *Lines:* drawn in the branch colour, faint (28%) until lit and solid once lit; unlit lines are drawn first. Width is 4 px at 1x and scales with zoom. When a purchase lights a line, its colour runs along it.
+- *Nodes and tooltip:* each node box has a stripe in its branch colour along the top (dimmed while out of reach), and the tooltip name takes the branch colour (the root stays gold).
+- *Routing:* every link is two legs, one at 45 degrees and one horizontal or vertical (`octilinear` in `sanctumLayout.js`). Diagonal first is the default; it switches to diagonal last when that would run through a box. Routes are fixed per link, so a purchase never moves a line.
+- *Tests:* every leg is 0, 45 or 90 degrees; no leg runs through a box it does not join; no two branches share track; the seven colours differ.
+- *Moved:* the Depths junction moved from (210, 10) to (210, 0), because its trunk shared the first diagonal with Arsenal's.
+
+`npm test`: 364 (363 pass, 1 older skip).
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).
