@@ -349,3 +349,11 @@ test('the Body line meets the root level with its centre', () => {
   const body = SL.webLines(ALL).find((l) => l.branch === 'body' && l.a[0] === 0 && l.a[1] === 0);
   assert.ok(body.pts.every((p) => p[1] === 0), 'straight across into the middle of SKILL TREE');
 });
+
+test('boxes show four statuses by border colour; tooltips have no "Needs" line', () => {
+  assert.deepEqual(['locked', 'soon', 'short', 'available', 'maxed'].map(Menus.boxStatus), ['unavailable', 'unavailable', 'short', 'available', 'maxed']);
+  assert.equal(new Set(Object.values(Menus.BOX_STATUS)).size, 4, 'four different colours');
+  for (const n of TREE) for (const ranks of [{}, { skilltree: 1 }, ALL]) {
+    for (const l of SL.tooltipLines(n.id, ranks, 0)) assert.ok(!/^Needs?\b/.test(l.text), `${n.id}: ${l.text}`);
+  }
+});

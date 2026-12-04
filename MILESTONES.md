@@ -571,6 +571,17 @@ test that required the unbundled copy now requires the bundle.
 
 `npm test`: 367 (366 pass, 1 older skip).
 
+**Revision 7 (owner): box status colours, owned fill, no "Needs" line.**
+- The tooltip's "Needs: X" / "Need N more" line is gone, because it did not always fit.
+- Each box shows its status as an inner border colour (`BOX_STATUS` / `boxStatus` in `menus.js`):
+  - grey: unavailable (locked, Coming soon, ????);
+  - red: not enough embers;
+  - green: purchasable;
+  - gold: maxed.
+- Any owned box, whatever its rank, is filled with its branch colour at 32% (the root is filled gold).
+
+`npm test`: 368 (367 pass, 1 older skip).
+
 ### P3. Gating: Horde, Arsenal cards and weapons, Body, Time
 Status: not started
 - [ ] Each node whose effect lands here gets `live: true` in `src/tree.config.js` (P2 Handoff).

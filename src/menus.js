@@ -11,7 +11,7 @@ import {
 } from './sanctumFx.js';
 import { ui, settingValue, currentNotice } from './ui.js';
 import { ROOT, NODE } from './tree.config.js';
-import { floorsShown } from './tree.js';
+import { floorsShown, rankOf } from './tree.js';
 import {
   sanctumRects, webLines, nodeLabels, tooltipLines, toScreen, zoomOf, branchColor, TIP, VIEW, SANCTUM_HINT_Y,
 } from './sanctumLayout.js';
@@ -218,11 +218,19 @@ export function drawMapCaptions(g, rect) {
 }
 
 // ---------- the Sanctum (skill tree) ----------
-// Colours per node state: the box's cost text, and the tooltip footer.
+// Colours per node state: the cost text on a box.
 const STATE_COLOR = {
   available: GOLD, short: '#e07a6a', locked: '#8a8a96', soon: '#8a8a96', maxed: '#8fe08a',
 };
 const QUIP = '#a89cc4'; // muted lilac, drawn slanted
+// A node box's status, shown as the colour of its inner border (owner, 0.2.0).
+export const BOX_STATUS = {
+  unavailable: '#5c5c6a', // locked, Coming soon, or ????
+  short: '#c0503c', // not enough embers
+  available: '#7fd36b', // can be bought now
+  maxed: GOLD,
+};
+export const boxStatus = (state) => (state === 'locked' || state === 'soon' ? 'unavailable' : state);
 
 // The focused node: the one under the selection, else the last node looked at.
 export function sanctumFocus(rects = sanctumRects(ui.cam, store.data.ranks)) {
@@ -317,11 +325,23 @@ export function drawSanctum(g) {
     const dull = lab.state === 'locked' || lab.state === 'soon';
     g.panel(r.x, r.y, r.w, r.h, lab.state === 'maxed' || selected || r.id === ROOT ? 'panel:1' : 'panel:0');
     if (dull) { g.fill('rgba(0,0,0,0.45)'); ctx.fillRect(r.x, r.y, r.w, r.h); }
+    // Owned (any rank): the box is filled with its branch's colour.
+    if (rankOf(d.ranks, r.id) >= 1) {
+      g.fill(r.id === ROOT ? GOLD : branchColor(NODE[r.id].branch));
+      const a0 = ctx.globalAlpha;
+      ctx.globalAlpha = a0 * 0.32;
+      ctx.fillRect(r.x + 3, r.y + 3, r.w - 6, r.h - 6);
+      ctx.globalAlpha = a0;
+    }
+    // Status: the inner border's colour.
+    ctx.strokeStyle = BOX_STATUS[boxStatus(lab.state)];
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
     if (r.id !== ROOT) { // the branch's colour as a stripe along the top, dimmer while out of reach
       const a0 = ctx.globalAlpha;
       ctx.globalAlpha = a0 * (dull ? 0.5 : 1);
       g.fill(branchColor(NODE[r.id].branch));
-      ctx.fillRect(r.x + 4, r.y + 4, r.w - 8, 2 * Math.max(1, Z.k / 2));
+      ctx.fillRect(r.x + 5, r.y + 5, r.w - 10, 2 * Math.max(1, Z.k / 2));
       ctx.globalAlpha = a0;
     }
     const fl = flashAlpha(r.id, t); // a purchase flashes the box gold
@@ -386,7 +406,7 @@ export function drawSanctum(g) {
     g.TXT.slant = !!l.slant;
     const tint = focus === ROOT ? null : branchColor(NODE[focus]?.branch);
     g.fill({
-      name: tint ?? GOLD, status: '#fff', effect: '#fff', now: '#9fe08a', quip: tint ?? QUIP, footer: STATE_COLOR[l.state],
+      name: tint ?? GOLD, status: '#fff', effect: '#fff', now: '#9fe08a', quip: tint ?? QUIP,
     }[l.role]);
     if (l.role === 'quip') waveText(g, l.text, l.x, l.y, t);
     else g.txt(l.text, l.x, l.y);

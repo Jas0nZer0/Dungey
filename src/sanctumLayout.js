@@ -11,7 +11,7 @@
 //   y 536       the key hint
 import { BRANCHES, NODE, TREE, ROOT } from './tree.config.js';
 import {
-  rankOf, nextCost, nodeState, missingNeeds, quipFor, needsOf, visibility,
+  rankOf, nextCost, nodeState, quipFor, needsOf, visibility,
 } from './tree.js';
 import { wrapText, measureText } from './art/font.js';
 import { rulesFrom } from './meta.js';
@@ -247,7 +247,7 @@ export function nodeLabels(id, ranks, embers) {
 }
 
 // The tooltip for a node, laid out: [{ text, role, x, y, align, slant }]. Roles: 'name', 'status',
-// 'effect', 'now' (the node's current value, if it has one), 'quip', 'footer' (only when something is missing). Everything wraps inside TIP.
+// 'effect', 'now' (the node's current value, if it has one), 'quip'. Everything wraps inside TIP.
 export function tooltipLines(id, ranks, embers) {
   const n = NODE[id];
   if (!n) return [];
@@ -279,11 +279,7 @@ export function tooltipLines(id, ranks, embers) {
     else { lines.push({ text: now, role: 'now', x: left, row, align: 'left' }); row++; }
   }
   for (const t of wrapText(quipFor(id, ranks), w - 8, k)) { lines.push({ text: t, role: 'quip', x: left, row, align: 'left', slant: true }); row++; }
-  const missing = missingNeeds(id, ranks);
-  let footer = '';
-  if ((s === 'locked' || s === 'soon') && missing.length) footer = `Needs: ${missing.join(', ')}`;
-  else if (s === 'short') footer = `Need ${cost - embers} more`;
-  if (footer) { lines.push({ text: footer, role: 'footer', state: s, x: left, row, align: 'left' }); row++; }
+  // No "Needs" line (owner, 0.2.0): the box's status colour says whether it can be bought.
   return spread(lines, row);
 }
 
