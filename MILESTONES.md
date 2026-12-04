@@ -818,7 +818,7 @@ new theme's creature overrides cover the enemy ramps only. Known: the coral's gr
 close to kelp, the puffball is small, and Caverns floor detail is faint at 1x; judge in play.
 
 ### T4. Ember Forge and The Abyss
-Status: done (the look and sound check needs a person)
+Status: done, signed off by the owner on 2026-12-04
 - [x] Palette, floor pattern, wall face, decals, prop set (variants and animation) and music for each; `standIn`
   removed (only Hell keeps it); the "themes differ" and readability tests pass for every pair of the six drawn themes.
 - [x] Ember Forge (floor 5): black basalt with orange and red; columnar basalt floor with lava in about one joint in
@@ -842,8 +842,8 @@ Status: done (the look and sound check needs a person)
   floor, before and after: Forge chaser 173 to 210, tank 85 to 108, the rest about the same (all at or above the
   Keep's); Abyss chaser 132 to 152, shooter 172 to 182, swarmer 149 to 163, tank 80 to 93, summoner 90 to 133, boss
   140 to 132 (the bone boss is lighter than the old one; the floor behind it is calmer). All drawn-pair and readability
-  tests pass. `needs human`: whether that is enough in play.
-- [ ] `needs human`: look and sound (`?play&seed=1&theme=forge|abyss`; `node scripts/art-scene.mjs <dir>` and
+  tests pass. The owner checked it: "looks better".
+- [~] `needs human`: look and sound. Closed by the owner's sign-off of T4 on 2026-12-04 (`?play&seed=1&theme=forge|abyss`; `node scripts/art-scene.mjs <dir>` and
   `node scripts/art-props.mjs <dir>` draw them without a browser).
 
 **Handoff:** Layout: `TILE_SETS` gains `forge` and `abyss`; their grids sit in `src/art/data.js` under "T4 tile sets":
