@@ -33,6 +33,7 @@ import { shakeOffset } from './shake.js';
 import { createMinimap } from './minimap.js';
 import { ui, context } from './ui.js';
 import { store } from './storage.js';
+import { floorsShown } from './tree.js';
 import {
   drawTitle, drawPause, drawHowto, drawSettings, drawHistory, drawSanctum, drawHint, drawMapCaptions,
 } from './menus.js';
@@ -676,23 +677,26 @@ function drawHud(colors) {
   const maxHp = build.stats.maxHp;
   for (let i = 0; i < maxHp; i++) blit(`icon:${i < game.hp ? 'heart' : 'heartEmpty'}:2`, 12 + (i % 12) * 18, 8 + Math.floor(i / 12) * 18);
   const row = 30 + Math.floor((maxHp - 1) / 12) * 18;
-  // The run timer counts down; past it (Overtime) it counts the time beyond, in red.
+  // The run timer, large at top centre. It counts down; past it (Overtime) it counts the time beyond, in red.
   const left = timeLeft();
-  blit('icon:clock:2', 12, row);
   if (left <= 0) fill('#ff5a5a');
   else if (left <= HUD_TIMER_WARN) fill(Math.floor(game.time * 4) % 2 === 0 ? '#ff5a5a' : text);
-  txt(clock(left > 0 ? Math.ceil(left) : game.time - game.timeLimit), 34, row + 13);
+  TXT.align = 'center';
+  TXT.size = TEXT.heading;
+  txt(clock(left > 0 ? Math.ceil(left) : game.time - game.timeLimit), VIEW_W / 2, 36);
+  TXT.size = TEXT.body;
+  TXT.align = 'left';
   fill(text);
-  blit('icon:skull:2', 92, row);
-  txt(String(game.kills), 114, row + 13);
-  blit('icon:coin:2', 172, row);
-  txt(String(Math.floor(game.score)), 194, row + 13);
+  blit('icon:skull:2', 12, row);
+  txt(String(game.kills), 34, row + 13);
   fill(EMBER_COLOR);
-  txt(`Embers ${Math.floor(game.embers)}`, 280, row + 13);
+  txt(`Embers ${Math.floor(game.embers)}`, 100, row + 13);
   fill(text);
   TXT.align = 'right';
-  blit('icon:stairs:2', VIEW_W - 12 - 16, 8);
-  txt(`Floor ${game.floor}   Seed ${game.seed}`, VIEW_W - 36, 22);
+  if (floorsShown(store.data.ranks)) {
+    blit('icon:stairs:2', VIEW_W - 12 - 16, 8);
+    txt(`Floor ${game.floor}`, VIEW_W - 36, 22);
+  }
   // Hidden when the run timer ends before the boss would appear (short runs before P4's lairs).
   const bossTooLate = !game.rules.overtime && !game.boss && !game.bossDefeated && bossTimeLeft() >= timeLeft();
   if (game.layout.exit && !bossTooLate) {
@@ -714,7 +718,9 @@ function drawHud(colors) {
   if (clockTime() > DIFFICULTY.softCap) {
     // Pulse so the player notices the exponential phase has begun.
     fill(Math.floor(game.time * 2) % 2 === 0 ? '#ff5a5a' : '#ffb0b0');
-    txt('OVERTIME: x2 embers', 12, 68);
+    TXT.align = 'center';
+    txt('OVERTIME: x2 embers', VIEW_W / 2, 60);
+    TXT.align = 'left';
   }
 }
 
@@ -868,31 +874,26 @@ export function render(paused) {
     TXT.size = TEXT.title;
     txt(r.endReason === 'time' ? "TIME'S UP" : 'YOU DIED', VIEW_W / 2, VIEW_H / 2 - 70);
     TXT.size = TEXT.body;
+    // One centred line per stat (owner, 0.2.0).
     const rows = [
-      ['Embers', `+${ui.banked}   (bank ${store.data.embers})`],
-      ['Survived', clock(r.time)],
-      ['Kills', String(r.kills)],
-      ['Score', String(r.score)],
-      ['Level', String(build.level)],
+      `Embers: +${ui.banked}   (bank ${store.data.embers})`,
+      `Survived: ${clock(r.time)}`,
+      `Kills: ${r.kills}`,
+      `Level: ${build.level}`,
     ];
-    if (r.reachedOvertime) rows.push(['Overtime', clock(r.overtime)]);
-    rows.forEach(([k, v], i) => {
-      const y = VIEW_H / 2 - 40 + i * 22;
-      TXT.align = 'right';
-      txt(k, VIEW_W / 2 - 10, y);
-      TXT.align = 'left';
-      txt(v, VIEW_W / 2 + 10, y);
-    });
+    if (floorsShown(store.data.ranks)) rows.push(`Floor: ${game.floor}`);
+    if (r.reachedOvertime) rows.push(`Overtime: ${clock(r.overtime)}`);
     TXT.align = 'center';
+    rows.forEach((line, i) => txt(line, VIEW_W / 2, VIEW_H / 2 - 40 + i * 22));
     const b = store.data.best;
     const nb = ui.newBest;
-    if (nb && (nb.score || nb.time || nb.kills)) {
+    if (nb && (nb.embers || nb.time || nb.kills)) {
       fill('#ffd86b');
-      txt(`New best: ${[nb.score && 'score', nb.time && 'time', nb.kills && 'kills'].filter(Boolean).join(', ')}`, VIEW_W / 2, VIEW_H / 2 + 98);
+      txt(`New best: ${[nb.embers && 'embers', nb.time && 'time', nb.kills && 'kills'].filter(Boolean).join(', ')}`, VIEW_W / 2, VIEW_H / 2 + 98);
     }
     fill('#ccc');
     TXT.size = TEXT.body;
-    txt(`High score: ${b.score}   Best time: ${clock(b.time)}   Most kills: ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
+    txt(`Most embers: ${b.embers}   Best time: ${clock(b.time)}   Most kills: ${b.kills}`, VIEW_W / 2, VIEW_H / 2 + 126);
     fill('#fff');
     txt('Continue: R/Enter/Esc/Click', VIEW_W / 2, VIEW_H / 2 + 158);
     drawCrosshair();

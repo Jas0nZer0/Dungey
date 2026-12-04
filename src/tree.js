@@ -70,6 +70,9 @@ export function buy(store, id) {
 }
 
 // Nodes on one Sanctum tab, in config order.
+// Floor numbers (HUD, end screen, history) show once the player can leave floor 1 (owner, 0.2.0).
+export const floorsShown = (ranks) => rankOf(ranks, 'floor2') >= 1;
+
 export const branchNodes = (branch) => TREE.filter((n) => n.branch === branch);
 
 // The quip to show for a node: the one for the next rank, or the last one once maxed.

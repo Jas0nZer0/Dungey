@@ -53,15 +53,15 @@ test('storage: scores, bests, history and settings survive a reload', () => {
   const a = S.createStore({ getStorage: () => backing });
   assert.equal(a.status(), null);
   assert.equal(a.notice(), '');
-  assert.deepEqual(a.data.best, { score: 0, time: 0, kills: 0 });
+  assert.deepEqual(a.data.best, { score: 0, time: 0, kills: 0, embers: 0 });
   const beat = a.recordRun(run({ score: 900, time: 250, kills: 40, floor: 2, overtime: true, seed: 12345 }));
-  assert.deepEqual(beat, { score: true, time: true, kills: true });
-  const beat2 = a.recordRun(run({ score: 100, time: 300, kills: 5 }));
-  assert.deepEqual(beat2, { score: false, time: true, kills: false });
+  assert.deepEqual(beat, { score: true, time: true, kills: true, embers: false });
+  const beat2 = a.recordRun(run({ score: 100, time: 300, kills: 5, embers: 30 }));
+  assert.deepEqual(beat2, { score: false, time: true, kills: false, embers: true });
   a.updateSettings({ master: 0.3, muted: true, fullscreen: true, shake: 0.5 });
   a.markHintSeen();
   const b = S.createStore({ getStorage: () => backing }); // a "reload": a new store over the same storage
-  assert.deepEqual(b.data.best, { score: 900, time: 300, kills: 40 });
+  assert.deepEqual(b.data.best, { score: 900, time: 300, kills: 40, embers: 30 });
   assert.equal(b.data.runs.length, 2);
   assert.deepEqual(b.data.runs[1], { time: 250, kills: 40, score: 900, floor: 2, overtime: true, seed: 12345, embers: 0, timeUp: false });
   assert.equal(b.settings.master, 0.3);
@@ -143,7 +143,7 @@ test('storage: garbage, wrong-shaped or wrong-version data reads as empty, never
   ];
   for (const text of bad) {
     const s = S.createStore({ getStorage: () => stubStorage({ items: { 'dungey.v1': text } }) });
-    assert.deepEqual(s.data.best, { score: 0, time: 0, kills: 0 }, `best from ${text}`);
+    assert.deepEqual(s.data.best, { score: 0, time: 0, kills: 0, embers: 0 }, `best from ${text}`);
     assert.deepEqual(s.data.runs, [], `runs from ${text}`);
     assert.deepEqual(s.settings, { ...S.DEFAULT_SETTINGS }, `settings from ${text}`);
   }
@@ -855,7 +855,7 @@ test('a finished run is recorded once, with the right fields, and flags new best
   assert.deepEqual(runs[0], { time: 650, kills: 31, score: 1234, floor: 2, overtime: true, seed: 777, embers: 17, timeUp: false });
   assert.equal(ui.banked, 17);
   assert.equal(S.store.data.embers, 17);
-  assert.deepEqual(ui.newBest, { score: true, time: true, kills: true });
+  assert.deepEqual(ui.newBest, { score: true, time: true, kills: true, embers: true });
   assert.equal(S.store.data.best.score, 1234);
   UI.newRun();
   assert.equal(ui.newBest, null);
@@ -863,7 +863,7 @@ test('a finished run is recorded once, with the right fields, and flags new best
   game.time = 20; game.kills = 2; game.score = 10; game.state = 'dead';
   UI.onDeath();
   assert.equal(S.store.data.runs.length, 2);
-  assert.deepEqual(ui.newBest, { score: false, time: false, kills: false });
+  assert.deepEqual(ui.newBest, { score: false, time: false, kills: false, embers: false });
   assert.equal(S.store.data.best.score, 1234, 'a worse run does not lower the best');
   S.store.clear();
 });
@@ -983,20 +983,20 @@ test('history: reachable from the title by keyboard and mouse, Esc and Back retu
   assert.equal(ui.screen, 'title');
 });
 
-test('history: rows list time, kills, score, floor, overtime and seed, newest first, at most 20', () => {
-  const runs = Array.from({ length: 25 }, (_, i) => run({ time: 60 + i, kills: i, score: 1000 + i, floor: 1 + (i % 3), overtime: i % 2 === 0, seed: 4000000000 + i }));
+test('history: rows list time, kills, embers, floor and overtime, newest first, at most 20', () => {
+  const runs = Array.from({ length: 25 }, (_, i) => run({ time: 60 + i, kills: i, score: 1000 + i, embers: 50 + i, floor: 1 + (i % 3), overtime: i % 2 === 0, seed: 4000000000 + i }));
   const rows = Menus.historyRows(runs);
   assert.equal(rows.length, 20);
-  assert.deepEqual(rows[0], { n: '1', time: '1:00', kills: '0', score: '1000', floor: '1', overtime: 'yes', seed: '4000000000' });
+  assert.deepEqual(rows[0], { n: '1', time: '1:00', kills: '0', embers: '50', floor: '1', overtime: 'yes' });
   assert.equal(rows[1].overtime, '-');
   assert.deepEqual(Menus.historyRows([]), []);
 });
 
-test('history: the columns fit the 960 px view at 2x and do not overlap, even with 10-digit seeds', () => {
+test('history: the columns fit the 960 px view at 2x and do not overlap', () => {
   const k = Font.fontScale(16);
   assert.equal(k, 2);
   const cols = Menus.HISTORY_COLS;
-  const sample = { n: '20', time: '99:59', kills: '99999', score: '9999999', floor: '99', overtime: 'yes', seed: '4294967295' };
+  const sample = { n: '20', time: '99:59', kills: '99999', embers: '9999999', floor: '99', overtime: 'yes' };
   cols.forEach((c, i) => {
     const w = Math.max(Font.measureText(sample[c.key], k), Font.measureText(c.title, k));
     const right = c.x + w;
@@ -1018,7 +1018,7 @@ test('history: draws with no runs, with runs and with a full list, without error
   assert.ok(empty >= 2, 'a message and the Back button');
   for (let i = 0; i < 25; i++) S.store.recordRun(run({ score: i, seed: 4000000000 + i }));
   frame();
-  assert.ok(R.textDrawn() >= 20 * 7, `20 rows of 7 cells (${R.textDrawn()} strings)`);
+  assert.ok(R.textDrawn() >= 20 * 5, `20 rows of 5 cells without floors (${R.textDrawn()} strings)`);
   ui.screen = null;
 });
 

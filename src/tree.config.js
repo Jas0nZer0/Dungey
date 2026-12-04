@@ -44,7 +44,7 @@ export const TREE = [
   {
     id: 'hourglass', name: 'HOURGLASS', branch: 'time', web: [0, -150], live: true,
     costs: [10, 25, 50, 90, 150, 250, 400, 650, 1000],
-    effect: 'Longer runs: 20 s, up to 10:00.',
+    effect: 'Longer runs, up to 10:00.',
     quips: [
       'Ten more seconds. Use them to reflect on your choices.',
       'You can now die at a more leisurely pace.',

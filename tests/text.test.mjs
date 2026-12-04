@@ -137,7 +137,7 @@ test('overflow: title with a full save fits and nothing overlaps', () => {
   const { g, calls } = record();
   Menus.drawTitle(g);
   check('title', calls, { buttonsFor: 'title' });
-  assert.ok(calls.filter((c) => /^\d\.\s+Score/.test(c.text)).length === 3, 'three recent runs on the title');
+  assert.ok(calls.filter((c) => /^\d\.\s+\d+ embers/.test(c.text)).length === 3, 'three recent runs on the title');
 });
 
 test('overflow: title on a fresh save, with a storage notice', () => {

@@ -33,7 +33,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 export function emptyData() {
   return {
     v: STORAGE_VERSION,
-    best: { score: 0, time: 0, kills: 0 },
+    best: { score: 0, time: 0, kills: 0, embers: 0 }, // score: still recorded, no longer shown (0.2.0)
     runs: [],
     settings: { ...DEFAULT_SETTINGS },
     hintSeen: false,
@@ -75,6 +75,7 @@ export function validate(raw) {
       score: Math.floor(num(raw.best.score, 0, 1e12, 0)),
       time: num(raw.best.time, 0, 1e6, 0),
       kills: Math.floor(num(raw.best.kills, 0, 1e7, 0)),
+      embers: Math.floor(num(raw.best.embers, 0, MAX_EMBERS, 0)),
     };
   }
   if (Array.isArray(raw.runs)) {
@@ -84,6 +85,8 @@ export function validate(raw) {
       if (d.runs.length >= MAX_RUNS) break;
     }
   }
+  // Saves from before "most embers" was a best: take it from the stored runs.
+  for (const r of d.runs) d.best.embers = Math.max(d.best.embers, r.embers);
   if (isObj(raw.settings)) {
     const s = raw.settings;
     d.settings = {
@@ -194,12 +197,13 @@ export function createStore({ getStorage = browserStorage } = {}) {
       data.hintSeen = true;
       save();
     },
-    // Add a finished run. Returns which bests it beat: { score, time, kills } booleans.
+    // Add a finished run. Returns which bests it beat: { score, time, kills, embers } booleans.
     recordRun(run) {
       const r = cleanRun(run);
-      if (!r) return { score: false, time: false, kills: false };
+      if (!r) return { score: false, time: false, kills: false, embers: false };
       const b = data.best;
-      const beat = { score: r.score > b.score, time: r.time > b.time, kills: r.kills > b.kills };
+      const beat = { score: r.score > b.score, time: r.time > b.time, kills: r.kills > b.kills, embers: r.embers > b.embers };
+      if (beat.embers) b.embers = r.embers;
       if (beat.score) b.score = r.score;
       if (beat.time) b.time = r.time;
       if (beat.kills) b.kills = r.kills;

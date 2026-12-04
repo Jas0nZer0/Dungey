@@ -23,7 +23,7 @@ Opens every branch.
 ## TIME
 
 **HOURGLASS** (9 ranks: 10 / 25 / 50 / 90 / 150 / 250 / 400 / 650 / 1000)
-Longer runs: 20 s, up to 10:00.
+Longer runs, up to 10:00.
 1. *Ten more seconds. Use them to reflect on your choices.*
 2. *You can now die at a more leisurely pace.*
 3. *A full minute. Some heroes never get one.*

@@ -255,3 +255,16 @@ test('fog in the Sanctum: hidden nodes cannot be selected or clicked, a ???? nod
   const far = SL.clampCam({ x: 1e6, y: 0 }, store.data.ranks);
   assert.ok(far.x < SL.clampCam({ x: 1e6, y: 0 }).x);
 });
+
+test('0.2.0 owner pass: Hourglass tooltip shows the current and next run time, on the effect line', async () => {
+  const L = await import('../src/sanctumLayout.js');
+  assert.equal(L.nowLine('hourglass', {}), 'Run time: 0:20. Next: 0:30.');
+  assert.equal(L.nowLine('hourglass', { hourglass: 9 }), 'Run time: 10:00.');
+  assert.equal(L.nowLine('kindling', {}), '');
+  const lines = L.tooltipLines('hourglass', { skilltree: 1, hourglass: 2 }, 0);
+  const eff = lines.find((l) => l.role === 'effect');
+  const now = lines.find((l) => l.role === 'now');
+  assert.equal(now.text, 'Run time: 0:45. Next: 1:00.');
+  assert.equal(now.y, eff.y, 'same line as the effect');
+  assert.ok(now.x > eff.x);
+});

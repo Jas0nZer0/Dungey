@@ -189,7 +189,7 @@ const V1_SAVE = {
 test('storage v2: a version 1 save migrates with nothing lost', () => {
   const backing = stub({ 'dungey.v1': JSON.stringify(V1_SAVE) });
   const s = S.createStore({ getStorage: () => backing });
-  assert.deepEqual(s.data.best, V1_SAVE.best);
+  assert.deepEqual(s.data.best, { ...V1_SAVE.best, embers: 0 });
   assert.deepEqual(s.settings, V1_SAVE.settings);
   assert.equal(s.data.hintSeen, true);
   assert.equal(s.data.runs.length, 2);
@@ -207,11 +207,11 @@ test('storage v2: a version 1 save migrates with nothing lost', () => {
   s.updateSettings({ sfx: 0.6 });
   const saved = JSON.parse(backing.store['dungey.v1']);
   assert.equal(saved.v, 2);
-  assert.deepEqual(saved.best, V1_SAVE.best);
+  assert.deepEqual(saved.best, { ...V1_SAVE.best, embers: 0 });
   assert.equal(saved.runs.length, 2);
   // and it reads back the same
   const again = S.createStore({ getStorage: () => backing });
-  assert.deepEqual(again.data.best, V1_SAVE.best);
+  assert.deepEqual(again.data.best, { ...V1_SAVE.best, embers: 0 });
   assert.equal(again.settings.sfx, 0.6);
 });
 
@@ -246,4 +246,17 @@ test('storage v2: bad bank and rank data is cleaned on read', () => {
   assert.equal(s.data.lifetimeEmbers, 0);
   assert.deepEqual(s.data.ranks, { hourglass: 3, whetstone: 99, skilltree: 1 }, 'a save that owns ranks gets the later root node free');
   assert.equal(s.buyRank('Bad Id', 0), false);
+});
+
+test('0.2.0 owner pass: floors show once FLOOR 2 is owned; most embers is a best, taken from old runs', async () => {
+  const T = await import('../src/tree.js');
+  assert.equal(T.floorsShown({}), false);
+  assert.equal(T.floorsShown({ stairs: 1 }), false);
+  assert.equal(T.floorsShown({ floor2: 1 }), true);
+  const run = (embers) => ({ time: 30, kills: 1, score: 5, floor: 1, seed: 1, embers });
+  const backing = stub({ 'dungey.v1': JSON.stringify({ v: 2, best: { score: 5, time: 30, kills: 1 }, runs: [run(12), run(40)] }) });
+  const s = S.createStore({ getStorage: () => backing });
+  assert.equal(s.data.best.embers, 40);
+  assert.deepEqual(s.recordRun(run(41)), { score: false, time: false, kills: false, embers: true });
+  assert.equal(s.data.best.embers, 41);
 });

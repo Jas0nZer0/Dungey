@@ -14,6 +14,17 @@ import {
   rankOf, nextCost, nodeState, missingNeeds, quipFor, needsOf, visibility,
 } from './tree.js';
 import { wrapText, measureText } from './art/font.js';
+import { rulesFrom } from './meta.js';
+import { HOURGLASS } from './meta.config.js';
+
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+// A node's current value, shown in its tooltip under the effect (owner, 0.2.0). '' when it has none.
+export function nowLine(id, ranks) {
+  if (id !== 'hourglass') return '';
+  const now = rulesFrom(ranks).timeLimit;
+  const next = HOURGLASS[rankOf(ranks, id) + 1];
+  return next ? `Run time: ${mmss(now)}. Next: ${mmss(next)}.` : `Run time: ${mmss(now)}.`;
+}
 
 export const VIEW = { x: 0, y: 44, w: 960, h: 360 };
 export const BOX = { w: 180, h: 50, pad: 14, nameY: 22, subY: 38 }; // node text: the small font at 2x
@@ -155,7 +166,7 @@ export function nodeLabels(id, ranks, embers) {
 }
 
 // The tooltip for a node, laid out: [{ text, role, x, y, align, slant }]. Roles: 'name', 'status',
-// 'effect', 'quip', 'footer' (only when something is missing). Everything wraps inside TIP.
+// 'effect', 'now' (the node's current value, if it has one), 'quip', 'footer' (only when something is missing). Everything wraps inside TIP.
 export function tooltipLines(id, ranks, embers) {
   const n = NODE[id];
   if (!n) return [];
@@ -178,7 +189,15 @@ export function tooltipLines(id, ranks, embers) {
     text: s === 'maxed' ? 'Maxed' : s === 'soon' ? 'Coming soon' : `Cost: ${cost}`, role: 'status', x: TIP.x + TIP.w - TIP.pad, y, align: 'right',
   });
   y += TIP.line + 2;
-  for (const t of wrapText(n.effect, w, k)) { lines.push({ text: t, role: 'effect', x: left, y, align: 'left' }); y += TIP.line; }
+  const effect = wrapText(n.effect, w, k);
+  effect.forEach((t) => { lines.push({ text: t, role: 'effect', x: left, y, align: 'left' }); y += TIP.line; });
+  // The current value goes after the effect's last line when it fits there, else on its own line.
+  const now = nowLine(id, ranks);
+  if (now) {
+    const end = left + measureText(effect[effect.length - 1], k) + 16;
+    if (end + measureText(now, k) <= left + w) lines.push({ text: now, role: 'now', x: end, y: y - TIP.line, align: 'left' });
+    else { lines.push({ text: now, role: 'now', x: left, y, align: 'left' }); y += TIP.line; }
+  }
   for (const t of wrapText(quipFor(id, ranks), w - 8, k)) { lines.push({ text: t, role: 'quip', x: left, y, align: 'left', slant: true }); y += TIP.line; }
   const missing = missingNeeds(id, ranks);
   let footer = '';

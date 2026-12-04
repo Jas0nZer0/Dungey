@@ -11,6 +11,7 @@ import {
 } from './sanctumFx.js';
 import { ui, settingValue, currentNotice } from './ui.js';
 import { BRANCHES, ROOT, NODE } from './tree.config.js';
+import { floorsShown } from './tree.js';
 import {
   sanctumRects, webLines, nodeLabels, tooltipLines, hubBox, hubVisible, toScreen, TIP, VIEW, BOX, SANCTUM_HINT_Y,
 } from './sanctumLayout.js';
@@ -64,14 +65,15 @@ export function drawTitle(g) {
   buttons(g, 'title');
   heading(g, 'Choose: Arrows/W/S. Select: Enter/Click.', 432, TEXT.small, '#999');
   const d = store.data;
-  if (d.best.score > 0 || d.runs.length) {
-    heading(g, `High score: ${d.best.score}    Best time: ${clock(d.best.time)}    Most kills: ${d.best.kills}`, 456, TEXT.small, '#fff');
+  if (d.best.time > 0 || d.runs.length) {
+    heading(g, `Most embers: ${d.best.embers}    Best time: ${clock(d.best.time)}    Most kills: ${d.best.kills}`, 456, TEXT.small, '#fff');
+    const floors = floorsShown(d.ranks);
     const rows = d.runs.slice(0, TITLE_RUNS);
     g.TXT.size = TEXT.small;
     g.TXT.align = 'center';
     g.fill('#bbb');
     rows.forEach((r, i) => {
-      g.txt(`${i + 1}.  Score ${r.score}   ${clock(r.time)}   ${r.kills} kills   floor ${r.floor}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 478 + i * 18);
+      g.txt(`${i + 1}.  ${r.embers} embers   ${clock(r.time)}   ${r.kills} kills${floors ? `   floor ${r.floor}` : ''}${r.overtime ? '   overtime' : ''}`, g.VIEW_W / 2, 478 + i * 18);
     });
   }
   storageNotice(g, 536);
@@ -102,19 +104,19 @@ export function drawHowto(g) {
   buttons(g, 'howto');
 }
 
-// Every stored run (up to 20), newest first: time, kills, score, floor, overtime, seed.
+// Every stored run (up to 20), newest first: time, kills, embers, floor (once floors are unlocked), overtime.
 export const HISTORY_COLS = [
-  { key: 'n', title: '#', x: 70 },
-  { key: 'time', title: 'TIME', x: 120 },
-  { key: 'kills', title: 'KILLS', x: 220 },
-  { key: 'score', title: 'SCORE', x: 330 },
-  { key: 'floor', title: 'FLOOR', x: 460 },
-  { key: 'overtime', title: 'OVERTIME', x: 560 },
-  { key: 'seed', title: 'SEED', x: 710 },
+  { key: 'n', title: '#', x: 110 },
+  { key: 'time', title: 'TIME', x: 170 },
+  { key: 'kills', title: 'KILLS', x: 290 },
+  { key: 'embers', title: 'EMBERS', x: 420 },
+  { key: 'floor', title: 'FLOOR', x: 570 },
+  { key: 'overtime', title: 'OVERTIME', x: 690 },
 ];
+export const historyCols = (ranks) => HISTORY_COLS.filter((c) => c.key !== 'floor' || floorsShown(ranks));
 export function historyRows(runs) {
   return runs.slice(0, 20).map((r, i) => ({
-    n: String(i + 1), time: clock(r.time), kills: String(r.kills), score: String(r.score), floor: String(r.floor), overtime: r.overtime ? 'yes' : '-', seed: String(r.seed),
+    n: String(i + 1), time: clock(r.time), kills: String(r.kills), embers: String(r.embers), floor: String(r.floor), overtime: r.overtime ? 'yes' : '-',
   }));
 }
 export function drawHistory(g) {
@@ -128,11 +130,12 @@ export function drawHistory(g) {
     heading(g, store.notice() ? 'Saving is off, so no history.' : 'No runs yet.', 230, TEXT.small, '#ccc');
     storageNotice(g, 262);
   } else {
+    const cols = historyCols(store.data.ranks);
     g.fill(GOLD);
-    for (const c of HISTORY_COLS) g.txt(c.title, c.x, 88);
+    for (const c of cols) g.txt(c.title, c.x, 88);
     rows.forEach((row, i) => {
       g.fill(i === 0 ? '#fff' : '#cfd8ff');
-      for (const c of HISTORY_COLS) g.txt(row[c.key], c.x, 110 + i * 18);
+      for (const c of cols) g.txt(row[c.key], c.x, 110 + i * 18);
     });
     storageNotice(g, 470);
   }
@@ -353,7 +356,7 @@ export function drawSanctum(g) {
     g.TXT.align = l.align;
     g.TXT.slant = !!l.slant;
     g.fill({
-      name: GOLD, status: '#fff', effect: '#fff', quip: QUIP, footer: STATE_COLOR[l.state],
+      name: GOLD, status: '#fff', effect: '#fff', now: '#9fe08a', quip: QUIP, footer: STATE_COLOR[l.state],
     }[l.role]);
     g.txt(l.text, l.x, l.y);
   }
