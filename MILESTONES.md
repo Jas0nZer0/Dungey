@@ -348,15 +348,59 @@ source for the tree config; costs are first guesses until P7).
 **Phases** (one session each; each ends with `npm test` green and a Handoff line).
 
 ### P1. Core loop: embers, timer, storage v2
-Status: in progress
-- [ ] Run rules object (`src/meta.js`): built from owned ranks; `FULL` reproduces 0.1.1.
-- [ ] Run timer from Hourglass; time's up ends the run (state `timeup`) unless Overtime is owned.
-- [ ] Embers earned live during a run (per kill by type, boss, floor; x2 in overtime) and banked on
+Status: done
+- [x] Run rules object (`src/meta.js`): built from owned ranks; `FULL` reproduces 0.1.1.
+- [x] Run timer from Hourglass; time's up ends the run unless Overtime is owned.
+- [x] Embers earned live during a run (per kill by type, boss, floor; x2 in overtime) and banked on
       death, time's up and quit. Shown on the HUD, the end screen and the title.
-- [ ] Storage v2 with a migration from v1 (bests, runs, settings, hint kept). Tests for migration and
+- [x] Storage v2 with a migration from v1 (bests, runs, settings, hint kept). Tests for migration and
       the existing stub cases.
-- [ ] `?unlock=all` dev parameter.
-- [ ] Tests updated or added; stats invariant test unchanged and passing.
+- [x] `?unlock=all` dev parameter.
+- [x] Tests updated or added; stats invariant test unchanged and passing.
+
+**Handoff.** `npm test`: 322 (321 pass, 1 older skip), up from 303. Bundle smoke 13/13, a 1-minute
+soak passes, `node scripts/sim.mjs --seeds 8` under FULL rules gives medians 7.2 to 11.1 min (same
+range as 0.1.1). Work is on branch `claude/incremental-design`, not yet merged to `main`.
+*New files:* `src/meta.config.js` (`HOURGLASS` timer per rank: 20, 30, 45, 60, 90, 120, 180, 300, 450,
+600 s; `EMBERS`: per kill chaser 1, shooter 2, swarmer 0.5, tank 4, summoner 5, boss 25, perFloor 10,
+overtimeMul 2, kindlingPerRank 0.1). `src/meta.js`: `rulesFrom(ranks)` -> `{ timeLimit, overtime,
+emberMul }` (reads node ids `hourglass`, `overtime`, `kindling`; clamps; Overtime needs the last
+Hourglass rank), `FULL` (600 s + overtime, the 0.1.1 shape), `MAX_HOURGLASS`. `tests/meta.test.mjs`
+(18 tests: rules, timer, end reasons, embers, storage v2 and migration).
+*game.js:* `resetGame({ seed, arena, rules = FULL })` stores `game.rules`, `game.timeLimit`,
+`game.embers`, `game.endReason`. `tickClock(dt)` (run clock + per-second score, used by the play tick
+and the pick screen) ends the run with `endRun('time')` at the limit unless `rules.overtime`; the clock
+keeps running while a pick is open, as before (owner may want to revisit this for short runs).
+`endRun(why)` ('death' | 'time' | 'quit') sets `state = 'dead'` (the existing "run is over" state, kept
+to avoid touching every check) plus `endReason`, clears the pick and any transition, emits 'timeup'.
+Death sets `endReason = 'death'`. `earnEmbers(n)` applies `emberMul` and x2 when `inOvertime()`
+(`game.time >= game.timeLimit`); called from `reapDead` (minions pay nothing) and `descend`.
+`timeLeft()`, `inOvertime()` exported. `runSummary()` adds `embers` (floored) and `endReason`.
+The director, difficulty curve, score and the overtime cue still use `DIFFICULTY.softCap` (600), so
+FULL runs are unchanged; P4 moves the cue to the timer.
+*storage.js:* `STORAGE_VERSION = 2`, `MIN_VERSION = 1`; the key stays `dungey.v1` (so 0.1 saves are
+found). `validate` accepts v1 and v2: v1 is read field by field as before and the new fields start
+empty (no separate migration step needed). New fields: `embers` (bank), `lifetimeEmbers`, `ranks`
+(`{ id: rank }`, ids must match `/^[a-z][a-z0-9]{0,23}$/`, ranks 1..99, zeros dropped). Run records
+gain `embers` and `timeUp` (boolean; stored data stays numbers and booleans only). `recordRun` banks
+`run.embers`. `rank(id)`, `buyRank(id, cost)` (false when short; tree rules come in P2).
+*ui.js:* `runRules()` (owned ranks, or FULL when `ui.unlockAll`), `resetRun(seed)`; `toTitle` and
+`main.js` `startRun` use it. `onDeath` records any run end, banks embers and sets `ui.banked`. Pause
+menu Quit now calls `endRun('quit')` and `onDeath()` first, so an abandoned run is recorded and banks
+its embers (this closes the old gap "nothing is recorded when a run is abandoned").
+*main.js:* `?unlock=all` sets `ui.unlockAll` before the first run. Every browser script (soak, memory,
+perf, perf-floors, smoke-dist, browser-m8/m9, shots-*, make-page-assets) now adds `unlock=all`.
+*Render:* HUD clock counts down (`Math.ceil` of time left), flashes red in the last 5 s
+(`HUD_TIMER_WARN`), shows time past the limit in red during Overtime; `Embers N` at x 280 on the
+same row (`EMBER_COLOR` #ffb347). The boss countdown line hides when the timer ends first. End screen
+title is TIME'S UP (amber tint) or YOU DIED, with an `Embers +N (bank M)` row first; rows moved up 12
+px and to a 22 px pitch so six rows plus the new-best line fit (checked by screenshot with overtime and
+a new best). Title shows `Embers N` top left.
+*Tests changed on purpose:* director runSummary test (two new fields); m8 storage tests (version 2,
+run record fields, the wrong-version example is now v3/v0/v1.5); m8 onDeath test (banks 17); m8 pause
+quit test (now records and banks). New m8 test: runs use owned ranks, or FULL with unlockAll.
+*Known gaps for P2:* embers pile up with nothing to spend them on until the Sanctum exists; the run
+history screen and title list do not show embers yet.
 
 ### P2. Sanctum: tree data and screen
 Status: not started
