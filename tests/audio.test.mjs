@@ -396,3 +396,22 @@ test('T3: sunken plucks echo twice, quieter, three sixteenths apart; caverns has
   const pads = c.tones.filter((o) => o.attack >= 1);
   assert.ok(pads.length >= 4 * 3 && pads.every((o) => o.dur >= 16 * c.stepDur - 1e-9), 'airy pads swell over the whole bar');
 });
+
+// ---------- T4: Ember Forge and The Abyss ----------
+// Every event a variant schedules over its 4 bars, in order, with every parameter.
+function events(id) {
+  const ev = [];
+  const stepDur = 60 / MUSIC[id].bpm / 4;
+  for (let n = 0; n < 64; n++) MUSIC[id].play(n, n * stepDur, { tone: (o) => ev.push(['t', o]), noise: (o) => ev.push(['n', o]), midi: (k) => 440 * 2 ** ((k - 69) / 12), stepDur, bar: Math.floor(n / 16), s: n % 16, dest: null });
+  return ev;
+}
+
+test('T4: Keep, Crypt, Sunken Halls and Fungal Caverns sound exactly as in T3 (SHA-1 of every scheduled event)', async () => {
+  const { createHash } = await import('node:crypto');
+  const sha = (id) => createHash('sha1').update(JSON.stringify(events(id))).digest('hex');
+  assert.equal(sha('keep'), '666e42508f5d65363665bd8999dc860b7c5169f8');
+  assert.equal(sha('crypt'), '2a0d269b7ae34193b2f9b94c5138262cf164e591');
+  assert.equal(sha('sunken'), '08b42332f65652dd9781d8511d41b4a3e25fe618');
+  assert.equal(sha('caverns'), 'fc1b9c2d71e86f66728465dccef1b1073bf114f3');
+  for (const id of ['keep', 'crypt', 'sunken', 'caverns']) assert.equal(MUSIC[id].bpm, { keep: AUDIO.bpm, crypt: AUDIO.bpm, sunken: 96, caverns: 104 }[id]);
+});

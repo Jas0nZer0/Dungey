@@ -507,6 +507,14 @@ test('T3: the Keep sheet is pixel-identical to T2; Crypt differs only where the 
   assert.equal(sha('crypt'), 'b5db2c882ae598e721a2657252974a8700b79826'); // T2's 62052e92... with the player, mage, shots and reticle in the Keep look
 });
 
+test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (SHA-1)', async () => {
+  const { createHash } = await import('node:crypto');
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
+  assert.equal(sha('sunken'), '9b403d242692917b26783becbe47cc6347863c1f');
+  assert.equal(sha('caverns'), 'e423cb52210afba8a6e2fbc19387eea9884e7ea7');
+});
+
 // ---------- placeholders ----------
 
 const fnBody = (src, name) => {
