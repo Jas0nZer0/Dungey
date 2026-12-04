@@ -16,26 +16,30 @@ const { store } = await import('../src/storage.js');
 const { mouse, GAME_KEYS } = await import('../src/input.js');
 const L = await import('../src/menuLayout.js');
 const SL = await import('../src/sanctumLayout.js');
-const { BRANCHES, TREE } = await import('../src/tree.config.js');
+const { TREE } = await import('../src/tree.config.js');
 const { HOURGLASS } = await import('../src/meta.config.js');
 
 const press = (...keys) => UI.handleMenuInput(keys, []);
 const click = (x, y) => UI.handleMenuInput([], [{ x, y }]);
 const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
-const rectOf = (id) => SL.sanctumRects(ui.tab).find((r) => r.id === id);
-const selected = () => SL.sanctumRects(ui.tab)[ui.sel];
+const rectOf = (id) => SL.sanctumRects(ui.cam).find((r) => r.id === id);
+const selected = () => SL.sanctumRects(ui.cam)[ui.sel];
+// Click a node: first bring it into view the way the keyboard would.
+const clickNode = (id) => { ui.cam = SL.follow(ui.cam, id); click(...mid(rectOf(id))); };
 
-function fresh(embers = 0) {
+function fresh(embers = 0, ranks = {}) {
   loop.setPaused(false);
   store.clear();
   store.data.embers = embers;
+  Object.assign(store.data.ranks, ranks);
   ui.unlockAll = false;
-  ui.tab = 0;
+  ui.cam = { x: 0, y: 0 };
   ui.focus = null;
+  mouse.down = false;
   UI.toTitle();
 }
 
-test('title: the Sanctum button opens it, with New run selected and the first node in the tooltip', () => {
+test('title: the Sanctum button opens it on the root, with New run selected', () => {
   fresh();
   assert.equal(L.MENUS.title.at(-1).id, 'sanctum');
   const r = L.menuRects('title').find((x) => x.id === 'sanctum');
@@ -44,87 +48,114 @@ test('title: the Sanctum button opens it, with New run selected and the first no
   assert.equal(UI.context(), 'sanctum');
   assert.equal(UI.isModal(), true);
   assert.equal(selected().id, 'newrun');
-  assert.equal(ui.focus, 'hourglass');
+  assert.equal(ui.focus, 'skilltree');
+  assert.ok(rectOf('skilltree').full, 'the root is in view');
   assert.equal(ui.sanctumFrom, 'title');
 });
 
-test('buying with the mouse: a click on an available node spends embers and saves the rank', () => {
+test('buying with the mouse: the root first, then Hourglass; short and locked nodes spend nothing', () => {
   fresh(40);
   UI.openSanctum('title');
-  click(...mid(rectOf('hourglass')));
-  assert.equal(store.rank('hourglass'), 1);
-  assert.equal(store.data.embers, 30);
-  click(...mid(rectOf('hourglass')));
+  clickNode('hourglass');
+  assert.equal(store.rank('hourglass'), 0, 'needs the root');
+  clickNode('skilltree');
+  assert.equal(store.rank('skilltree'), 1);
+  assert.equal(store.data.embers, 35);
+  clickNode('hourglass');
+  clickNode('hourglass');
   assert.equal(store.rank('hourglass'), 2);
-  assert.equal(store.data.embers, 5);
-  click(...mid(rectOf('hourglass'))); // 50 needed
+  assert.equal(store.data.embers, 0);
+  clickNode('hourglass'); // 50 needed
   assert.equal(store.rank('hourglass'), 2);
-  assert.equal(store.data.embers, 5);
-  click(...mid(rectOf('overtime'))); // locked
+  clickNode('overtime'); // locked
   assert.equal(store.rank('overtime'), 0);
   assert.equal(ui.focus, 'overtime', 'a click focuses the node even when it cannot be bought');
 });
 
 test('coming soon nodes cannot be bought, however many embers', () => {
-  fresh(1e6);
+  fresh(1e6, { skilltree: 1 });
   UI.openSanctum('title');
-  press('e'); // HORDE
-  assert.equal(BRANCHES[ui.tab].id, 'horde');
-  click(...mid(rectOf('shooters')));
+  clickNode('shooters');
   assert.equal(store.rank('shooters'), 0);
   assert.equal(store.data.embers, 1e6);
 });
 
-test('keyboard: Q and E change tab (wrapping), arrows move by position, Enter buys', () => {
-  fresh(10);
+test('keyboard: arrows move by position and the web follows, Q and E jump branches, Enter buys', () => {
+  fresh(15);
   UI.openSanctum('title');
-  press('q');
-  assert.equal(BRANCHES[ui.tab].id, 'plunder', 'Q from the first tab wraps to the last');
+  press('ArrowUp');
+  assert.equal(selected().kind, 'node', 'up from New run reaches the web');
+  ui.cam = { x: 0, y: 0 };
+  ui.focus = 'skilltree';
+  UI.openSanctum('title');
   press('e');
-  assert.equal(ui.tab, 0);
-  assert.equal(selected().id, 'tab:time', 'changing tab selects the tab');
-  press('ArrowDown');
-  assert.equal(selected().id, 'hourglass', 'down from the TIME tab is Hourglass');
-  assert.equal(ui.focus, 'hourglass');
-  press('ArrowRight');
-  assert.equal(selected().id, 'overtime');
-  assert.equal(ui.focus, 'overtime', 'the tooltip follows the selection');
-  press('a', 'Enter');
+  assert.equal(ui.focus, 'hourglass', 'E from the root goes to the first branch (TIME)');
   assert.equal(selected().id, 'hourglass');
-  assert.equal(store.rank('hourglass'), 1, 'Enter bought a rank');
-  press('ArrowDown');
-  assert.equal(selected().kind, 'button', 'down from the last node row reaches the buttons');
-  press('ArrowUp', 'ArrowUp');
-  assert.equal(selected().kind, 'tab');
-  press('ArrowRight');
-  const want = selected().tab;
-  assert.notEqual(want, 0);
+  press('q');
+  assert.equal(TREE.find((n) => n.id === ui.focus).branch, 'plunder', 'Q wraps to the last branch');
+  press('e', 'e');
+  assert.equal(TREE.find((n) => n.id === ui.focus).branch, 'horde');
+  press('e');
+  assert.equal(ui.focus, 'bosslair');
+  for (let i = 0; i < 6; i++) press('ArrowRight');
+  assert.equal(ui.focus, 'endless', 'right along the Depths chain to the end');
+  assert.ok(rectOf('endless').full, 'the web scrolled to keep it in view');
+  assert.ok(ui.cam.x > 1000);
+  ui.cam = { x: 0, y: 0 };
+  ui.sel = SL.sanctumRects(ui.cam).findIndex((r) => r.id === 'skilltree');
   press('Enter');
-  assert.equal(ui.tab, want, 'Enter on a tab shows it');
+  assert.equal(store.rank('skilltree'), 1, 'Enter bought the root');
+  press('w');
+  assert.equal(selected().kind, 'node');
   assert.ok(GAME_KEYS.has('q') && GAME_KEYS.has('e'), 'Q and E reach the queue');
 });
 
-test('mouse: hovering a node focuses it, hovering a tab does not switch tabs', () => {
+test('mouse: hovering a node focuses it; a drag on empty web pans it, and is clamped', () => {
   fresh();
   UI.openSanctum('title');
-  [mouse.x, mouse.y] = mid(rectOf('overtime'));
+  [mouse.x, mouse.y] = mid(rectOf('hourglass'));
   press();
-  assert.equal(ui.focus, 'overtime');
-  [mouse.x, mouse.y] = mid(rectOf('tab:body'));
+  assert.equal(ui.focus, 'hourglass');
+  // empty web: find a point in the view with nothing under it
+  let empty = null;
+  for (let y = SL.VIEW.y + 4; y < SL.VIEW.y + SL.VIEW.h && !empty; y += 8) for (let x = 4; x < 956 && !empty; x += 8) if (SL.sanctumItemAt(ui.cam, x, y) < 0) empty = [x, y];
+  assert.ok(empty);
+  const cam0 = { ...ui.cam };
+  [mouse.x, mouse.y] = empty;
+  mouse.down = true;
+  click(...empty);
+  assert.ok(ui.pan, 'a drag started');
+  mouse.x -= 200;
   press();
-  assert.equal(ui.tab, 0);
-  assert.equal(ui.focus, 'overtime', 'the tooltip keeps the last node');
-  click(...mid(rectOf('tab:body')));
-  assert.equal(BRANCHES[ui.tab].id, 'body');
+  assert.equal(ui.cam.x, cam0.x + 200, 'dragging left moves the view right');
+  mouse.x -= 100000;
+  press();
+  assert.equal(ui.cam.x, SL.clampCam({ x: 1e9, y: 0 }).x, 'clamped at the edge of the web');
+  mouse.down = false;
+  press();
+  assert.equal(ui.pan, null);
+  assert.equal(store.data.embers, 0);
   mouse.x = -1; mouse.y = -1;
   press();
 });
 
-test('New run uses the ranks bought this visit (the timer follows Hourglass)', () => {
-  fresh(100);
+test('a click on a node cut off by the edge of the web only counts inside the web', () => {
+  fresh();
   UI.openSanctum('title');
-  click(...mid(rectOf('hourglass')));
-  click(...mid(rectOf('hourglass')));
+  ui.cam = SL.clampCam({ x: 0, y: 0 });
+  const r = SL.sanctumRects(ui.cam).find((x) => x.kind === 'node' && !x.full && x.y < SL.VIEW.y + SL.VIEW.h && x.y + x.h > SL.VIEW.y + SL.VIEW.h);
+  if (!r) return; // nothing straddles the bottom edge at this camera
+  const i = SL.sanctumItemAt(ui.cam, r.x + r.w / 2, SL.VIEW.y + SL.VIEW.h + 2);
+  assert.notEqual(SL.sanctumRects(ui.cam)[i]?.id, r.id, 'below the web');
+  const j = SL.sanctumItemAt(ui.cam, r.x + r.w / 2, SL.VIEW.y + SL.VIEW.h - 2);
+  assert.equal(SL.sanctumRects(ui.cam)[j]?.id, r.id, 'inside the web');
+});
+
+test('New run uses the ranks bought this visit (the timer follows Hourglass)', () => {
+  fresh(100, { skilltree: 1 });
+  UI.openSanctum('title');
+  clickNode('hourglass');
+  clickNode('hourglass');
   click(...mid(rectOf('newrun')));
   assert.equal(ui.screen, null);
   assert.equal(game.state, 'playing');
@@ -133,9 +164,9 @@ test('New run uses the ranks bought this visit (the timer follows Hourglass)', (
 });
 
 test('Esc from the Sanctum goes to the title, whose run behind it also has the new ranks', () => {
-  fresh(10);
+  fresh(10, { skilltree: 1 });
   UI.openSanctum('title');
-  click(...mid(rectOf('hourglass')));
+  clickNode('hourglass');
   assert.equal(UI.escape(), 'title');
   assert.equal(ui.screen, 'title');
   assert.equal(game.timeLimit, HOURGLASS[1]);
@@ -178,28 +209,24 @@ test('Enter, Enter from the end screen is still a quick restart (New run starts 
 });
 
 test('unlock=all: the Sanctum still works, and runs keep the FULL rules', () => {
-  fresh(10);
+  fresh(10, { skilltree: 1 });
   ui.unlockAll = true;
   UI.openSanctum('title');
-  click(...mid(rectOf('hourglass')));
+  clickNode('hourglass');
   assert.equal(store.rank('hourglass'), 1);
   press('r');
   assert.equal(game.timeLimit, 600);
   ui.unlockAll = false;
 });
 
-test('render: every tab draws, with a slanted quip, without errors', () => {
-  fresh(500);
-  store.data.ranks.hourglass = 9;
+test('render: the web draws with the camera on each node, with a slanted quip, without errors', () => {
+  fresh(500, { skilltree: 1, hourglass: 9 });
   UI.openSanctum('run');
   ui.banked = 99;
   R.textScaleAsked(true);
-  for (let t = 0; t < BRANCHES.length; t++) {
-    ui.tab = t;
-    for (const n of TREE.filter((x) => x.branch === BRANCHES[t].id)) { ui.focus = n.id; R.render(false); }
-  }
+  for (const n of TREE) { ui.focus = n.id; ui.cam = SL.follow(SL.clampCam({ x: 0, y: 0 }), n.id); R.render(false); }
   assert.ok(R.textScaleAsked() >= 2);
-  ui.tab = 0;
+  ui.cam = { x: 0, y: 0 };
 });
 
 test('main.js: the end screen opens the Sanctum on R, Enter, Space or a click; movement keys do not', async () => {

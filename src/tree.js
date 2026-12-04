@@ -1,7 +1,7 @@
 // Skill tree rules: what a node needs, what its next rank costs, and buying it. Pure functions over
 // tree.config.js and a `ranks` map ({ id: rank }); `buy` is the one place that spends embers, through
 // the store's buyRank. No DOM, no drawing: the Sanctum screen (menus.js, ui.js) and tests call these.
-import { TREE, NODE } from './tree.config.js';
+import { TREE, NODE, ROOT } from './tree.config.js';
 
 export const maxRank = (id) => NODE[id]?.costs.length ?? 0;
 const owned = (ranks, id) => {
@@ -26,13 +26,21 @@ export function needLabel(id, rank = 1) {
   return n.costs.length > 1 ? `${name} ${ROMAN[rank] ?? rank}` : name;
 }
 
+// What a node needs, all of: its own `needs`, or the root when it lists none (and no `any`).
+export function needsOf(id) {
+  const n = NODE[id];
+  if (!n || id === ROOT) return [];
+  if (n.needs?.length || n.any?.length) return n.needs ?? [];
+  return [[ROOT, 1]];
+}
+
 // The needs a node still lacks, as labels: [] when it can be bought (cost aside).
 // An `any` group that is unmet shows as one label: "Marksman cards or Guardian cards".
 export function missingNeeds(id, ranks) {
   const n = NODE[id];
   if (!n) return [];
   const out = [];
-  for (const [need, r] of n.needs ?? []) if (rankOf(ranks, need) < r) out.push(needLabel(need, r));
+  for (const [need, r] of needsOf(id)) if (rankOf(ranks, need) < r) out.push(needLabel(need, r));
   if (n.any && !n.any.some((a) => rankOf(ranks, a) >= 1)) out.push(n.any.map((a) => needLabel(a)).join(' or '));
   return out;
 }

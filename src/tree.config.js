@@ -6,32 +6,45 @@
 //   id      storage key (lowercase letters and digits, see RANK_ID in storage.js). Never rename one:
 //           saves hold ranks by id. meta.js reads 'hourglass', 'overtime' and 'kindling'.
 //   name    shown in capitals, as in the design
-//   branch  which Sanctum tab it sits on (BRANCHES below)
+//   branch  which spoke of the web it hangs off (BRANCHES below); the root is 'core'
 //   costs   embers per rank; costs.length is the number of ranks
-//   needs   all of these: [id, rank] pairs (rank 1 = owned at all)
+//   needs   all of these: [id, rank] pairs (rank 1 = owned at all). A node with no needs and no `any`
+//           needs the root, SKILL TREE (tree.js adds that; it is not written here)
 //   any     at least one of these node ids (Tactician: Marksman or Guardian)
-//   effect  one short line (wrapped in the tooltip)
+//   effect  one short line
 //   quips   one per rank (quips[rank - 1] belongs to that rank); a single quip covers every rank
-//   pos     [column, row] on its tab (layout only)
+//   web     [x, y] of the box centre in the Sanctum web, in pixels from the root (layout only)
 //   live    true once a run actually reads the node. The rest show "Coming soon" and cannot be
 //           bought yet; P3 to P6 switch them on as their effects land.
 
+export const ROOT = 'skilltree';
+
+// The seven spokes. `hub` is where the branch's label sits on the web: a line runs from the root to
+// the hub, and from the hub to each node of the branch that needs nothing else on its own branch.
 export const BRANCHES = [
-  { id: 'time', name: 'TIME' },
-  { id: 'horde', name: 'HORDE' },
-  { id: 'depths', name: 'DEPTHS' },
-  { id: 'arsenal', name: 'ARSENAL' },
-  { id: 'abilities', name: 'ABILITIES' },
-  { id: 'body', name: 'BODY' },
-  { id: 'plunder', name: 'PLUNDER' },
+  { id: 'time', name: 'TIME', hub: [0, -80] },
+  { id: 'horde', name: 'HORDE', hub: [200, -110] },
+  { id: 'depths', name: 'DEPTHS', hub: [210, 10] },
+  { id: 'arsenal', name: 'ARSENAL', hub: [190, 170] },
+  { id: 'abilities', name: 'ABILITIES', hub: [0, 90] },
+  { id: 'body', name: 'BODY', hub: [-200, 20] },
+  { id: 'plunder', name: 'PLUNDER', hub: [-170, -130] },
 ];
 
 export const TREE = [
+  // ---------- the root ----------
+  {
+    id: 'skilltree', name: 'SKILL TREE', branch: 'core', web: [0, 0], live: true,
+    costs: [5],
+    effect: 'Opens every branch.',
+    quips: ['Every legend starts somewhere. Yours starts with five embers.'],
+  },
+
   // ---------- TIME ----------
   {
-    id: 'hourglass', name: 'HOURGLASS', branch: 'time', pos: [0, 0], live: true,
+    id: 'hourglass', name: 'HOURGLASS', branch: 'time', web: [0, -150], live: true,
     costs: [10, 25, 50, 90, 150, 250, 400, 650, 1000],
-    effect: 'Run timer: 20 s > 30 s > 45 s > 1:00 > 1:30 > 2:00 > 3:00 > 5:00 > 7:30 > 10:00.',
+    effect: 'Longer runs: 20 s, up to 10:00.',
     quips: [
       'Ten more seconds. Use them to reflect on your choices.',
       'You can now die at a more leisurely pace.',
@@ -45,228 +58,228 @@ export const TREE = [
     ],
   },
   {
-    id: 'overtime', name: 'OVERTIME', branch: 'time', pos: [1, 0], live: true,
+    id: 'overtime', name: 'OVERTIME', branch: 'time', web: [0, -220], live: true,
     costs: [1500], needs: [['hourglass', 9]],
-    effect: 'The run no longer ends at 0:00. Difficulty climbs without limit. Embers x2. Only death ends it.',
+    effect: 'Runs go on past 0:00. Harder every second, x2 embers.',
     quips: ['You have refused to leave the party. The party has been informed.'],
   },
 
   // ---------- HORDE ----------
   {
-    id: 'shooters', name: 'SHOOTERS', branch: 'horde', pos: [0, 0],
+    id: 'shooters', name: 'SHOOTERS', branch: 'horde', web: [400, -150],
     costs: [20],
-    effect: 'Adds shooters. They pay more embers than chasers.',
+    effect: 'Adds shooters. Worth more embers.',
     quips: ['They have ranged attacks now. You may wish to stop standing still. Just a thought.'],
   },
   {
-    id: 'swarmers', name: 'SWARMERS', branch: 'horde', pos: [1, 0],
+    id: 'swarmers', name: 'SWARMERS', branch: 'horde', web: [630, -150],
     costs: [40], needs: [['shooters', 1]],
-    effect: 'Adds swarm packs: small, fast, many.',
+    effect: 'Adds swarmers: small, fast, in packs.',
     quips: ['Individually harmless. Collectively, a very bad afternoon.'],
   },
   {
-    id: 'tanks', name: 'TANKS', branch: 'horde', pos: [2, 0],
+    id: 'tanks', name: 'TANKS', branch: 'horde', web: [860, -150],
     costs: [120], needs: [['swarmers', 1]],
     effect: 'Adds tanks: slow, armoured, worth a lot.',
     quips: ['It will not dodge. It will not hurry. It will simply arrive.'],
   },
   {
-    id: 'summoners', name: 'SUMMONERS', branch: 'horde', pos: [3, 0],
+    id: 'summoners', name: 'SUMMONERS', branch: 'horde', web: [1090, -150],
     costs: [300], needs: [['tanks', 1]],
-    effect: 'Adds summoners, who call minions.',
+    effect: 'Adds summoners. They raise minions.',
     quips: ['Middle management, but with necromancy.'],
   },
   {
-    id: 'spawnrate', name: 'SPAWN RATE', branch: 'horde', pos: [0, 1],
+    id: 'spawnrate', name: 'SPAWN RATE', branch: 'horde', web: [330, -240],
     costs: [30, 100, 300],
-    effect: '+25% wave rate and enemy cap per rank.',
+    effect: '+25% spawn rate and enemy cap per rank.',
     quips: ['More monsters means more embers. It also means more monsters. Read that twice.'],
   },
 
   // ---------- DEPTHS ----------
   // Laid out as a snake so the chain to Endless Depths fits four columns.
   {
-    id: 'bosslair', name: 'BOSS LAIR', branch: 'depths', pos: [0, 0],
+    id: 'bosslair', name: 'BOSS LAIR', branch: 'depths', web: [380, 30],
     costs: [60], needs: [['hourglass', 3]],
-    effect: 'A boss sleeps in a lair on every floor and wakes when you enter. Killing it gives a pick and embers.',
+    effect: 'A boss sleeps on every floor. Kill it for a pick and embers.',
     quips: ['Congratulations on poking the bear. The bear has a sword.'],
   },
   {
-    id: 'trophies', name: 'TROPHIES', branch: 'depths', pos: [0, 1],
+    id: 'trophies', name: 'TROPHIES', branch: 'depths', web: [610, -50],
     costs: [150], needs: [['bosslair', 1]],
-    effect: 'Bosses drop a large XP orb. Boss embers x2.',
+    effect: 'Bosses drop a big XP orb. Boss embers x2.',
     quips: ['Mount the head above the fireplace. You do not have a fireplace. Mount it anyway.'],
   },
   {
-    id: 'stairs', name: 'STAIRS', branch: 'depths', pos: [1, 0],
+    id: 'stairs', name: 'STAIRS', branch: 'depths', web: [610, 30],
     costs: [200], needs: [['bosslair', 1]],
-    effect: 'Stairs appear behind the boss lair and open when the boss dies.',
+    effect: 'Stairs open when the boss dies.',
     quips: ['Congratulations. You have found the exit. It goes further in.'],
   },
   {
-    id: 'floor2', name: 'FLOOR 2', branch: 'depths', pos: [2, 0],
+    id: 'floor2', name: 'FLOOR 2', branch: 'depths', web: [840, 30],
     costs: [300], needs: [['stairs', 1]],
-    effect: 'The stairs on floor 1 lead down. Half dungeon, half crypt.',
+    effect: 'Stairs go down to floor 2. Half dungeon, half crypt.',
     quips: ['Mind the step. And the skeletons. Mostly the skeletons.'],
   },
   {
-    id: 'floor3', name: 'FLOOR 3', branch: 'depths', pos: [3, 0],
+    id: 'floor3', name: 'FLOOR 3', branch: 'depths', web: [1070, 30],
     costs: [600], needs: [['floor2', 1]],
-    effect: 'The stairs on floor 2 lead down. The gothic depths begin.',
+    effect: 'Stairs go down to floor 3. Gothic from here.',
     quips: ['The decor has gone goth. Do not comment on it. It is sensitive.'],
   },
   {
-    id: 'floor4', name: 'FLOOR 4', branch: 'depths', pos: [3, 1],
+    id: 'floor4', name: 'FLOOR 4', branch: 'depths', web: [1300, 30],
     costs: [900], needs: [['floor3', 1]],
-    effect: 'The stairs on floor 3 lead down.',
+    effect: 'Stairs go down to floor 4.',
     quips: ['Population: fewer every time you visit.'],
   },
   {
-    id: 'floor5', name: 'FLOOR 5', branch: 'depths', pos: [2, 1],
+    id: 'floor5', name: 'FLOOR 5', branch: 'depths', web: [1530, 30],
     costs: [1300], needs: [['floor4', 1]],
-    effect: 'The stairs on floor 4 lead down.',
+    effect: 'Stairs go down to floor 5.',
     quips: ['You are now deeper than anyone who wrote a guidebook. Write one. Make it short.'],
   },
   {
-    id: 'endless', name: 'ENDLESS DEPTHS', branch: 'depths', pos: [1, 1],
+    id: 'endless', name: 'ENDLESS DEPTHS', branch: 'depths', web: [1760, 30],
     costs: [2000], needs: [['floor5', 1], ['hourglass', 9]],
-    effect: 'The stairs never stop. Every floor is harder than the last.',
+    effect: 'No bottom floor. Each one is harder.',
     quips: ['There is no bottom. Gravity sends its regards.'],
   },
 
   // ---------- ARSENAL: WEAPONS AND CARDS ----------
   {
-    id: 'scatter', name: 'SCATTER', branch: 'arsenal', pos: [0, 0],
+    id: 'scatter', name: 'SCATTER', branch: 'arsenal', web: [380, 110],
     costs: [40],
-    effect: 'Adds the Scatter to level-up picks: a spread of short shots.',
+    effect: 'Scatter in level-up picks: short spread shot.',
     quips: ['For when aiming feels like a commitment.'],
   },
   {
-    id: 'lance', name: 'LANCE', branch: 'arsenal', pos: [1, 0],
+    id: 'lance', name: 'LANCE', branch: 'arsenal', web: [610, 110],
     costs: [80], needs: [['scatter', 1]],
-    effect: 'Adds the Lance to level-up picks: a slow, piercing bolt.',
+    effect: 'Lance in level-up picks: slow piercing bolt.',
     quips: ['Line them up. They will cooperate. They always do.'],
   },
   {
-    id: 'orbit', name: 'ORBIT', branch: 'arsenal', pos: [2, 0],
+    id: 'orbit', name: 'ORBIT', branch: 'arsenal', web: [840, 110],
     costs: [150], needs: [['lance', 1]],
-    effect: 'Adds Orbiting Blades to level-up picks: knives that circle you.',
+    effect: 'Orbiting Blades in level-up picks.',
     quips: ['Hug a monster. Just once. See what happens.'],
   },
   {
-    id: 'marksman', name: 'MARKSMAN CARDS', branch: 'arsenal', pos: [0, 1],
+    id: 'marksman', name: 'MARKSMAN CARDS', branch: 'arsenal', web: [380, 190],
     costs: [60],
-    effect: 'Adds Twin Shot, Piercing, Swift Bolts, Big Shot and Keen Eye to level-up picks.',
+    effect: 'Cards: Twin Shot, Piercing, Swift Bolts, Big Shot, Keen Eye.',
     quips: ['Chapter one: point the dangerous end at them.'],
   },
   {
-    id: 'guardian', name: 'GUARDIAN CARDS', branch: 'arsenal', pos: [0, 2],
+    id: 'guardian', name: 'GUARDIAN CARDS', branch: 'arsenal', web: [380, 270],
     costs: [60],
-    effect: 'Adds Second Wind, Ward, Barrier and Siphon to level-up picks.',
+    effect: 'Cards: Second Wind, Ward, Barrier, Siphon.',
     quips: ['Surviving is a skill. Here are several.'],
   },
   {
-    id: 'tactician', name: 'TACTICIAN CARDS', branch: 'arsenal', pos: [1, 1],
+    id: 'tactician', name: 'TACTICIAN CARDS', branch: 'arsenal', web: [610, 230],
     costs: [100], any: ['marksman', 'guardian'],
-    effect: 'Adds Stagger, Scholar and Whirlwind to level-up picks.',
+    effect: 'Cards: Stagger, Scholar, Whirlwind.',
     quips: ['Nerd. Effective nerd, though.'],
   },
 
   // ---------- ARSENAL: ABILITIES ----------
   {
-    id: 'awakening', name: 'AWAKENING', branch: 'abilities', pos: [0, 0],
+    id: 'awakening', name: 'AWAKENING', branch: 'abilities', web: [0, 160],
     costs: [120],
-    effect: 'Abilities can appear on level-up. Unlocks Nova (passive): a burst around you every 6 s.',
+    effect: 'Abilities in level-up picks. Unlocks Nova: a burst every 6 s.',
     quips: ['You now have a "power". Please do not let it go to your head. It will anyway.'],
   },
   {
-    id: 'activeslot', name: 'ACTIVE SLOT', branch: 'abilities', pos: [1, 0],
+    id: 'activeslot', name: 'ACTIVE SLOT', branch: 'abilities', web: [120, 260],
     costs: [150], needs: [['awakening', 1]],
-    effect: 'Space or left click uses an active ability. Unlocks Dash: a quick invulnerable dash, 3 s cooldown.',
+    effect: 'Active ability on Space or left click. Unlocks Dash (3 s).',
     quips: ['Running away is a valid strategy. Nobody saw. Probably.'],
   },
   {
-    id: 'frostaura', name: 'FROST AURA', branch: 'abilities', pos: [1, 1],
+    id: 'frostaura', name: 'FROST AURA', branch: 'abilities', web: [-230, 200],
     costs: [150], needs: [['awakening', 1]],
     effect: 'Nearby enemies are 30% slower.',
     quips: ['Chill out. No, really. Everything near you has to.'],
   },
   {
-    id: 'chainspark', name: 'CHAIN SPARK', branch: 'abilities', pos: [1, 2],
+    id: 'chainspark', name: 'CHAIN SPARK', branch: 'abilities', web: [-200, 290],
     costs: [250], needs: [['awakening', 1]],
-    effect: 'Every 4th hit arcs to 2 nearby enemies.',
+    effect: 'Every 4th hit arcs to 2 enemies.',
     quips: ['Sharing is caring. Electrocution is also caring, in a way.'],
   },
   {
-    id: 'borrowedtime', name: 'BORROWED TIME', branch: 'abilities', pos: [1, 3],
+    id: 'borrowedtime', name: 'BORROWED TIME', branch: 'abilities', web: [-150, 390],
     costs: [400], needs: [['awakening', 1], ['hourglass', 3]],
-    effect: 'Tank, summoner and boss kills add seconds to the timer.',
+    effect: 'Tank, summoner and boss kills add time.',
     quips: ['Time is a loan. You are paying it back with interest, and the interest is murder.'],
   },
   {
-    id: 'bomb', name: 'BOMB', branch: 'abilities', pos: [2, 0],
+    id: 'bomb', name: 'BOMB', branch: 'abilities', web: [230, 420],
     costs: [200], needs: [['activeslot', 1]],
-    effect: 'Throws a bomb at the cursor for area damage. 8 s cooldown.',
+    effect: 'Throw a bomb at the cursor. Area damage, 8 s cooldown.',
     quips: ['Throw it at them, not near you. This advice has a 60% success rate.'],
   },
   {
-    id: 'wardpulse', name: 'WARD PULSE', branch: 'abilities', pos: [2, 1],
+    id: 'wardpulse', name: 'WARD PULSE', branch: 'abilities', web: [350, 340],
     costs: [300], needs: [['activeslot', 1]],
-    effect: 'Knocks nearby enemies back and wipes their bolts. 12 s cooldown.',
+    effect: 'Knock enemies back, clear their bolts. 12 s cooldown.',
     quips: ['Personal space, but louder.'],
   },
   {
-    id: 'timestop', name: 'TIME STOP', branch: 'abilities', pos: [3, 1],
+    id: 'timestop', name: 'TIME STOP', branch: 'abilities', web: [580, 340],
     costs: [600], needs: [['wardpulse', 1]],
-    effect: 'Freezes all enemies for 2 s. The timer keeps running. 25 s cooldown.',
+    effect: 'Freeze enemies for 2 s. The timer keeps going. 25 s cooldown.',
     quips: ['Everyone freeze! Except the clock. The clock is not a team player.'],
   },
   {
-    id: 'secondslot', name: 'SECOND SLOT', branch: 'abilities', pos: [2, 2],
+    id: 'secondslot', name: 'SECOND SLOT', branch: 'abilities', web: [40, 400],
     costs: [800], needs: [['activeslot', 1]],
-    effect: 'A second active ability, on right click.',
+    effect: 'Second active ability, on right click.',
     quips: ['Why have one panic button when you can have two?'],
   },
 
   // ---------- BODY ----------
   {
-    id: 'toughness', name: 'TOUGHNESS', branch: 'body', pos: [0, 0],
+    id: 'toughness', name: 'TOUGHNESS', branch: 'body', web: [-420, -170],
     costs: [30, 80, 200],
     effect: '+1 max HP per rank.',
     quips: ['You are now slightly harder to kill. Slightly.'],
   },
   {
-    id: 'whetstone', name: 'WHETSTONE', branch: 'body', pos: [1, 0],
+    id: 'whetstone', name: 'WHETSTONE', branch: 'body', web: [-510, -105],
     costs: [20, 50, 100, 200, 400],
     effect: '+8% damage per rank.',
     quips: ['Sharper bolts. Same aim. Work on the aim.'],
   },
   {
-    id: 'lightstep', name: 'LIGHT STEP', branch: 'body', pos: [2, 0],
+    id: 'lightstep', name: 'LIGHT STEP', branch: 'body', web: [-560, -40],
     costs: [40, 100, 250],
     effect: '+4% move speed per rank.',
     quips: ['Nobody is impressed by speed until something is chasing them.'],
   },
   {
-    id: 'lore', name: 'LORE', branch: 'body', pos: [3, 0],
+    id: 'lore', name: 'LORE', branch: 'body', web: [-570, 25],
     costs: [40, 100, 250],
     effect: '+10% XP per rank.',
     quips: ['Learning from your mistakes is good. Learning from theirs is better.'],
   },
   {
-    id: 'magnet', name: 'MAGNET', branch: 'body', pos: [0, 1],
+    id: 'magnet', name: 'MAGNET', branch: 'body', web: [-560, 90],
     costs: [30, 80],
-    effect: '+50% XP pickup range per rank.',
+    effect: '+50% pickup range per rank.',
     quips: ['Wisdom comes to those who wait. Now it comes a bit faster.'],
   },
   {
-    id: 'headstart', name: 'HEAD START', branch: 'body', pos: [1, 1],
+    id: 'headstart', name: 'HEAD START', branch: 'body', web: [-510, 155],
     costs: [300, 800],
-    effect: 'Start every run at level 2, then level 3.',
+    effect: 'Start at level 2, then 3.',
     quips: ['Skipping the tutorial. Bold.'],
   },
   {
-    id: 'kindling', name: 'KINDLING', branch: 'body', pos: [2, 1], live: true,
+    id: 'kindling', name: 'KINDLING', branch: 'body', web: [-440, 220], live: true,
     costs: [50, 200, 600],
     effect: '+10% embers per rank.',
     quips: ['Greed is a sin. Luckily, nobody down here is keeping score. Except you. Constantly.'],
@@ -274,27 +287,27 @@ export const TREE = [
 
   // ---------- PLUNDER ----------
   {
-    id: 'breakables', name: 'BREAKABLES', branch: 'plunder', pos: [0, 0],
+    id: 'breakables', name: 'BREAKABLES', branch: 'plunder', web: [-330, -230],
     costs: [50],
-    effect: 'Your shots break wooden clutter (barrels, bookcases, tables, wardrobes, racks, urns, cauldrons, mushrooms). Each drops a little XP.',
+    effect: 'Shots break wooden clutter. Drops a little XP.',
     quips: ['The previous tenants left their furniture. They will not be needing it.'],
   },
   {
-    id: 'embercaches', name: 'EMBER CACHES', branch: 'plunder', pos: [1, 0],
+    id: 'embercaches', name: 'EMBER CACHES', branch: 'plunder', web: [-560, -230],
     costs: [120], needs: [['breakables', 1]],
     effect: 'Broken clutter can drop embers.',
     quips: ['Every barrel is a lottery ticket. Most of them lose. Smash them anyway.'],
   },
   {
-    id: 'stonebreaker', name: 'STONE BREAKER', branch: 'plunder', pos: [1, 1],
+    id: 'stonebreaker', name: 'STONE BREAKER', branch: 'plunder', web: [-560, -300],
     costs: [250], needs: [['breakables', 1]],
-    effect: 'Stone clutter breaks too but takes more hits (statues, braziers, altars, tombs, rubble, bones).',
+    effect: 'Stone clutter breaks too. Takes more hits.',
     quips: ['The statue had it coming. Look at its smug little face.'],
   },
   {
-    id: 'relicfinds', name: 'RELIC FINDS', branch: 'plunder', pos: [2, 0],
+    id: 'relicfinds', name: 'RELIC FINDS', branch: 'plunder', web: [-790, -230],
     costs: [300], needs: [['embercaches', 1], ['awakening', 1]],
-    effect: 'Broken clutter can rarely drop a relic: a heal, or a free pick that may include abilities.',
+    effect: 'Clutter can drop a relic: a heal or a free pick.',
     quips: ['You found a relic in a bookcase. The librarian\'s ghost would like a word.'],
   },
 ];

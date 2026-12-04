@@ -60,7 +60,7 @@ function needOf(text) {
 const design = parseDesign();
 
 test('design: the parser found every node in design/skill-tree.md', () => {
-  assert.equal(design.length, 41);
+  assert.equal(design.length, 42);
   for (const d of design) {
     assert.ok(d.effect, `${d.name}: effect`);
     assert.ok(d.quips.length >= 1, `${d.name}: quip`);
@@ -81,7 +81,7 @@ test('config matches the design: names, costs, needs, effect and quips, in the s
 
 test('config: ids are storage-safe and unique, every need points at a real rank, quips fit the ranks', () => {
   const ids = new Set();
-  const branches = new Set(BRANCHES.map((b) => b.id));
+  const branches = new Set([...BRANCHES.map((b) => b.id), 'core']);
   for (const n of TREE) {
     assert.match(n.id, /^[a-z][a-z0-9]{0,23}$/, n.id);
     assert.ok(!ids.has(n.id), `duplicate ${n.id}`);
@@ -96,12 +96,8 @@ test('config: ids are storage-safe and unique, every need points at a real rank,
     for (const c of n.costs) assert.ok(Number.isInteger(c) && c > 0, `${n.id}: cost ${c}`);
     assert.ok(/^[\x20-\x7e]+$/.test(n.effect + n.quips.join('')), `${n.id}: ASCII only (the pixel font)`);
   }
-  // Every branch is used, and no two nodes share a slot on a tab.
-  for (const b of BRANCHES) {
-    const slots = T.branchNodes(b.id).map((n) => n.pos.join(','));
-    assert.ok(slots.length > 0, b.id);
-    assert.equal(new Set(slots).size, slots.length, `${b.id}: overlapping nodes`);
-  }
+  for (const b of BRANCHES) assert.ok(T.branchNodes(b.id).length > 0, b.id);
+  assert.deepEqual(TREE.filter((n) => n.branch === 'core').map((n) => n.id), ['skilltree']);
 });
 
 test('config: the ids meta.js reads exist, and Hourglass ranks match the timer table', () => {
@@ -113,7 +109,7 @@ test('config: the ids meta.js reads exist, and Hourglass ranks match the timer t
 });
 
 test('config: only nodes a run reads are live (the rest are Coming soon until P3 to P6)', () => {
-  assert.deepEqual(TREE.filter((n) => n.live).map((n) => n.id).sort(), ['hourglass', 'kindling', 'overtime']);
+  assert.deepEqual(TREE.filter((n) => n.live).map((n) => n.id).sort(), ['hourglass', 'kindling', 'overtime', 'skilltree']);
 });
 
 test('config: the tree has no cycles (every node is reachable from nodes with no needs)', () => {
@@ -149,12 +145,18 @@ test('rules: needs with ranks, all-of and any-of, and their labels', () => {
   assert.deepEqual(T.missingNeeds('relicfinds', { embercaches: 1 }), ['Awakening']);
   assert.deepEqual(T.missingNeeds('tactician', {}), ['Marksman cards or Guardian cards']);
   assert.deepEqual(T.missingNeeds('tactician', { guardian: 1 }), []);
-  assert.deepEqual(T.missingNeeds('hourglass', {}), []);
+  assert.deepEqual(T.missingNeeds('hourglass', {}), ['Skill tree'], 'a node with no needs needs the root');
+  assert.deepEqual(T.missingNeeds('hourglass', { skilltree: 1 }), []);
+  assert.deepEqual(T.missingNeeds('skilltree', {}), []);
+  assert.deepEqual(T.needsOf('overtime'), [['hourglass', 9]], 'listed needs replace the root');
 });
 
 test('rules: node states', () => {
-  assert.equal(T.nodeState('hourglass', {}, 0), 'short');
-  assert.equal(T.nodeState('hourglass', {}, 10), 'available');
+  assert.equal(T.nodeState('skilltree', {}, 4), 'short');
+  assert.equal(T.nodeState('skilltree', {}, 5), 'available');
+  assert.equal(T.nodeState('hourglass', {}, 1e9), 'locked', 'the root comes first');
+  assert.equal(T.nodeState('hourglass', { skilltree: 1 }, 0), 'short');
+  assert.equal(T.nodeState('hourglass', { skilltree: 1 }, 10), 'available');
   assert.equal(T.nodeState('hourglass', { hourglass: 9 }, 1e9), 'maxed');
   assert.equal(T.nodeState('overtime', { hourglass: 8 }, 1e9), 'locked');
   assert.equal(T.nodeState('overtime', { hourglass: 9 }, 1499), 'short');
@@ -167,7 +169,10 @@ test('buy: spends the right cost, saves, and refuses short, locked, soon and max
   const mem = new Map();
   const ls = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
   const s = createStore({ getStorage: () => ls });
-  s.data.embers = 100;
+  s.data.embers = 105;
+  assert.equal(T.buy(s, 'hourglass'), false, 'needs the root');
+  assert.equal(T.buy(s, 'skilltree'), true);
+  assert.equal(T.buy(s, 'skilltree'), false, 'one rank');
   assert.equal(T.buy(s, 'overtime'), false, 'locked');
   assert.equal(T.buy(s, 'shooters'), false, 'coming soon');
   assert.equal(T.buy(s, 'hourglass'), true);
@@ -187,6 +192,7 @@ test('buy: spends the right cost, saves, and refuses short, locked, soon and max
   assert.equal(T.nodeState('hourglass', s.data.ranks, s.data.embers), 'maxed');
   assert.equal(T.buy(s, 'overtime'), true);
   assert.deepEqual(rulesFrom(s.data.ranks), { timeLimit: 600, overtime: true, emberMul: 1 });
+  assert.equal(saved.ranks.skilltree, 1);
 });
 
 test('quips: Hourglass shows the quip of the next rank, the last one once maxed', () => {
@@ -194,4 +200,49 @@ test('quips: Hourglass shows the quip of the next rank, the last one once maxed'
   assert.equal(T.quipFor('hourglass', { hourglass: 4 }), NODE.hourglass.quips[4]);
   assert.equal(T.quipFor('hourglass', { hourglass: 9 }), NODE.hourglass.quips[8]);
   assert.equal(T.quipFor('toughness', { toughness: 2 }), NODE.toughness.quips[0]);
+});
+
+// ---------- the web ----------
+
+test('web: no two boxes (nodes and branch hubs) overlap, and no line runs through a box it does not join', async () => {
+  const L = await import('../src/sanctumLayout.js');
+  const boxes = [...TREE.map((n) => ({ id: n.id, ...L.worldBox(n.id), c: n.web })), ...BRANCHES.map((b) => ({ id: `hub:${b.id}`, ...L.hubBox(b), c: b.hub }))];
+  const pad = 4;
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i]; const b = boxes[j];
+    assert.ok(!(a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad), `${a.id} overlaps ${b.id}`);
+  }
+  const segHits = ([x0, y0], [x1, y1], r) => { // Liang-Barsky against the box grown by 3 px
+    const g = 3;
+    let t0 = 0; let t1 = 1;
+    const dx = x1 - x0; const dy = y1 - y0;
+    for (const [p, q] of [[-dx, x0 - (r.x - g)], [dx, r.x + r.w + g - x0], [-dy, y0 - (r.y - g)], [dy, r.y + r.h + g - y0]]) {
+      if (p === 0) { if (q < 0) return false; continue; }
+      const t = q / p;
+      if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
+  };
+  const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+  const lines = L.webLines({});
+  for (const l of lines) for (const b of boxes) if (!same(b.c, l.a) && !same(b.c, l.b)) assert.ok(!segHits(l.a, l.b, b), `line ${l.a} to ${l.b} runs through ${b.id}`);
+  // every node hangs on a line: the root to each hub, and something to every other node
+  for (const n of TREE) if (n.id !== 'skilltree') assert.ok(lines.some((l) => same(l.b, n.web)), `${n.id} has a line in`);
+  assert.equal(lines.filter((l) => same(l.a, NODE.skilltree.web)).length, BRANCHES.length);
+});
+
+test('web: the camera starts on the root, clamps to the web, and follows a selected node into view', async () => {
+  const L = await import('../src/sanctumLayout.js');
+  const c0 = L.clampCam({ x: 0, y: 0 });
+  const root = L.sanctumRects(c0).find((r) => r.id === 'skilltree');
+  assert.ok(root.full, 'the root is in view at the start');
+  const far = L.clampCam({ x: 1e6, y: -1e6 });
+  assert.ok(far.x < 1e6 && far.y > -1e6);
+  for (const n of TREE) {
+    const cam = L.follow(c0, n.id);
+    const r = L.sanctumRects(cam).find((x) => x.id === n.id);
+    assert.ok(r.full, `${n.id} in view after follow`);
+  }
+  const keep = L.follow(c0, 'skilltree');
+  assert.deepEqual(keep, c0, 'a node already in view does not move the camera');
 });

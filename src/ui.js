@@ -26,8 +26,10 @@ import { store } from './storage.js';
 import { setShakeScale, shake } from './shake.js';
 import { toggleFullscreen, isFullscreen, fullscreenMessage } from './fullscreen.js';
 import { menuRects, itemAt, sliderValue } from './menuLayout.js';
-import { sanctumRects, sanctumItemAt, moveSel } from './sanctumLayout.js';
-import { BRANCHES } from './tree.config.js';
+import {
+  sanctumRects, sanctumItemAt, moveSel, follow, clampCam, inView, branchHeads,
+} from './sanctumLayout.js';
+import { NODE, ROOT } from './tree.config.js';
 import { buy } from './tree.js';
 import { HINT } from './ui.config.js';
 import { mouse } from './input.js';
@@ -38,7 +40,8 @@ export const ui = {
   unlockAll: false, // ?unlock=all: every run uses the FULL rules (developers, soak and harness scripts)
   banked: 0, // embers the last finished run added to the bank (the end screen shows it)
   screen: null, // null (a run) | 'title' | 'howto' | 'settings' | 'history' | 'sanctum'
-  tab: 0, // Sanctum: the branch on show (index into BRANCHES); kept between visits
+  cam: { x: 0, y: 0 }, // Sanctum: the web point at the centre of its window (starts on the root); kept between visits
+  pan: null, // Sanctum: a mouse drag in progress { mx, my, cx, cy }
   focus: null, // Sanctum: the node the tooltip describes (the last node selected)
   sanctumFrom: 'title', // 'title' | 'run' (opened from the end screen: shows what the run banked)
   from: 'title', // where how-to-play or settings was opened from: 'title' | 'pause'
@@ -164,9 +167,10 @@ export function openSanctum(from = 'title') {
   ui.sanctumFrom = from;
   ui.mapOpen = false;
   ui.hint.active = false;
-  const rects = sanctumRects(ui.tab);
-  ui.sel = rects.findIndex((r) => r.id === 'newrun');
-  if (!rects.some((r) => r.id === ui.focus)) ui.focus = rects.find((r) => r.kind === 'node')?.id ?? null;
+  ui.pan = null;
+  ui.cam = clampCam(ui.cam);
+  ui.sel = sanctumRects(ui.cam).findIndex((r) => r.id === 'newrun');
+  if (!NODE[ui.focus]) ui.focus = ROOT;
 }
 
 // New run from the Sanctum: a fresh seed and the rules from the ranks owned now.
@@ -177,11 +181,19 @@ export function newRunFromSanctum() {
   startPlay();
 }
 
-function setTab(i) {
-  ui.tab = (i + BRANCHES.length) % BRANCHES.length;
-  const rects = sanctumRects(ui.tab);
-  ui.focus = rects.find((r) => r.kind === 'node')?.id ?? null;
-  ui.sel = rects.findIndex((r) => r.id === `tab:${BRANCHES[ui.tab].id}`);
+// Select a node and bring it into view.
+function selectNode(id) {
+  ui.sel = sanctumRects(ui.cam).findIndex((r) => r.id === id);
+  ui.focus = id;
+  ui.cam = follow(ui.cam, id);
+}
+
+// Q and E: the first node of the previous or next branch.
+function jumpBranch(dir) {
+  const cur = NODE[ui.focus]?.branch;
+  const i = branchHeads.findIndex((id) => NODE[id].branch === cur);
+  const n = branchHeads.length;
+  selectNode(branchHeads[i < 0 ? (dir > 0 ? 0 : n - 1) : (i + dir + n) % n]);
 }
 
 function open(id) {
@@ -255,7 +267,6 @@ function adjust(rect, dir) {
 }
 
 function activate(rect) {
-  if (rect.kind === 'tab') { audio.sfx('pickchoose'); setTab(rect.tab); return; }
   if (rect.kind === 'node') { // buying: a chime when it works, a dull hit when it cannot
     ui.focus = rect.id;
     audio.sfx(buy(store, rect.id) ? 'levelup' : 'hit');
@@ -328,33 +339,44 @@ export function handleMenuInput(presses, clicks) {
   return true;
 }
 
-// The Sanctum's input: arrows (or WASD) move to the nearest item that way, Enter or Space activates
-// (a tab shows its branch, a node buys a rank, a button acts), Q and E change tab, R starts a run.
-// A hovered node is focused (the tooltip follows the mouse); a click acts like Enter.
+// The Sanctum's input: arrows (or WASD) move to the nearest item that way and the web scrolls to
+// keep it in view; Enter or Space activates (a node buys a rank, a button acts); Q and E jump between
+// branches; R starts a run. The mouse: hover focuses a node, a click acts like Enter, and a drag that
+// starts on empty web pans it.
 const DIRS = {
   ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0],
 };
 function handleSanctumInput(presses, clicks) {
-  const rects = () => sanctumRects(ui.tab);
-  const focusSel = () => { const r = rects()[ui.sel]; if (r?.kind === 'node') ui.focus = r.id; };
+  const rects = () => sanctumRects(ui.cam);
   ui.sel = Math.max(0, Math.min(rects().length - 1, ui.sel));
-  if (mouse.x !== lastMx || mouse.y !== lastMy) {
-    lastMx = mouse.x;
-    lastMy = mouse.y;
-    const h = sanctumItemAt(ui.tab, mouse.x, mouse.y);
-    if (h >= 0) { ui.sel = h; focusSel(); }
+  if (ui.pan) {
+    if (mouse.down) ui.cam = clampCam({ x: ui.pan.cx - (mouse.x - ui.pan.mx), y: ui.pan.cy - (mouse.y - ui.pan.my) });
+    else ui.pan = null;
   }
+  if (!ui.pan && (mouse.x !== lastMx || mouse.y !== lastMy)) {
+    const h = sanctumItemAt(ui.cam, mouse.x, mouse.y);
+    if (h >= 0) { ui.sel = h; if (rects()[h].kind === 'node') ui.focus = rects()[h].id; }
+  }
+  lastMx = mouse.x;
+  lastMy = mouse.y;
   for (const k of presses) {
     if (context() !== 'sanctum') return true; // a button left the Sanctum: drop the rest
-    if (DIRS[k]) { ui.sel = moveSel(rects(), ui.sel, ...DIRS[k]); focusSel(); } else if (k === 'q') setTab(ui.tab - 1);
-    else if (k === 'e') setTab(ui.tab + 1);
+    if (DIRS[k]) {
+      ui.sel = moveSel(rects(), ui.sel, ...DIRS[k]);
+      const r = rects()[ui.sel];
+      if (r.kind === 'node') selectNode(r.id);
+    } else if (k === 'q') jumpBranch(-1);
+    else if (k === 'e') jumpBranch(1);
     else if (k === 'r') newRunFromSanctum();
     else if (k === 'Enter' || k === ' ') activate(rects()[ui.sel]);
   }
   for (const c of clicks) {
     if (context() !== 'sanctum') break;
-    const i = sanctumItemAt(ui.tab, c.x, c.y);
-    if (i < 0) continue;
+    const i = sanctumItemAt(ui.cam, c.x, c.y);
+    if (i < 0) {
+      if (inView(c.x, c.y)) ui.pan = { mx: c.x, my: c.y, cx: ui.cam.x, cy: ui.cam.y };
+      continue;
+    }
     ui.sel = i;
     activate(rects()[i]);
   }

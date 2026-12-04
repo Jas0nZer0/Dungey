@@ -1,4 +1,4 @@
-// P2 look check: screenshots of the Sanctum (every tab) and the screens that lead to it, at 960x540.
+// P2 look check: screenshots of the Sanctum web (each branch) and the screens that lead to it, at 960x540.
 //   node scripts/shots-sanctum.mjs [outdir] [--dist]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +17,7 @@ const VIRTUAL = () => {
 };
 const SAVE = {
   v: 2, best: { score: 4321, time: 95, kills: 140 }, runs: [], settings: {}, hintSeen: true,
-  embers: 260, lifetimeEmbers: 400, ranks: { hourglass: 3, kindling: 1 },
+  embers: 260, lifetimeEmbers: 400, ranks: { skilltree: 1, hourglass: 3, kindling: 1 },
 };
 const problems = [];
 const page = await ctx.newPage();
@@ -33,23 +33,22 @@ const shot = async (name) => { await t(2); await page.screenshot({ path: path.jo
 await t(4);
 await shot('01-title');
 await key('ArrowUp'); await key('Enter'); // Sanctum is the last title button
-await shot('02-sanctum-time');
-await key('ArrowUp'); await key('ArrowUp'); await key('ArrowRight'); // Overtime: locked
-await shot('03-time-overtime-locked');
-for (let i = 1; i < 7; i++) {
+await shot('02-sanctum-root');
+for (let i = 0; i < 7; i++) { // E: the first node of each branch in turn, the web scrolls to it
   await key('e');
-  await key('ArrowDown');
-  const tab = await page.evaluate(() => __dungey.ui.tab);
-  await shot(`${String(i + 3).padStart(2, '0')}-tab-${tab}`);
+  const id = await page.evaluate(() => __dungey.ui.focus);
+  await shot(`${String(i + 3).padStart(2, '0')}-${id}`);
 }
+for (let i = 0; i < 4; i++) await key('ArrowRight'); // along a chain
+await shot('10-chain');
 await key('Escape');
 await key('Enter'); // Play
 await t(60);
 await page.evaluate(() => { const d = __dungey; d.game.embers = 17; d.game.iframes = 0; d.game.hp = 0; d.spawnEnemy(d.player.x, d.player.y); });
 await t(30);
-await shot('10-end-screen');
+await shot('11-end-screen');
 await key('Enter');
-await shot('11-sanctum-after-run');
+await shot('12-sanctum-after-run');
 await key('Enter');
 await t(10);
 const s = await page.evaluate(() => ({ screen: __dungey.ui.screen, state: __dungey.game.state, limit: __dungey.game.timeLimit }));

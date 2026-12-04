@@ -157,9 +157,9 @@ test('overflow: pause, how to play, settings, history (20 rows), hint and map ca
   const cap = record(); Menus.drawMapCaptions(cap.g, { x: 112, y: 28, w: 736, h: 480 }); check('map captions', cap.calls);
 });
 
-test('overflow: the Sanctum, every tab and every node in the tooltip, worst-case numbers, no overlap', async () => {
+test('overflow: the Sanctum with the camera on every node, worst-case numbers, no overlap', async () => {
   const SL = await import('../src/sanctumLayout.js');
-  const { BRANCHES, TREE } = await import('../src/tree.config.js');
+  const { TREE } = await import('../src/tree.config.js');
   const { ui } = UI;
   const states = [
     { ranks: {}, embers: 0, banked: 0 },
@@ -167,38 +167,41 @@ test('overflow: the Sanctum, every tab and every node in the tooltip, worst-case
     { ranks: Object.fromEntries(TREE.map((n) => [n.id, n.costs.length])), embers: 99999999, banked: 5 }, // everything maxed
   ];
   const realNotice = S.store.notice;
+  const cam0 = SL.clampCam({ x: 0, y: 0 });
+  const inside = (c, r) => c.left >= r.x && c.right <= r.x + r.w && c.top >= r.y && c.bottom <= r.y + r.h;
   try {
     for (const [si, st] of states.entries()) {
       for (const blocked of [false, true]) {
-        S.store.notice = () => (blocked ? 'Saving is off here: scores and settings last for this session only.' : '');
+        S.store.notice = () => (blocked ? 'Saving is off: progress lasts this session only.' : '');
         S.store.clear();
         Object.assign(S.store.data, { ranks: st.ranks, embers: st.embers });
         ui.banked = st.banked;
         ui.sanctumFrom = 'run';
-        for (let t = 0; t < BRANCHES.length; t++) {
-          ui.tab = t;
-          const rects = SL.sanctumRects(t);
-          for (const n of TREE.filter((x) => x.branch === BRANCHES[t].id)) {
-            ui.focus = n.id;
-            for (const sel of [0, rects.findIndex((r) => r.id === n.id)]) {
-              ui.sel = sel;
-              const { g, calls } = record();
-              Menus.drawSanctum(g);
-              const name = `sanctum state ${si}${blocked ? ' blocked' : ''} ${BRANCHES[t].id}/${n.id}`;
-              check(name, calls);
-              const inside = (c, r) => c.left >= r.x && c.right <= r.x + r.w && c.top >= r.y && c.bottom <= r.y + r.h;
-              for (const c of calls) {
-                for (const r of rects) {
-                  const rr = { left: r.x, right: r.x + r.w, top: r.y, bottom: r.y + r.h };
-                  if (!overlap(c, rr)) continue;
-                  // text on a box must be that box's own text, fully inside it
-                  assert.ok(inside(c, r), `${name}: "${c.text}" crosses the edge of ${r.id}`);
-                  if (r.kind !== 'node') assert.equal(c.text, r.label, `${name}: "${c.text}" sits on ${r.id}`);
-                }
-                const tip = { x: SL.TIP.x, y: SL.TIP.y, w: SL.TIP.w, h: SL.TIP.h };
-                const tr = { left: tip.x, right: tip.x + tip.w, top: tip.y, bottom: tip.y + tip.h };
-                if (overlap(c, tr)) assert.ok(inside(c, { ...tip, x: tip.x + 8, w: tip.w - 16 - 6 }), `${name}: "${c.text}" leaves the tooltip (6 px kept for the slant)`);
+        for (const n of TREE) {
+          ui.focus = n.id;
+          ui.cam = SL.follow(cam0, n.id);
+          const rects = SL.sanctumRects(ui.cam);
+          for (const sel of [rects.length - 1, rects.findIndex((r) => r.id === n.id)]) {
+            ui.sel = sel;
+            const { g, calls } = record();
+            Menus.drawSanctum(g);
+            const name = `sanctum state ${si}${blocked ? ' blocked' : ''} at ${n.id}`;
+            check(name, calls);
+            for (const c of calls) {
+              for (const r of rects) {
+                const v = r.kind === 'node' ? { // a node is drawn clipped to the web: only its visible part counts
+                  left: Math.max(r.x, SL.VIEW.x), right: Math.min(r.x + r.w, SL.VIEW.x + SL.VIEW.w), top: Math.max(r.y, SL.VIEW.y), bottom: Math.min(r.y + r.h, SL.VIEW.y + SL.VIEW.h),
+                } : { left: r.x, right: r.x + r.w, top: r.y, bottom: r.y + r.h };
+                if (v.left >= v.right || v.top >= v.bottom || !overlap(c, v)) continue;
+                assert.ok(inside(c, r), `${name}: "${c.text}" crosses the edge of ${r.id}`);
+                if (r.kind !== 'node') assert.equal(c.text, r.label, `${name}: "${c.text}" sits on ${r.id}`);
               }
+              const tip = SL.TIP;
+              if (overlap(c, { left: tip.x, right: tip.x + tip.w, top: tip.y, bottom: tip.y + tip.h })) {
+                assert.ok(inside(c, { x: tip.x + 8, y: tip.y, w: tip.w - 16 - 6, h: tip.h }), `${name}: "${c.text}" leaves the tooltip (6 px kept for the slant)`);
+              }
+              const inWeb = overlap(c, { left: SL.VIEW.x, right: SL.VIEW.x + SL.VIEW.w, top: SL.VIEW.y, bottom: SL.VIEW.y + SL.VIEW.h });
+              if (inWeb) assert.ok(inside(c, SL.VIEW), `${name}: "${c.text}" crosses the edge of the web`);
             }
           }
         }
@@ -207,35 +210,34 @@ test('overflow: the Sanctum, every tab and every node in the tooltip, worst-case
   } finally {
     S.store.notice = realNotice;
     S.store.clear();
-    ui.tab = 0;
+    ui.cam = { x: 0, y: 0 };
   }
 });
 
-test('the Sanctum layout: tabs, nodes, tooltip and buttons do not overlap and stay on screen', async () => {
+test('the Sanctum layout: web, tooltip, buttons and hint do not overlap; every node is reachable by keyboard', async () => {
   const SL = await import('../src/sanctumLayout.js');
-  const { BRANCHES } = await import('../src/tree.config.js');
-  for (let t = 0; t < BRANCHES.length; t++) {
-    const rects = SL.sanctumRects(t);
-    const boxes = [...rects, { id: 'tooltip', ...SL.TIP }];
-    for (const r of boxes) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 960 && r.y + r.h <= 540, `${r.id} on screen`);
-    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-      const a = boxes[i]; const b = boxes[j];
-      assert.ok(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), `${BRANCHES[t].id}: ${a.id} overlaps ${b.id}`);
-    }
-    rects.forEach((r, i) => assert.equal(SL.sanctumItemAt(t, r.x + r.w / 2, r.y + r.h / 2), i));
-    assert.equal(SL.sanctumItemAt(t, 1, 1), -1);
-    // every rectangle is reachable from New run with the arrow keys
-    const seen = new Set();
-    const queue = [rects.findIndex((r) => r.id === 'newrun')];
-    while (queue.length) {
-      const i = queue.pop();
-      if (seen.has(i)) continue;
-      seen.add(i);
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) queue.push(SL.moveSel(rects, i, dx, dy));
-    }
-    assert.equal(seen.size, rects.length, `${BRANCHES[t].id}: every item reachable by keyboard`);
+  const fixed = [{ id: 'web', ...SL.VIEW }, { id: 'tooltip', ...SL.TIP }, ...SL.BUTTONS];
+  for (const r of fixed) assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= 960 && r.y + r.h <= 540, `${r.id} on screen`);
+  for (let i = 0; i < fixed.length; i++) for (let j = i + 1; j < fixed.length; j++) {
+    const a = fixed[i]; const b = fixed[j];
+    assert.ok(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), `${a.id} overlaps ${b.id}`);
   }
-  assert.ok(SL.SANCTUM_HINT_Y + 2 <= 540 && SL.SANCTUM_HINT_Y - 14 > SL.sanctumRects(0).at(-1).y + 40, 'the hint line sits under the buttons');
+  assert.ok(SL.SANCTUM_HINT_Y + 2 <= 540 && SL.SANCTUM_HINT_Y - 14 >= Math.max(...fixed.map((r) => r.y + r.h)), 'the hint sits under everything');
+  assert.ok(Font.measureText(Menus.SANCTUM_HINT, 2) <= 940, 'the hint fits');
+  // keyboard: from New run, arrows (with the camera following each node) reach every item
+  const cam0 = SL.clampCam({ x: 0, y: 0 });
+  const camFor = (id) => (id === 'newrun' || id === 'title' ? cam0 : SL.follow(cam0, id));
+  const seen = new Set();
+  const queue = ['newrun'];
+  while (queue.length) {
+    const id = queue.pop();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const rects = SL.sanctumRects(camFor(id));
+    const i = rects.findIndex((r) => r.id === id);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) queue.push(rects[SL.moveSel(rects, i, dx, dy)].id);
+  }
+  assert.equal(seen.size, SL.sanctumRects(cam0).length, `reached ${seen.size}: missing ${SL.sanctumRects(cam0).map((r) => r.id).filter((x) => !seen.has(x)).join(', ')}`);
 });
 
 test('overflow: every pick card (all weapons and upgrades, worst synergy lines) fits inside its card', () => {

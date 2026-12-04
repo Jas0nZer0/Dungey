@@ -244,6 +244,6 @@ test('storage v2: bad bank and rank data is cleaned on read', () => {
   const s = S.createStore({ getStorage: () => stub({ 'dungey.v1': JSON.stringify(raw) }) });
   assert.equal(s.data.embers, 0);
   assert.equal(s.data.lifetimeEmbers, 0);
-  assert.deepEqual(s.data.ranks, { hourglass: 3, whetstone: 99 });
+  assert.deepEqual(s.data.ranks, { hourglass: 3, whetstone: 99, skilltree: 1 }, 'a save that owns ranks gets the later root node free');
   assert.equal(s.buyRank('Bad Id', 0), false);
 });

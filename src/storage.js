@@ -104,6 +104,9 @@ export function validate(raw) {
       const r = Math.min(MAX_RANK, Math.max(0, Math.floor(n)));
       if (r > 0) d.ranks[id] = r;
     }
+    // The root node 'skilltree' came after the first 0.2.0 dev build: a save that already owns ranks
+    // gets it free, so nothing it bought becomes unreachable.
+    if (Object.keys(d.ranks).length && !d.ranks.skilltree) d.ranks.skilltree = 1;
   }
   return d;
 }

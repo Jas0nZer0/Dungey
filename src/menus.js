@@ -5,10 +5,11 @@
 import { menuRects, TRACK } from './menuLayout.js';
 import { HOWTO, HOWTO_GOAL, CREDITS, VERSION_LABEL, TEXT } from './ui.config.js';
 import { store } from './storage.js';
+import { measureText } from './art/font.js';
 import { ui, settingValue, currentNotice } from './ui.js';
-import { BRANCHES } from './tree.config.js';
+import { BRANCHES, ROOT } from './tree.config.js';
 import {
-  sanctumRects, connectors, nodeLabels, tooltipLines, TIP, SANCTUM_HINT_Y,
+  sanctumRects, webLines, nodeLabels, tooltipLines, hubBox, toScreen, TIP, VIEW, SANCTUM_HINT_Y,
 } from './sanctumLayout.js';
 
 const GOLD = '#ffd86b';
@@ -217,70 +218,89 @@ const STATE_COLOR = {
 };
 const QUIP = '#a89cc4'; // muted lilac, drawn slanted
 
-// The focused node: the one under the selection, else the last node looked at on this tab.
-export function sanctumFocus(rects = sanctumRects(ui.tab)) {
+// The focused node: the one under the selection, else the last node looked at.
+export function sanctumFocus(rects = sanctumRects(ui.cam)) {
   const r = rects[ui.sel];
-  if (r?.kind === 'node') return r.id;
-  return rects.some((x) => x.id === ui.focus) ? ui.focus : rects.find((x) => x.kind === 'node')?.id;
+  return r?.kind === 'node' ? r.id : (ui.focus ?? ROOT);
 }
+
+export const SANCTUM_HINT = 'Move: Arrows/WASD. Buy: Enter/Click. Pan: Drag. Branch: Q/E. Run: R. Exit: Esc.';
 
 export function drawSanctum(g) {
   dim(g, 0.86);
   const { ctx } = g;
   const d = store.data;
-  const rects = sanctumRects(ui.tab);
-  const branch = BRANCHES[ui.tab].id;
+  const cam = ui.cam;
+  const rects = sanctumRects(cam);
   heading(g, 'SANCTUM', 38, TEXT.heading, GOLD);
   g.TXT.align = 'left';
   g.TXT.size = TEXT.body;
   g.fill(EMBER);
-  g.txt(`Embers ${d.embers}`, 28, 30);
+  g.txt(`Embers: ${d.embers}`, 16, 30);
   if (ui.sanctumFrom === 'run' && ui.banked > 0) {
     g.TXT.align = 'right';
     g.fill('#ccc');
-    g.txt(`+${ui.banked} from that run`, g.VIEW_W - 28, 30);
+    g.txt(`Last run: +${ui.banked}`, g.VIEW_W - 16, 30);
   }
-  // connectors behind the boxes
+  // the web, clipped to its window. Text is drawn only for boxes wholly inside it.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(VIEW.x, VIEW.y, VIEW.w, VIEW.h);
+  ctx.clip();
   ctx.lineWidth = 2;
-  for (const c of connectors(branch, d.ranks)) {
-    ctx.strokeStyle = c.met ? GOLD : 'rgba(255,255,255,0.25)';
+  for (const l of webLines(d.ranks)) {
+    ctx.strokeStyle = l.met ? GOLD : 'rgba(255,255,255,0.22)';
     ctx.beginPath();
-    c.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.moveTo(...toScreen(cam, ...l.a));
+    ctx.lineTo(...toScreen(cam, ...l.b));
     ctx.stroke();
+  }
+  g.TXT.size = TEXT.small;
+  g.TXT.align = 'center';
+  for (const b of BRANCHES) {
+    const h = hubBox(b);
+    const [x, y] = toScreen(cam, h.x, h.y);
+    g.fill('rgba(20,16,30,0.92)');
+    ctx.fillRect(x, y, h.w, h.h);
+    ctx.strokeStyle = 'rgba(255,216,107,0.5)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, h.w - 1, h.h - 1);
+    if (x >= VIEW.x && y >= VIEW.y && x + h.w <= VIEW.x + VIEW.w && y + h.h <= VIEW.y + VIEW.h) {
+      g.fill('#cfd8ff');
+      g.txt(b.name, x + h.w / 2, y + 19);
+    }
   }
   const focus = sanctumFocus(rects);
   rects.forEach((r, i) => {
+    if (r.kind !== 'node') return;
+    if (r.x > VIEW.x + VIEW.w || r.y > VIEW.y + VIEW.h || r.x + r.w < VIEW.x || r.y + r.h < VIEW.y) return;
     const selected = i === ui.sel;
-    if (r.kind === 'button') { button(g, r, selected); return; }
-    if (r.kind === 'tab') {
-      const on = r.tab === ui.tab;
-      g.panel(r.x, r.y, r.w, r.h, on ? 'panel:1' : 'panel:0');
-      if (selected) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6); }
-      g.TXT.align = 'center';
-      g.TXT.size = TEXT.small;
-      g.fill(on || selected ? GOLD : '#bbb');
-      g.txt(r.label, r.x + r.w / 2, r.y + 21);
-      return;
-    }
     const lab = nodeLabels(r.id, d.ranks, d.embers);
     const dull = lab.state === 'locked' || lab.state === 'soon';
-    g.panel(r.x, r.y, r.w, r.h, lab.state === 'maxed' || selected ? 'panel:1' : 'panel:0');
+    g.panel(r.x, r.y, r.w, r.h, lab.state === 'maxed' || selected || r.id === ROOT ? 'panel:1' : 'panel:0');
     if (dull) { g.fill('rgba(0,0,0,0.45)'); ctx.fillRect(r.x, r.y, r.w, r.h); }
     if (selected || r.id === focus) {
       ctx.strokeStyle = selected ? GOLD : 'rgba(255,216,107,0.45)';
       ctx.lineWidth = 2;
       ctx.strokeRect(r.x - 3, r.y - 3, r.w + 6, r.h + 6);
     }
+    // Each line of text shows when it fits in the web on its own, so a box cut off by the edge keeps
+    // whatever is still readable.
     g.TXT.size = TEXT.small;
+    const fits = (x0, x1, base) => x0 >= VIEW.x + 4 && x1 <= VIEW.x + VIEW.w - 4 && base - 14 >= VIEW.y && base + 2 <= VIEW.y + VIEW.h;
+    const left = r.x + 8;
+    const right = r.x + r.w - 8;
     g.TXT.align = 'left';
     g.fill(dull ? '#9a9aa6' : '#fff');
-    g.txt(r.label, r.x + 10, r.y + 20);
-    if (lab.rank) { g.fill('#cfd8ff'); g.txt(lab.rank, r.x + 10, r.y + 39); }
+    if (fits(left, left + measureText(r.label, 2), r.y + 18)) g.txt(r.label, left, r.y + 18);
+    g.fill('#cfd8ff');
+    if (lab.rank && fits(left, left + measureText(lab.rank, 2), r.y + 36)) g.txt(lab.rank, left, r.y + 36);
     g.TXT.align = 'right';
     g.fill(STATE_COLOR[lab.state]);
-    g.txt(lab.right, r.x + r.w - 10, r.y + 39);
+    if (fits(right - measureText(lab.right, 2), right, r.y + 36)) g.txt(lab.right, right, r.y + 36);
   });
-  // tooltip
+  ctx.restore();
+  // tooltip and buttons
   g.panel(TIP.x, TIP.y, TIP.w, TIP.h, 'panel:0');
   g.TXT.size = TEXT.body;
   for (const l of tooltipLines(focus, d.ranks, d.embers)) {
@@ -292,8 +312,9 @@ export function drawSanctum(g) {
     g.txt(l.text, l.x, l.y);
   }
   g.TXT.slant = false;
+  rects.forEach((r, i) => { if (r.kind === 'button') button(g, r, i === ui.sel); });
   // When saving is blocked the notice takes the hint's line (purchases then last only this visit).
   const n = store.notice();
   if (n) heading(g, n, SANCTUM_HINT_Y, TEXT.small, EMBER);
-  else heading(g, 'Arrows move. Enter buys. Q and E change tab. R starts a run. Esc: title', SANCTUM_HINT_Y, TEXT.small, '#999');
+  else heading(g, SANCTUM_HINT, SANCTUM_HINT_Y, TEXT.small, '#999');
 }

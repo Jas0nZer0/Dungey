@@ -1,52 +1,94 @@
-// Where things sit on the Sanctum (the skill tree screen), in view pixels. Pure, no DOM. Shared by the
-// renderer (menus.js) and by mouse and keyboard handling (ui.js), so what is drawn is what is clicked.
+// Where things sit on the Sanctum (the skill tree screen). Pure, no DOM. Shared by the renderer
+// (menus.js) and by mouse and keyboard handling (ui.js), so what is drawn is what is clicked.
+//
+// The tree is a web: SKILL TREE in the centre, a spoke to a labelled hub per branch, the branch's
+// nodes beyond it. Node positions are world pixels from the root (`web` in tree.config.js); the view
+// is a window onto that world, moved by `cam` (the world point at the view's centre).
 //
 //   y   0..40   SANCTUM heading, the ember bank
-//   y  52..82   one tab per branch
-//   y  96..316  the branch's nodes: a grid of 4 columns by up to 4 rows (pos in tree.config.js)
-//   y 326..466  the tooltip panel for the focused node
-//   y 476..516  New run, Title
-//   y 534       the key hint
-import { VIEW_W } from './config.js';
-import { MENU } from './ui.config.js';
-import { BRANCHES, NODE } from './tree.config.js';
+//   y  44..404  the web (clipped to VIEW)
+//   y 412..518  the tooltip (left), New run and Title (right)
+//   y 536       the key hint
+import { BRANCHES, NODE, TREE, ROOT } from './tree.config.js';
 import {
-  branchNodes, rankOf, nextCost, nodeState, missingNeeds, quipFor,
+  rankOf, nextCost, nodeState, missingNeeds, quipFor, needsOf,
 } from './tree.js';
-import { wrapText } from './art/font.js';
+import { wrapText, measureText } from './art/font.js';
 
-export const TAB = { y: 52, w: 124, h: 30, gap: 6 };
-TAB.x0 = (VIEW_W - (BRANCHES.length * TAB.w + (BRANCHES.length - 1) * TAB.gap)) / 2;
-export const NODE_BOX = { x0: 40, y0: 96, w: 200, h: 46, dx: 230, dy: 58 };
-export const TIP = { x: 30, y: 326, w: VIEW_W - 60, h: 140, pad: 16, line: 18 };
-const BTN_Y = 476;
-export const SANCTUM_HINT_Y = 534;
+export const VIEW = { x: 0, y: 44, w: 960, h: 360 };
+export const BOX = { w: 184, h: 42 };
+export const TIP = { x: 16, y: 412, w: 696, h: 106, pad: 14, line: 18 };
+export const SANCTUM_HINT_Y = 536;
 export const BUTTONS = [
-  { id: 'newrun', label: 'New run', kind: 'button' },
-  { id: 'title', label: 'Title', kind: 'button' },
+  { id: 'newrun', label: 'New run', kind: 'button', x: 728, y: 412, w: 216, h: 40 },
+  { id: 'title', label: 'Title', kind: 'button', x: 728, y: 464, w: 216, h: 40 },
 ];
+const MARGIN = 24; // the camera keeps a selected node this far inside the view
 
-export function nodeRect(n) {
-  return { x: NODE_BOX.x0 + n.pos[0] * NODE_BOX.dx, y: NODE_BOX.y0 + n.pos[1] * NODE_BOX.dy, w: NODE_BOX.w, h: NODE_BOX.h };
+// World box of a node, and of a branch's hub label.
+export function worldBox(id) {
+  const [x, y] = NODE[id].web;
+  return { x: x - BOX.w / 2, y: y - BOX.h / 2, w: BOX.w, h: BOX.h };
+}
+export function hubBox(b) {
+  const w = measureText(b.name, 2) + 16;
+  return { x: b.hub[0] - w / 2, y: b.hub[1] - 12, w, h: 24 };
 }
 
-// Every clickable rectangle for the tab `tab` (an index into BRANCHES), in one list: the tabs, the
-// tab's nodes, then the buttons. ui.sel indexes this list.
-export function sanctumRects(tab) {
-  const rects = BRANCHES.map((b, i) => ({
-    id: `tab:${b.id}`, kind: 'tab', tab: i, label: b.name, x: TAB.x0 + i * (TAB.w + TAB.gap), y: TAB.y, w: TAB.w, h: TAB.h,
-  }));
-  for (const n of branchNodes(BRANCHES[tab]?.id)) rects.push({ id: n.id, kind: 'node', label: n.name, ...nodeRect(n) });
-  const { w, h } = MENU.button;
-  const gap = 20;
-  const x0 = (VIEW_W - (BUTTONS.length * w + (BUTTONS.length - 1) * gap)) / 2;
-  BUTTONS.forEach((b, i) => rects.push({ ...b, x: x0 + i * (w + gap), y: BTN_Y, w, h }));
-  return rects;
+// The world rectangle the camera may show: everything, plus a margin.
+export const WORLD = (() => {
+  const boxes = [...TREE.map((n) => worldBox(n.id)), ...BRANCHES.map(hubBox)];
+  const x0 = Math.min(...boxes.map((b) => b.x)) - 40;
+  const y0 = Math.min(...boxes.map((b) => b.y)) - 40;
+  const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + 40;
+  const y1 = Math.max(...boxes.map((b) => b.y + b.h)) + 40;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+})();
+
+// Keep the camera where the view stays over the web (centred on an axis where the web is smaller).
+export function clampCam(cam) {
+  const fit = (c, lo, size, view) => (size <= view ? lo + size / 2 : Math.max(lo + view / 2, Math.min(lo + size - view / 2, c)));
+  return { x: fit(cam.x, WORLD.x, WORLD.w, VIEW.w), y: fit(cam.y, WORLD.y, WORLD.h, VIEW.h) };
 }
 
-export function sanctumItemAt(tab, x, y) {
-  const rects = sanctumRects(tab);
-  return rects.findIndex((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+// World to screen for a camera.
+export const toScreen = (cam, x, y) => [Math.round(x - cam.x + VIEW.x + VIEW.w / 2), Math.round(y - cam.y + VIEW.y + VIEW.h / 2)];
+const screenRect = (cam, b) => { const [x, y] = toScreen(cam, b.x, b.y); return { x, y, w: b.w, h: b.h }; };
+const inside = (r, v) => r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + v.w && r.y + r.h <= v.y + v.h;
+const hits = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+export const inView = (x, y) => hits(VIEW, x, y);
+
+// Every selectable thing for a camera: all nodes (screen rects; `full` when wholly in view), then the
+// buttons. ui.sel indexes this list; it does not change with the camera, only the rects move.
+export function sanctumRects(cam) {
+  const rects = TREE.map((n) => {
+    const r = screenRect(cam, worldBox(n.id));
+    return { id: n.id, kind: 'node', label: n.name, ...r, full: inside(r, VIEW) };
+  });
+  return [...rects, ...BUTTONS.map((b) => ({ ...b }))];
+}
+
+// The item under a point: nodes only inside the view (a box cut off by the edge is clickable on its
+// visible part), buttons anywhere. -1 when nothing.
+export function sanctumItemAt(cam, x, y) {
+  const rects = sanctumRects(cam);
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    if (r.kind === 'node' && !inView(x, y)) continue;
+    if (hits(r, x, y)) return i;
+  }
+  return -1;
+}
+
+// The camera after selecting node `id`: unchanged if its box is already inside the view (with a
+// margin), else moved just enough.
+export function follow(cam, id) {
+  const b = worldBox(id);
+  const half = { w: VIEW.w / 2 - MARGIN, h: VIEW.h / 2 - MARGIN };
+  let { x, y } = cam;
+  if (b.x < x - half.w) x = b.x + half.w; else if (b.x + b.w > x + half.w) x = b.x + b.w - half.w;
+  if (b.y < y - half.h) y = b.y + half.h; else if (b.y + b.h > y + half.h) y = b.y + b.h - half.h;
+  return clampCam({ x, y });
 }
 
 // Keyboard: the nearest rectangle in direction (dx, dy) from rects[i]. Items that line up with it
@@ -71,24 +113,22 @@ export function moveSel(rects, i, dx, dy) {
   return best;
 }
 
-// Lines between a node and the nodes it needs on the same tab (needs on another tab are listed in the
-// tooltip instead). Elbow paths through the gap between columns, drawn behind the boxes.
-// [{ from, to, met, pts: [[x, y], ...] }]
-export function connectors(branch, ranks) {
+// The first node of each branch in config order (Q and E jump between these).
+export const branchHeads = BRANCHES.map((b) => TREE.find((n) => n.branch === b.id).id);
+
+// The web's lines, in world pixels: root to each hub, hub to each node of its branch that needs nothing
+// else on that branch, and node to node within a branch. Needs on another branch are only named in the
+// tooltip. [{ a: [x, y], b: [x, y], met }] where `met` is true once the line's start is owned.
+export function webLines(ranks) {
   const out = [];
-  for (const n of branchNodes(branch)) {
-    const parents = [...(n.needs ?? []).map(([id, r]) => [id, r]), ...(n.any ?? []).map((id) => [id, 1])];
-    for (const [id, r] of parents) {
-      const p = NODE[id];
-      if (p.branch !== branch) continue;
-      const a = nodeRect(p);
-      const b = nodeRect(n);
-      const ax = a.x + a.w / 2; const ay = a.y + a.h / 2;
-      const bx = b.x + b.w / 2; const by = b.y + b.h / 2;
-      const mx = (ax + bx) / 2;
-      const pts = ax === bx ? [[ax, ay], [bx, by]] : [[ax, ay], [mx, ay], [mx, by], [bx, by]];
-      out.push({ from: id, to: n.id, met: rankOf(ranks, id) >= r, pts });
-    }
+  const root = NODE[ROOT].web;
+  const rootOwned = rankOf(ranks, ROOT) >= 1;
+  for (const b of BRANCHES) out.push({ a: root, b: b.hub, met: rootOwned });
+  for (const n of TREE) {
+    if (n.id === ROOT) continue;
+    const parents = [...needsOf(n.id), ...(n.any ?? []).map((id) => [id, 1])].filter(([id]) => NODE[id].branch === n.branch);
+    if (!parents.length) out.push({ a: BRANCHES.find((b) => b.id === n.branch).hub, b: n.web, met: rootOwned });
+    for (const [id, r] of parents) out.push({ a: NODE[id].web, b: n.web, met: rankOf(ranks, id) >= r });
   }
   return out;
 }
@@ -104,7 +144,7 @@ export function nodeLabels(id, ranks, embers) {
 }
 
 // The tooltip for a node, laid out: [{ text, role, x, y, align, slant }]. Roles: 'name', 'status',
-// 'effect', 'quip', 'footer'. Everything wraps inside TIP.
+// 'effect', 'quip', 'footer' (only when something is missing). Everything wraps inside TIP.
 export function tooltipLines(id, ranks, embers) {
   const n = NODE[id];
   if (!n) return [];
@@ -115,23 +155,18 @@ export function tooltipLines(id, ranks, embers) {
   const s = nodeState(id, ranks, embers);
   const cost = nextCost(id, ranks);
   const lines = [];
-  let y = TIP.y + 26;
-  lines.push({ text: n.costs.length > 1 ? `${n.name}   ${r}/${n.costs.length}` : n.name, role: 'name', x: left, y, align: 'left' });
+  let y = TIP.y + 24;
+  lines.push({ text: n.costs.length > 1 ? `${n.name}  ${r}/${n.costs.length}` : n.name, role: 'name', x: left, y, align: 'left' });
   lines.push({
-    text: s === 'maxed' ? 'Maxed' : s === 'soon' ? 'Coming soon' : `Cost ${cost} embers`, role: 'status', x: TIP.x + TIP.w - TIP.pad, y, align: 'right',
+    text: s === 'maxed' ? 'Maxed' : s === 'soon' ? 'Coming soon' : `Cost: ${cost}`, role: 'status', x: TIP.x + TIP.w - TIP.pad, y, align: 'right',
   });
-  y += TIP.line + 4;
+  y += TIP.line + 2;
   for (const t of wrapText(n.effect, w, k)) { lines.push({ text: t, role: 'effect', x: left, y, align: 'left' }); y += TIP.line; }
-  y += 4;
   for (const t of wrapText(quipFor(id, ranks), w - 8, k)) { lines.push({ text: t, role: 'quip', x: left, y, align: 'left', slant: true }); y += TIP.line; }
-  y += 4;
-  const footer = {
-    maxed: 'Every rank owned.',
-    soon: missingNeeds(id, ranks).length ? `Not in the dungeon yet. Needs ${missingNeeds(id, ranks).join(', ')}.` : 'Not in the dungeon yet. It arrives in a later update.',
-    locked: `Needs ${missingNeeds(id, ranks).join(', ')}.`,
-    short: `${cost - embers} more embers needed.`,
-    available: 'Enter or click to buy.',
-  }[s];
-  lines.push({ text: footer, role: 'footer', state: s, x: left, y, align: 'left' });
+  const missing = missingNeeds(id, ranks);
+  let footer = '';
+  if ((s === 'locked' || s === 'soon') && missing.length) footer = `Needs: ${missing.join(', ')}`;
+  else if (s === 'short') footer = `Need ${cost - embers} more`;
+  if (footer) lines.push({ text: footer, role: 'footer', state: s, x: left, y, align: 'left' });
   return lines;
 }
