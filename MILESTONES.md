@@ -991,6 +991,107 @@ Proposed (to confirm before the session starts):
 - [ ] Done-when to be written and confirmed with the owner at the start of the session.
 - [ ] `needs human`: each boss feels like a spectacle, is fair (every hit readable), and fits its floor.
 
+## A-series: music and sound effects from files
+
+The owner's goal (2026-12-05): play music (made with Suno) and sound effects from audio files the owner adds
+later, one at a time. All sound stays synthesised in `src/audio.js` as the fallback: each track and each effect
+plays its file when one exists, otherwise today's synthesised version, so every phase ships with no files present.
+Work is on branch `claude/audio-files`. T5 is done and on `main` (checked 2026-12-05), so `src/audio.js` may change.
+
+**Proposed (to confirm with the owner before A1 starts).**
+- **Folder and names.** `assets/audio/music/<track>.mp3` and `assets/audio/sfx/<name>.mp3`, lower-case, the names
+  below exactly. `assets/audio/README.md` lists every expected file and where it plays.
+- **Manifest.** `assets/audio/manifest.json` lists the files that exist (name, path, bytes, loop points if given).
+  `node scripts/audio-manifest.mjs` writes it from the folder and `npm run build` runs it; a test fails if it is
+  stale. The game reads it once and fetches only files it names, so a missing file never causes a 404. No manifest,
+  or a broken one, means "no files" (all synth).
+- **Format.** MP3 (plays and decodes in Chrome, Firefox and Safari; Suno exports it). Music 44.1 kHz stereo,
+  160 kbps CBR; stings and effects 44.1 kHz, 128 kbps, mono for effects. OGG is not used: older Safari cannot
+  decode Vorbis.
+- **Size budget.** Loops at most 2:30 and 3.5 MB each, stings at most 15 s and 400 KB, effects at most 2 s and
+  60 KB; all audio at most 40 MB, the whole zip at most 50 MB (itch.io allows far more; this keeps the first load
+  quick). A test enforces the per-file and total caps.
+- **Memory.** A decoded loop costs about 10 MB a minute, so only the encoded bytes are kept for every track; at
+  most 3 music tracks are kept decoded (most recently used, like the atlas cache), effects and stings all.
+- **Loading never stalls a frame.** Fetches start after the first gesture (`unlock()`), effects and the current
+  track first, then the next floor's track and `boss`; decoding is WebAudio's async `decodeAudioData`. A track
+  that is not ready yet plays its fallback, and crossfades to the file once it is decoded. A floor change never
+  waits for audio.
+- **Seamless loops.** An `AudioBufferSourceNode` with `loop = true`. MP3 encoders pad the start and end, so on
+  decode the loop points skip leading and trailing digital silence (below -60 dB); `loopStart`/`loopEnd` seconds
+  in the manifest override that per track.
+- **Music tracks and when they play** (the music cue is a pure function of the game state, tested):
+
+  | Track | Plays | Fallback |
+  |---|---|---|
+  | `title` | title, how-to-play, settings and history opened from the title | today: the floor's synth variant |
+  | `sanctum` | the Sanctum (skill tree) | as `title` |
+  | `floor1-keep` ... `floor6-abyss`, `floor7-hell` | a run on that floor; floor 7 and deeper play `floor7-hell` | the floor's synth variant (as today) |
+  | `boss` | while the floor's boss is alive (from its roar to its death) | the floor track |
+  | `boss-hell` (optional) | the boss on floor 7 and deeper | `boss`, then the floor track |
+  | `overtime` | past 10:00 in a run with Overtime, when no boss is alive | the floor track plus today's synth overtime layer (the layer plays only over synth music) |
+  | `death-screen` | the end screen after any end (death, time's up, quit) | as `title` |
+  | `sting-death` (once) | the moment the player dies; `death-screen` follows when it ends | none (the `death` effect still plays) |
+  | `sting-timesup` (once) | the timer runs out; then `death-screen` | none |
+  | `sting-bossdown` (once) | the boss dies; the music under it ducks, then the floor (or overtime) track returns | none |
+  | `sting-descend` (once) | the floor fade-out starts | none |
+
+  Changes: a crossfade of 1.0 s between loops (config). On a floor change the old track fades with the picture and
+  the new floor's track starts at full black, in `descend()`. Pause fades the music out and holds the loop's
+  position; resume continues from it. The overtime and boss switches crossfade. Each track has an optional gain in
+  the manifest (default 1) to level Suno masters.
+- **Effects.** One optional file per name in the `SFX` table in `src/audio.js`: `shoot hit kill hurt shield
+  orbdrop pickup levelup pickopen pickchoose ebolt slam bossroar bossdeath descend death`. A file plays through the
+  same `sfx()` gate: the same `AUDIO.minGap` throttles, the same `AUDIO.maxVoices` cap (a file voice counts until it
+  ends), the SFX slider and mute. `pickup` keeps its rising chain by playback rate (1.05 per step, up to 10).
+- **Fail-safe.** Every fetch, decode and source start is guarded. A file that is missing, will not decode or is
+  empty falls back to synth for that name only, with one console warning, never an error; WebAudio missing still
+  means no sound and a running game. Sound never changes the simulation (seeded runs end the same with and
+  without files, tested).
+- **Untouched.** `src/floorgen.js`, `src/floorgen.config.js`, `tests/floorgen.test.mjs`, the RNG call order, every
+  synthesised music variant and effect (their `tests/audio.test.mjs` pins stay), `release/itch/PAGE.md` (P7).
+- How it sounds is `needs human`.
+
+### A1. File engine, folder and manifest, effects and floor music
+Status: proposed
+- [ ] `assets/audio/{music,sfx}/`, `README.md` (every name, where it plays, format and size budget, how to add a
+  file), an empty `manifest.json`, and `scripts/audio-manifest.mjs`; a test fails on a stale manifest, an unknown
+  name, a wrong extension or a file over its cap.
+- [ ] `src/audio.js` loads the manifest after `unlock()`, fetches and decodes in the background, and keeps at most
+  3 decoded music tracks; with no files the game sounds exactly as today (the synth pins unchanged).
+- [ ] Effects: a file plays when present, else the synth; throttle, voice cap, volume and mute hold for both (tested
+  with a fake AudioContext).
+- [ ] Floor music: `floor1-keep` ... `floor7-hell` replace that floor's synth variant when present; loops seamless
+  (loop points from silence trimming or the manifest); pause holds the position; mute and the three sliders apply.
+- [ ] Fail-safe tests: missing manifest, broken JSON, a 404, a decode failure, no WebAudio; a seeded run ends the
+  same with and without files.
+- [ ] `assets/ORIGINS.md` covers audio files (who made each, with what, a line per file or per batch);
+  `tests/art.test.mjs` "total asset size" and "no art or audio file fetches anything" are rewritten on purpose: only
+  the audio loader may fetch, only paths under `assets/audio/` named by the manifest.
+- [ ] `npm test` green; `needs human`: how the files sound and loop.
+
+### A2. Music cues: menus, boss, overtime, death, stings
+Status: proposed
+- [ ] A pure `musicCue(state)` picks the track (the table above), tested for every screen, boss, overtime, the
+  three end reasons, pause and the floor change.
+- [ ] Crossfades, stings that duck the loop and hand over, `boss-hell` falling back to `boss`; the floor track
+  starts at full black.
+- [ ] Every cue with no file sounds exactly as today.
+- [ ] `npm test` green; `needs human`: timing and feel of each change.
+
+### A3. Build, package and release with audio files
+Status: proposed
+- [ ] `npm run build` copies `assets/audio/` (the files the manifest names and the manifest) into `dist/`;
+  `npm run package` puts them in the zip; the zip audit and `tests/m10.test.mjs` allow exactly the three game files
+  plus the manifest's audio files (rewritten on purpose, not deleted).
+- [ ] The release gate runs once with no files and once with short test files made by `ffmpeg` in a temporary
+  folder (never committed): no console errors, music and effects decode in Chromium, the soak's memory stays flat.
+- [ ] Size budget enforced on the zip.
+- [ ] `npm test` green; `needs human`: Firefox and Safari playback, the real itch.io page.
+
+**Handoff:** (written at the end of each phase.) For P7: once real files ship, the itch.io AI disclosure in
+`release/itch/PAGE.md` must name Suno for the music (PAGE.md is left alone in the A-series).
+
 ## Out of scope for v1
 
 - Global leaderboard (needs separate hosting).
