@@ -992,7 +992,8 @@ family was allowed if the contrast bar needed it; it was not needed); the design
 redrawn by hand to a professional pixel-art standard, floor by floor, each signed off by the owner before the next.
 The owner dropped the rule that every enemy clear the Keep's contrast bar (its test is removed; the older
 distinct-hue and readability test stays). Floor 2 (Sunken Halls: fish-man, jellyfish, piranha, great crab, drowned
-priest) is redrawn and awaits sign-off; floors 3 to 7 are still the first pass.
+priest) is redrawn and signed off (the fish-man made angrier at the owner's ask); floor 3 (Crypt: ghoul, floating
+skull, plague bat, death knight, necromancer) is redrawn and awaits sign-off; floors 4 to 7 are still the first pass.
 
 **Handoff:** Layout: the designs live in a new `src/art/enemies.js`, `ENEMY_DESIGNS = { sunken, crypt, caverns, forge,
 abyss, hell }`, each `{ chaser, shooter, swarmer, tank, summoner }` in the same shape as `CREATURES` in

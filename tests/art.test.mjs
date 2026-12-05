@@ -506,7 +506,7 @@ test('T3: the Keep sheet is pixel-identical to T2; Crypt differs only where the 
   assert.equal(sha('keep'), 'bd7e1c43dbbe29f911ec03e9ff8c46e0a69b7f3e');
   // T2's 62052e92... with the player, mage, shots and reticle in the Keep look became b5db2c88... in T3; T6 gave the
   // Crypt its own five enemy designs (only chaser, shooter, swarmer, tank and summoner rectangles changed, checked rect by rect)
-  assert.equal(sha('crypt'), 'c75e1e406a40335e603ad8987da4e4f61e2c6b87');
+  assert.equal(sha('crypt'), '92584aeac3edd6894080fcab3958690822ec815a');
 });
 
 test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (SHA-1)', async () => {
