@@ -664,4 +664,162 @@ const forge = {
   },
 };
 
-export const ENEMY_DESIGNS = { sunken, crypt, caverns, forge };
+// The Abyss: a void hound, an eyestalk watcher, an eye-bat, a hollow colossus and a lantern wraith.
+const abyss = {
+  // Chaser: a void hound on four legs. Spined back, raised tail, red eye, a long toothed jaw.
+  chaser: {
+    ramp: 'chaser',
+    parts: {
+      top: [
+        '..............',
+        'o........o.o..',
+        'o3o.....o4o4o.',
+        '.o3oo.o.o455o.',
+        '.o4o4o4o45e55o',
+        'o4555555554wwo',
+        'o344444444oooo',
+        'o3333333333o..',
+        '.o2222222221o.',
+        '..oo2o..o2oo..',
+      ],
+      legs0: ['..o3o...o3o...', '.o3o.....o3o..', '.obo.....obo..', '.oo.......oo..'],
+      legs1: ['..o3o...o3o...', '..o3o...o3o...', '..obo...obo...', '..oo....oo....'],
+      legs2: ['..o3o...o3o...', '...o3o...o3o..', '...obo...obo..', '....oo....oo..'],
+    },
+    anims: {
+      walk: [
+        [['legs0', 0, 12], ['top', 0, 2]],
+        [['legs1', 0, 12], ['top', 0, 1]],
+        [['legs2', 0, 12], ['top', 0, 2]],
+        [['legs1', 0, 12], ['top', 0, 1]],
+      ],
+    },
+  },
+  // Shooter: a watcher. A crown of three eyes on stalks over a great eye and a toothed mouth, green
+  // feelers below; every eye flares while it aims.
+  shooter: {
+    ramp: 'shooter',
+    parts: {
+      body: [
+        '.oo..oo..oo.',
+        'oSRooSRooSRo',
+        '.oo4.oo.4oo.',
+        '...o4o4o4o..',
+        '..o4555554o.',
+        '.o455oooo43o',
+        '.o45oSSSSo3o',
+        '.o4oSSRRSo3o',
+        '.o4oSRrrSo3o',
+        '.o44oSSSoo3o',
+        '.o344oooo32o',
+        '..o3wvwvw2o.',
+        '...oo222oo..',
+      ],
+      flare: ['', '.wS..wS..wS.', '', '', '', '', '.....www....', '....wwRRw...', '....wRwwR...', '.....www....'],
+      tent0: ['..ab.ba.ab..', '..a...b...a.'],
+      tent1: ['.ab..ba..ba.', '.a...a....b.'],
+      tent2: ['..ba.ab.ba..', '...a..b..a..'],
+    },
+    anims: {
+      walk: [
+        [['tent0', 0, 13], ['body', 0, 1]],
+        [['tent1', 0, 13], ['body', 0, 0]],
+        [['tent2', 0, 13], ['body', 0, 1]],
+        [['tent1', 0, 13], ['body', 0, 0]],
+      ],
+      tell: [
+        [['tent0', 0, 13], ['body', 0, 1], ['flare', 0, 1]],
+        [['tent2', 0, 13], ['body', 0, 0], ['flare', 0, 0]],
+      ],
+    },
+  },
+  // Swarmer: an eye-bat. A yellow eyeball with a violet iris on bony bat wings.
+  swarmer: {
+    ramp: 'swarmer',
+    parts: {
+      body: ['...oooo...', '..o5445o..', '..o4Rr4o..', '..o4rR3o..', '..o3443o..', '...oooo...'],
+      wingUp: ['o........o', 'oo......oo', 'obo....obo', 'obbo..obbo', '.oco..oco.'],
+      wingMid: ['oooo..oooo', 'obbcoocbbo', '.oo....oo.'],
+      wingDown: ['.oo....oo.', 'obbo..obbo', 'obo....obo', 'oo......oo'],
+    },
+    anims: {
+      walk: [
+        [['wingUp', 0, 0], ['body', 0, 2]],
+        [['wingMid', 0, 3], ['body', 0, 2]],
+        [['wingDown', 0, 4], ['body', 0, 1]],
+        [['wingMid', 0, 3], ['body', 0, 2]],
+      ],
+    },
+  },
+  // Tank: a hollow colossus. A horned bone mask, pale plate round an empty chest where a void
+  // light burns, crimson pauldrons.
+  tank: {
+    ramp: 'tank',
+    parts: {
+      head: [
+        '...ob........bo...',
+        '...obo......obo...',
+        '....ocoooooocoo...',
+        '.....oyyyyyyo.....',
+        '.....oyeyyeyo.....',
+        '.....ovyooyvo.....',
+      ],
+      chest: [
+        '..oooocbbbbcoooo..',
+        '.o554oc4oo4co445o.',
+        'o5544oc4XZ4co4435o',
+        'o4433oc4ZZ4co3322o',
+        '.oooo.occccco.ooo.',
+      ],
+      armsA: ['o54o.........o43o.', 'o543o.......o432o.', 'occbo.......obcco.', 'ocbbo........obco.', '.ooo.........ooo..'],
+      armsB: ['.o54o.......o43o..', 'o5443o.....o4332o.', 'occbbo.....obbcco.', 'ocbbo.......obco..', '.ooo........ooo...'],
+      belly: ['....occccbbbbbo...', '....o44oo4o43o....', '....o3o..o.o3o....'],
+      legs0: ['...occbo..obcco...', '...o44o....o43o...'],
+      legs1: ['....occboobcco....', '....o44o..o43o....'],
+    },
+    anims: tankAnims(),
+  },
+  // Summoner: a lantern wraith. A hood over a void face with cyan eyes, tattered robes that trail
+  // off into nothing, a lantern on a staff that blazes when it calls.
+  summoner: {
+    ramp: 'summoner',
+    parts: {
+      top: [
+        '.....oooo.....',
+        '....o5554o....',
+        '...o455544o...',
+        '..o455oooo4o..',
+        '..o45o1111o4o.',
+        '..o45o1c1co4o.',
+        '..o44o1111o3o.',
+        '.o4445oooo43o.',
+        '.o4455555433o.',
+        'o44455555433o.',
+        'o344555544322o',
+        '.o3445544322o.',
+        '.o344444332o..',
+        '..o34o43o32o..',
+        '..o3o.o3o.o2o.',
+        '...o...o...o..',
+      ],
+      staff: ['.o.', 'obo', 'oco', 'oco', 'obo', '.o.', '.v.', '.u.', '.v.', '.u.', '.v.', '.u.', '.o.'],
+      staffUp: ['.oo.', 'obco', 'oXXo', 'ocXo', 'obbo', '.vo.', '.u..', '.v..', '.u..', '.v..', '.u..'],
+      staffUp2: ['.oo.', 'occo', 'oXco', 'oXXo', 'obbo', '.vo.', '.u..', '.v..', '.u..', '.v..', '.u..'],
+      spark: ['c..c', '....', '.c..', 'c..c'],
+    },
+    anims: {
+      walk: [
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 2]],
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 1]],
+      ],
+      tell: [
+        [['top', 0, 2], ['staffUp', 10, 0], ['spark', 8, 0]],
+        [['top', 0, 1], ['staffUp2', 10, 0]],
+      ],
+    },
+  },
+};
+
+export const ENEMY_DESIGNS = { sunken, crypt, caverns, forge, abyss };
