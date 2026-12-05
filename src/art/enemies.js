@@ -339,4 +339,165 @@ const sunken = {
   },
 };
 
-export const ENEMY_DESIGNS = { sunken, crypt };
+// Fungal Caverns: a sporeling, a puffball eye, a glow moth, a shell beetle and a myconid.
+const caverns = {
+  // Chaser: a sporeling. A spotted mushroom cap for a head, gills, a pale stalk face, stubby legs.
+  chaser: {
+    ramp: 'chaser',
+    parts: {
+      top: [
+        '....oooooo....',
+        '..oo55c555oo..',
+        '.o5c5555c5554o',
+        'o45555c55c443o',
+        'o344444444332o',
+        '.oo212121211o.',
+        '...obbbbbbo...',
+        '...obebbebo...',
+        '...obbooobo...',
+        '....obbbbo....',
+        '...o3bbbb2o...',
+      ],
+      body: ['...o4bbbb3o...', '....o3322o....'],
+      armsA: ['..o4o....o3o..', '..obo....obo..'],
+      armsB: ['.o4o......o3o.', '.obo......obo.'],
+      legs0: ['...o3o..o2o...', '..o3o....o2o..', '..ooo....ooo..'],
+      legs1: ['....o3oo2o....', '....o3oo2o....', '....oooooo....'],
+      legs2: ['....o3o.o2o...', '...o3o...o2o..', '...ooo...ooo..'],
+    },
+    anims: {
+      walk: [
+        [['legs0', 0, 13], ['body', 0, 11], ['armsA', 0, 11], ['top', 0, 1]],
+        [['legs1', 0, 13], ['body', 0, 10], ['armsB', 0, 10], ['top', 0, 0]],
+        [['legs2', 0, 13], ['body', 0, 11], ['armsA', 0, 11], ['top', 0, 1]],
+        [['legs1', 0, 13], ['body', 0, 10], ['armsB', 0, 10], ['top', 0, 0]],
+      ],
+    },
+  },
+  // Shooter: a floating puffball with one great eye, lumpy with spores, trailing root threads;
+  // the eye flares while it aims.
+  shooter: {
+    ramp: 'shooter',
+    parts: {
+      body: [
+        '..o.oooo.o..',
+        '.o5o5555o5o.',
+        'o5555c55c54o',
+        'o5c5oooo554o',
+        'o55oSSSSo54o',
+        'o4oSSRRSSo4o',
+        'o4oSsrrsSo3o',
+        'o44oSSSSo43o',
+        'o344oooo443o',
+        'o3c44444c32o',
+        '.o3333c332o.',
+        '..oo22211oo.',
+      ],
+      flare: ['', '', '', '....SSSS....', '...SwwwwS...', '..SwwRRwwS..', '..SwRwwRwS..', '...SwwwwS...'],
+      tent0: ['...a.b..a...', '..a..b...a..', '.....a......'],
+      tent1: ['....a.b.a...', '...a..b..a..', '......a.....'],
+      tent2: ['...a..b.a...', '...a.b...a..', '....a....a..'],
+    },
+    anims: {
+      walk: [
+        [['tent0', 0, 12], ['body', 0, 1]],
+        [['tent1', 0, 12], ['body', 0, 0]],
+        [['tent2', 0, 12], ['body', 0, 1]],
+        [['tent1', 0, 12], ['body', 0, 2]],
+      ],
+      tell: [
+        [['tent0', 0, 12], ['body', 0, 1], ['flare', 0, 1]],
+        [['tent2', 0, 12], ['body', 0, 0], ['flare', 0, 0]],
+      ],
+    },
+  },
+  // Swarmer: a glow moth. A furry amber body, feathered feelers, pale wings with eye spots.
+  swarmer: {
+    ramp: 'swarmer',
+    parts: {
+      body: ['..o....o..', '...o..o...', '..oo54oo..', '..o5544o..', '..o4433o..', '...o43o...', '....oo....'],
+      wingUp: ['oo......oo', 'oco....oco', 'occo..occo', 'ocbo..obco', 'occo..occo', '.oo....oo.'],
+      wingMid: ['.ooo..ooo.', 'occcooccco', 'ocbcoocbco', '.ooo..ooo.'],
+      wingDown: ['.oo....oo.', 'occo..occo', 'obco..ocbo', '.oo....oo.'],
+    },
+    anims: {
+      walk: [
+        [['wingUp', 0, 0], ['body', 0, 2]],
+        [['wingMid', 0, 3], ['body', 0, 2]],
+        [['wingDown', 0, 5], ['body', 0, 1]],
+        [['wingMid', 0, 3], ['body', 0, 2]],
+      ],
+    },
+  },
+  // Tank: a shell beetle. Feelers, red eyes, bone mandibles, a split shell grown over with glowing
+  // caps; it ducks its head to charge.
+  tank: {
+    ramp: 'tank',
+    parts: {
+      head: [
+        '......o....o......',
+        '.......o..o.......',
+        '......oo44oo......',
+        '.....o4e44e4o.....',
+        '.....o344443o.....',
+        '....ovoooooovo....',
+      ],
+      chest: [
+        '...oocooooocoo....',
+        '..o5ccc5555ccc43o.',
+        '.o4555b55555b4432o',
+        'o45555555o5444332o',
+        'o34444444o4443321o',
+      ],
+      armsA: ['o4o............o3o', '.o4o..........o3o.', '..o4o........o3o..', '..oao........oao..', '...o..........o...'],
+      armsB: ['.o4o..........o3o.', 'o4o............o3o', 'o4o............o3o', 'oao............oao', '.o..............o.'],
+      belly: ['.o3444444o443321o.', '..o33333o3322211o.', '...oo2222o2211oo..'],
+      legs0: ['...obo.obo..obo...', '..oo..oo....oo....'],
+      legs1: ['....obo.obo.obo...', '....oo..oo..oo....'],
+    },
+    anims: tankAnims(),
+  },
+  // Summoner: a myconid. A broad spotted cap, glowing eyes in a pale stalk, a staff topped with a
+  // glowing mushroom.
+  summoner: {
+    ramp: 'summoner',
+    parts: {
+      top: [
+        '....oooooo....',
+        '..oo455c55oo..',
+        '.o4555555c554o',
+        'o45c555555443o',
+        'o344444444332o',
+        '.oo3o3o3o3o2o.',
+        '...ovvvvvvo...',
+        '...ovcvvcvo...',
+        '...ovvuuvvo...',
+        '..o4ovvvvo3o..',
+        '.o445ovvo5432o',
+        '.o4455445432o.',
+        'o344554454321o',
+        'o344444444321o',
+        'o3c4444c44321o',
+        '.oooooooooooo.',
+      ],
+      staff: ['.o.', 'oco', 'obo', '.u.', '.u.', '.v.', '.u.', '.u.', '.v.', '.u.', '.u.', '.v.', '.o.'],
+      staffUp: ['.oo.', 'occo', 'cXXc', 'obbo', '.u..', '.u..', '.v..', '.u..', '.u..', '.v..', '.u..'],
+      staffUp2: ['.cc.', 'oXco', 'cccc', 'obbo', '.u..', '.u..', '.v..', '.u..', '.u..', '.v..', '.u..'],
+      spark: ['c..c', '..c.', 'c...', '...c'],
+    },
+    anims: {
+      walk: [
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 2]],
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 1]],
+      ],
+      tell: [
+        [['top', 0, 2], ['staffUp', 10, 0], ['spark', 8, 0]],
+        [['top', 0, 1], ['staffUp2', 10, 0]],
+      ],
+    },
+  },
+};
+
+export const ENEMY_DESIGNS = { sunken, crypt, caverns };

@@ -514,7 +514,7 @@ test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
   assert.equal(sha('sunken'), '2dc12804316b36f6b8d822ae177809334e937832'); // T6: own enemy designs (was 9b403d24...; only enemy rects changed)
-  assert.equal(sha('caverns'), 'e423cb52210afba8a6e2fbc19387eea9884e7ea7');
+  assert.equal(sha('caverns'), '1f3fc7218bcbde2d3ff6313ee844ed34019f464b'); // T6: own enemy designs (was e423cb52...; only enemy rects changed)
 });
 
 test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can prove it leaves them alone', async () => {
