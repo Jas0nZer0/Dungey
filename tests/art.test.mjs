@@ -675,7 +675,7 @@ test('T5: the Hell sheet is pinned (SHA-1); the six earlier pins above still hol
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('hell'), '748e5d90885b6329f5aa71a5e053026d1e9c1a72');
+  assert.equal(sha('hell'), '180fb5ab70832ca717cdc40bee63337357f502ab'); // T6: own enemy designs (was 748e5d90...; only enemy rects changed)
 });
 
 // ---------- placeholders ----------

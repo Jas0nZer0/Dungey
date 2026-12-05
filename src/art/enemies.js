@@ -822,4 +822,165 @@ const abyss = {
   },
 };
 
-export const ENEMY_DESIGNS = { sunken, crypt, caverns, forge, abyss };
+// Hell: a lesser demon, a demon mask, a hell-fly, a demon brute and a demon priest.
+const hell = {
+  // Chaser: a lesser demon. Bone horns, red eyes, fangs, little bat wings, cloven hooves.
+  chaser: {
+    ramp: 'chaser',
+    parts: {
+      top: [
+        '.oo........oo.',
+        'oyo........oyo',
+        'ovo.oooooo.ovo',
+        '.ovo455554ovo.',
+        '..oo5e55e5oo..',
+        '..o45555554o..',
+        '..o4owvwvo3o..',
+        '...o4oooo3o...',
+        '.oo.o4443o.oo.',
+        'obbo44332obbo.',
+        'obco43322obco.',
+      ],
+      body: ['.oo.o3322o.oo.', '....o3221o....'],
+      armsA: ['..o4o....o3o..', '..ovo....ovo..'],
+      armsB: ['.o4o......o3o.', '.ovo......ovo.'],
+      legs0: ['...o43o.o32o..', '...o3o...o2o..', '..ouuo..ouuo..'],
+      legs1: ['....o43o32o...', '....o3oo2o....', '...ouuouuo....'],
+      legs2: ['....o43o32o...', '...o3o..o2o...', '..ouuo..ouuo..'],
+    },
+    anims: {
+      walk: [
+        [['legs0', 0, 13], ['body', 0, 11], ['armsA', 0, 11], ['top', 0, 1]],
+        [['legs1', 0, 13], ['body', 0, 10], ['armsB', 0, 10], ['top', 0, 0]],
+        [['legs2', 0, 13], ['body', 0, 11], ['armsA', 0, 11], ['top', 0, 1]],
+        [['legs1', 0, 13], ['body', 0, 10], ['armsB', 0, 10], ['top', 0, 0]],
+      ],
+    },
+  },
+  // Shooter: a demon mask that hangs in the air on chains. Horns, a third eye in the brow, fangs;
+  // the eye and the mouth blaze while it aims.
+  shooter: {
+    ramp: 'shooter',
+    parts: {
+      body: [
+        'oo........oo',
+        'o4o......o4o',
+        '.o4oooooo4o.',
+        '.o45555554o.',
+        'o455oSSo554o',
+        'o44oSRRSo43o',
+        'o445oSSo543o',
+        'o3445oo5443o',
+        '.o3owvvwo3o.',
+        '.o3owoowo2o.',
+        '..o3o..o2o..',
+        '...oo..oo...',
+      ],
+      flare: ['', '', '', '', '....wSSw....', '...wwRRww...', '....wwww....', '', '....wwww....'],
+      tent0: ['..b.....b...', '..a.....a...', '..b.....b...'],
+      tent1: ['...b...b....', '...a...a....', '..b.....b...'],
+      tent2: ['..b....b....', '...a....a...', '...b...b....'],
+    },
+    anims: {
+      walk: [
+        [['tent0', 0, 12], ['body', 0, 1]],
+        [['tent1', 0, 12], ['body', 0, 0]],
+        [['tent2', 0, 12], ['body', 0, 1]],
+        [['tent1', 0, 12], ['body', 0, 2]],
+      ],
+      tell: [
+        [['tent0', 0, 12], ['body', 0, 1], ['flare', 0, 1]],
+        [['tent2', 0, 12], ['body', 0, 0], ['flare', 0, 0]],
+      ],
+    },
+  },
+  // Swarmer: a hell-fly. A fat striped ash-white body, red compound eyes, sulphur wings.
+  swarmer: {
+    ramp: 'swarmer',
+    parts: {
+      body: ['....oooo..', '..oo54e4o.', '.o5545e4o.', 'o4545444o.', 'o3434333o.', '.ooooooo..', '..o.o.o...'],
+      wingUp: ['.oo..oo...', 'obbo.obbo.', 'obco.obco.', '.oo...oo..'],
+      wingMid: ['oooo.oooo.', 'obcbobcbo.'],
+      wingDown: ['obbo.obbo.', '.oo...oo..'],
+    },
+    anims: {
+      walk: [
+        [['wingUp', 1, 0], ['body', 0, 3]],
+        [['wingMid', 1, 2], ['body', 0, 3]],
+        [['body', 0, 2], ['wingDown', 1, 8]],
+        [['wingMid', 1, 2], ['body', 0, 3]],
+      ],
+    },
+  },
+  // Tank: a demon brute. Great forward horns, fangs, spiked shoulders under blackened plates,
+  // clawed fists, hooves; it drops its horns to charge.
+  tank: {
+    ramp: 'tank',
+    parts: {
+      head: [
+        '.oo............oo.',
+        'oyo............oyo',
+        'ovo...oooooo...ovo',
+        '.ovoooo4554oooovo.',
+        '..oo.o4e44e4o.oo..',
+        '.....o4wvvw4o.....',
+      ],
+      chest: [
+        '.o.oooo4444oooo.o.',
+        'ovoaab54554baaovo.',
+        'oaab4555555443baao',
+        'oabb4455554433bbao',
+        '.oooo44444433oooo.',
+      ],
+      armsA: ['o54o.........o43o.', 'o554o.......o433o.', 'o544o.......o433o.', 'ovwvo.......ovwvo.', '.ooo.........ooo..'],
+      armsB: ['.o54o.......o43o..', 'o5544o.....o4433o.', 'o5444o.....o4333o.', 'ovwvo.......ovwvo.', '.ooo.........ooo..'],
+      belly: ['....oaab4444baao..', '....o44a33a332o...', '....oooo33oooo....'],
+      legs0: ['...o443o..o332o...', '..ouuuo...ouuuo...'],
+      legs1: ['....o443oo332o....', '....ouuuoouuuo....'],
+    },
+    anims: tankAnims(),
+  },
+  // Summoner: a demon priest. Horns through a tall mitre, a void face with sulphur eyes, robes
+  // marked with burning sigils, a goat-skull staff in sulphur fire.
+  summoner: {
+    ramp: 'summoner',
+    parts: {
+      top: [
+        '.o..oooo..o...',
+        '.vo.o54o.ov...',
+        '..vo4554oov...',
+        '...o45c54o....',
+        '..o4555554o...',
+        '..o31c1c13o...',
+        '..o3111113o...',
+        '.o443ooo344o..',
+        '.o4455c55443o.',
+        'o344555554432o',
+        'o3445bcb54432o',
+        'o344455544321o',
+        'o3444b5b44321o',
+        'o344445444321o',
+        'o33b3333b3221o',
+        '.oooooooooooo.',
+      ],
+      staff: ['.c.', 'cbc', 'vyv', '.y.', '.u.', '.v.', '.u.', '.v.', '.u.', '.v.', '.u.', '.v.', '.o.'],
+      staffUp: ['c.c.', 'cbcc', 'vyyv', 'oeeo', '.u..', '.v..', '.u..', '.v..', '.u..', '.v..', '.u..'],
+      staffUp2: ['.c.c', 'ccbc', 'vyyv', 'oeeo', '.u..', '.v..', '.u..', '.v..', '.u..', '.v..', '.u..'],
+      spark: ['c..c', '.c..', '....', 'c..c'],
+    },
+    anims: {
+      walk: [
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 2]],
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 1]],
+      ],
+      tell: [
+        [['top', 0, 2], ['staffUp', 10, 0], ['spark', 8, 0]],
+        [['top', 0, 1], ['staffUp2', 10, 0]],
+      ],
+    },
+  },
+};
+
+export const ENEMY_DESIGNS = { sunken, crypt, caverns, forge, abyss, hell };
