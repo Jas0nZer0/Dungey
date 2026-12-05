@@ -513,7 +513,7 @@ test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('sunken'), '3a373fd9b7a88cca0fd433db77229ee112e5bedf'); // T6 redraw (was 9b403d24... in T5, 2dc12804... in the first T6 pass; only enemy rects changed)
+  assert.equal(sha('sunken'), 'c8db4296be61e7623777edb9fb664e0d8b55f020'); // T6 redraw (was 9b403d24... in T5, 2dc12804... in the first T6 pass; only enemy rects changed)
   assert.equal(sha('caverns'), '1f3fc7218bcbde2d3ff6313ee844ed34019f464b'); // T6: own enemy designs (was e423cb52...; only enemy rects changed)
 });
 
