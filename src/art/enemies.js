@@ -180,4 +180,163 @@ const crypt = {
   },
 };
 
-export const ENEMY_DESIGNS = { crypt };
+// Sunken Halls: a fish-man, a jellyfish, a dragonfly, a crab and a drowned priest.
+const sunken = {
+  // Chaser: a fish-man with a finned crest, eyes on the sides of its head, a wide toothy mouth,
+  // gill slits and webbed hands and feet.
+  chaser: {
+    ramp: 'chaser',
+    parts: {
+      top: [
+        '......o.o.....',
+        '.....obobo....',
+        '....oo444oo...',
+        '...o4555554o..',
+        '..osSo5555oSso',
+        '..oRSo4444oSRo',
+        '..o4444444443o',
+        '..o4ooooooo3o.',
+        '..o4wywywyo3o.',
+        '...o3oooooo2o.',
+        '..o3c4444332o.',
+      ],
+      body: ['..o3c3332221o.', '..o3333322211o'],
+      armsA: ['ob3o......o2bo', 'obbo......obbo'],
+      armsB: ['.ob3o....o2bo.', '.obbo....obbo.'],
+      legs0: ['...o32o.o21o..', '..o32o...o21o.', '.obbbo..obbbo.'],
+      legs1: ['....o32o21o...', '....o3oo2o....', '...obbbbbbo...'],
+      legs2: ['....o32o21o...', '...o32o.o21o..', '..obbbo.obbbo.'],
+    },
+    anims: {
+      walk: [
+        [['legs0', 0, 13], ['body', 0, 11], ['armsA', 0, 11], ['top', 0, 1]],
+        [['legs1', 0, 13], ['body', 0, 10], ['armsB', 0, 10], ['top', 0, 0]],
+        [['legs2', 0, 13], ['body', 0, 11], ['armsA', 0, 11], ['top', 0, 1]],
+        [['legs1', 0, 13], ['body', 0, 10], ['armsB', 0, 10], ['top', 0, 0]],
+      ],
+    },
+  },
+  // Shooter: a jellyfish. A domed bell with one eye inside, a frilled rim and long stinging
+  // threads; the bell flares white while it aims.
+  shooter: {
+    ramp: 'shooter',
+    parts: {
+      body: [
+        '...oooooo...',
+        '..o455554o..',
+        '.o45555554o.',
+        'o455ww55543o',
+        'o45oSSo5543o',
+        'o44oSRo4443o',
+        'o344oo44432o',
+        'obcbcbcbcbbo',
+        '.obobobobob.',
+      ],
+      flare: ['', '', '...wwwwww...', '..w55ww55w..', '....wRw.....', '....RwR.....'],
+      tent0: ['..b.c..c.b..', '..b..c.c..b.', '...b.c..c.b.', '...b..c.c...', '....b.c.....'],
+      tent1: ['..b.c..c.b..', '.b..c..c.b..', '.b...c.c..b.', '..b..c..c.b.', '..b...c.....'],
+      tent2: ['..b.c..c.b..', '...b.c.c.b..', '..b.c...c..b', '..b..c.c..b.', '...b.c......'],
+    },
+    anims: {
+      walk: [
+        [['tent0', 0, 10], ['body', 0, 1]],
+        [['tent1', 0, 10], ['body', 0, 0]],
+        [['tent2', 0, 10], ['body', 0, 1]],
+        [['tent1', 0, 10], ['body', 0, 2]],
+      ],
+      tell: [
+        [['tent0', 0, 10], ['body', 0, 1], ['flare', 0, 1]],
+        [['tent2', 0, 10], ['body', 0, 0], ['flare', 0, 0]],
+      ],
+    },
+  },
+  // Swarmer: a marsh dragonfly. A long ringed tail, a big-eyed head, two pairs of glassy wings.
+  swarmer: {
+    ramp: 'swarmer',
+    parts: {
+      body: ['.......oo.', '......o45o', 'oooooo44eo', 'o5o5o5455o', 'o3o3o3433o', 'oooooo.oo.'],
+      wingUp: ['.oo..oo...', 'obco.obco.', 'obcbobcbo.', '.ooo.ooo..'],
+      wingMid: ['.oooo.oooo', 'obccbobccb', '.oooo.oooo'],
+      wingDown: ['obbo.obbo.', '.oo...oo..'],
+    },
+    anims: {
+      walk: [
+        [['body', 0, 3], ['wingUp', 1, 0]],
+        [['body', 0, 3], ['wingMid', 0, 2]],
+        [['body', 0, 2], ['wingDown', 1, 7]],
+        [['body', 0, 3], ['wingMid', 0, 2]],
+      ],
+    },
+  },
+  // Tank: a great crab. Eyes on stalks, a spotted shell, two heavy pincers; it drops its shell low
+  // to charge.
+  tank: {
+    ramp: 'tank',
+    parts: {
+      head: [
+        '..................',
+        '......o....o......',
+        '.....oSo..oSo.....',
+        '.....oRo..oRo.....',
+        '......o4oo4o......',
+        '....oo455554oo....',
+      ],
+      chest: [
+        '..oo45555555443oo.',
+        '.o455555554443321o',
+        'o4545455544433221o',
+        'o3444444443333211o',
+        '.oo33333332222oo..',
+      ],
+      armsA: ['oo.o..........o.oo', 'o5oco........oco4o', 'o554o........o443o', 'o454o........o432o', '.ooo..........ooo.'],
+      armsB: ['.oo............oo.', 'o5co..........oc4o', 'o554o........o443o', 'o454o........o432o', '.ooo..........ooo.'],
+      belly: ['....o332222211o...', '...obo.o2211o.obo.', '..obo..oooooo..obo'],
+      legs0: ['.obo.obo..obo.obo.', 'oo..oo....oo..oo..'],
+      legs1: ['..obo.obo.obo.obo.', '..oo..oo...oo..oo.'],
+    },
+    anims: tankAnims(),
+  },
+  // Summoner: a drowned priest in a coral crown, beard and robes hung with weed, a trident with a
+  // glowing pearl.
+  summoner: {
+    ramp: 'summoner',
+    parts: {
+      top: [
+        '...b.b.b......',
+        '...bcbcb......',
+        '..obbbbbo.....',
+        '..o455554o....',
+        '..o5eo5eo4o...',
+        '..o555554o....',
+        '..oa5aa5ao....',
+        '.o34abbab432o.',
+        '.o344a44a432o.',
+        'o3444b44b4321o',
+        'o34455445321o.',
+        'o3444b44b4321o',
+        'o344a4444a321o',
+        'o34444444321o.',
+        '.o33a3333a21o.',
+        '..ooaoooaooo..',
+      ],
+      staff: ['I.I', 'IwI', 'oIo', '.I.', '.i.', '.I.', '.I.', '.i.', '.I.', '.I.', '.i.', '.I.', '.o.'],
+      staffUp: ['IcI.', 'IwI.', 'oIo.', '.I..', '.i..', '.I..', '.I..', '.i..', '.I..', '.I..', '.i..'],
+      staffUp2: ['IbI.', 'IcI.', 'oIo.', '.I..', '.i..', '.I..', '.I..', '.i..', '.I..', '.I..', '.i..'],
+      spark: ['c..c', '.b..', '....', 'b..c'],
+    },
+    anims: {
+      walk: [
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 2]],
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 1]],
+      ],
+      tell: [
+        [['top', 0, 2], ['staffUp', 10, 0], ['spark', 8, 0]],
+        [['top', 0, 1], ['staffUp2', 10, 0]],
+      ],
+    },
+  },
+};
+
+export const ENEMY_DESIGNS = { sunken, crypt };
