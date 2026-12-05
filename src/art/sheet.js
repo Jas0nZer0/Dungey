@@ -54,15 +54,15 @@ function shadowRows(w, h) {
 }
 
 // Creature keys: `${name}:${anim}${i}` plus `:f` (flash silhouette), `:L` (facing left), `:Lf`.
-function creatureEntries() {
+function creatureEntries(theme) {
   const out = [];
   for (const name of Object.keys(CREATURES)) {
     const sz = SPRITE_SIZE[name];
     const legend = creatureLegend(CREATURES[name].ramp);
     const shadow = { rows: shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
     const flash = name === 'player' ? 'flashHurt' : 'white';
-    const decals = creatureDecals(name);
-    for (const [anim, frames] of Object.entries(creatureFrames(name))) {
+    const decals = creatureDecals(name, theme);
+    for (const [anim, frames] of Object.entries(creatureFrames(name, theme))) {
       frames.forEach((rows, i) => {
         const layers = [...(CREATURE_SHADOW ? [shadow] : []), { rows, legend }, { rows: decals[anim][i], legend }];
         const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers };
@@ -111,13 +111,13 @@ function tiles(propSet, tileSet) {
 // lists differ only in pixels, never in keys or sizes, so every sheet shares one layout.
 const entryCache = new Map();
 export const tileSetOf = (theme) => THEMES[theme]?.tiles ?? 'classic';
-export function entries(propSet = 'keep', tileSet = 'classic') {
-  const ck = `${propSet}|${tileSet}`;
+export function entries(propSet = 'keep', tileSet = 'classic', theme = 'keep') {
+  const ck = `${propSet}|${tileSet}|${theme}`;
   let list = entryCache.get(ck);
   if (list) return list;
   list = [
     ...tiles(propSet, tileSet),
-    ...creatureEntries(),
+    ...creatureEntries(theme),
     ...groupEntries(SMALL),
     ...groupEntries(TELEGRAPH, 'tg_'),
     ...groupEntries({ cursor: CURSOR }),
@@ -230,7 +230,7 @@ export function createArt({ makeCanvas }) {
   const lay = layout();
   function build(theme) {
     const colors = paletteOf(theme);
-    const list = entries(THEMES[theme].props, tileSetOf(theme));
+    const list = entries(THEMES[theme].props, tileSetOf(theme), theme);
     const canvas = makeCanvas(lay.width, lay.height);
     const ctx = canvas.getContext('2d');
     const img = ctx.createImageData(lay.width, lay.height);
@@ -278,7 +278,7 @@ export function createArt({ makeCanvas }) {
     rawPixels(theme) {
       const colors = paletteOf(theme);
       const buf = new Uint8ClampedArray(lay.width * lay.height * 4);
-      for (const e of entries(THEMES[theme].props, tileSetOf(theme))) {
+      for (const e of entries(THEMES[theme].props, tileSetOf(theme), theme)) {
         const r = lay.rects[e.key];
         stamp(buf, lay.width, e, r.x, r.y, colorsFor(e.key, colors));
       }

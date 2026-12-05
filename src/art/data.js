@@ -33,6 +33,7 @@ import { SPRITE_SIZE, ANIM } from '../art.config.js';
 import {
   PROP_LEGEND, PROP_SLOTS, PROP_VARIANTS, PROP_FRAMES, PROP_H, propSprite, PROP_SETS,
 } from './props.js';
+import { ENEMY_DESIGNS } from './enemies.js';
 
 // ---------- helpers ----------
 const lcg = (seed) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
@@ -391,10 +392,15 @@ const CREATURE_DECALS = {
   boss: { mace: [[1, 3, 'H'], [2, 4, 'H'], [3, 3, 'H']], maceUp: [[1, 1, 'H'], [2, 2, 'H']], top: [[1, 14, 'W'], [1, 15, 'W'], [2, 15, 'W'], [1, 16, 'W']] },
 };
 
-function buildFrames(name, decals) {
-  const c = CREATURES[name];
+// T6: a theme can draw its own design of a creature (src/art/enemies.js ENEMY_DESIGNS); otherwise
+// the shared grid above is used. Own designs carry their own decals (none by default).
+export const designOf = (name, theme) => ENEMY_DESIGNS[theme]?.[name] ?? CREATURES[name];
+
+function buildFrames(name, decals, theme) {
+  const own = ENEMY_DESIGNS[theme]?.[name];
+  const c = own ?? CREATURES[name];
   const { w, h } = SPRITE_SIZE[name];
-  const deco = CREATURE_DECALS[name] ?? {};
+  const deco = (own ? own.decals : CREATURE_DECALS[name]) ?? {};
   const out = {};
   for (const [anim, frames] of Object.entries(c.anims)) {
     out[anim] = frames.map((layers) => {
@@ -411,9 +417,10 @@ function buildFrames(name, decals) {
 
 // Frames for creature `name`: { walk: [rows...], idle?: [...], tell?: [...] }, each a full grid of
 // SPRITE_SIZE[name] (w x h), built by painting the listed parts in order.
-export const creatureFrames = (name) => buildFrames(name, false);
+// `theme` picks that theme's own design where it has one.
+export const creatureFrames = (name, theme) => buildFrames(name, false, theme);
 // The matching decal layer for every frame (same shape; mostly transparent).
-export const creatureDecals = (name) => buildFrames(name, true);
+export const creatureDecals = (name, theme) => buildFrames(name, true, theme);
 
 // ---------- projectiles, pickups, effects ----------
 // Each entry: legend (char -> token) plus frames (arrays of rows). Native size = rows. Player shots
