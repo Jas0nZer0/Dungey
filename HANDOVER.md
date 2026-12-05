@@ -11,7 +11,7 @@ Dungey is a browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no 
 - **Floors:** procedural, 120x80 tiles. A boss spawns on each floor after 2:00 and hunts the player. Killing it unlocks the stairs. A pulsing arrow points at the stairs once unlocked.
 - **Build depth:** weapons, upgrades (pick 1 of 3 on level-up and on boss kill), a few synergies.
 - **Theme:** one named theme per floor (T-series in `MILESTONES.md`): 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Art and music follow the floor, never the run clock. Every theme has its own palette, tiles, decals, clutter, enemy colours and music (no stand-ins since T5); the player, the player's shots and the reticle look the same on every floor (`PLAYER_LOOK`).
-- **Art and audio:** pixel art written as text grids in code, audio synthesised with WebAudio. No asset files. Made with Claude, and the game says so.
+- **Art and audio:** pixel art written as text grids in code, audio synthesised with WebAudio. Optional music and effect files (A-series) go in `assets/audio/` (see its README); each replaces one synthesised sound and falls back to it. Made with Claude, and the game says so.
 - **Release state:** 0.1 and 0.1.1 are uploaded to itch.io (free, 960x540, fullscreen button). The live dev build deploys from `main` to https://jas0nzer0.github.io/Dungey/.
 - **License:** all rights reserved. No LICENSE file.
 
@@ -46,7 +46,7 @@ Source is in `src/`. Plain-data tuning files end in `.config.js`. Edit those fir
 | Enemies | `enemies.js` + `enemies.config.js`, `flowfield.js` (one shared BFS from the player), `arrow.js` (stairs arrow) |
 | Build depth | `build.js`, `build.config.js`, `weapons.config.js`, `upgrades.config.js`, `synergies.config.js` |
 | Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, `THEMES` and `FLOOR_THEMES`, shake), `art/data.js` (every sprite and tile as text grids; tile sets per theme), `art/props.js` (room clutter: prop sets per theme, variants, animation frames), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
-| Audio | `audio.js` |
+| Audio | `audio.js` (synth, plus file playback), `audio.files.js` (file names, budget), `assets/audio/` (files, generated `manifest.js`), `scripts/audio-manifest.mjs` |
 | UI | `ui.js` (screens and Esc rules), `menus.js`, `menuLayout.js`, `pickLayout.js`, `ui.config.js` (text tiers, how-to-play, credits), `minimap.js`, `fullscreen.js`, `storage.js` |
 
 `scripts/` holds the build, release gate, Playwright harnesses (`soak.mjs`, `browser-m9.mjs`, `smoke-dist.mjs`, `memory.mjs`, `perf.mjs`, `cold-load.mjs`), floor and art viewers (`dump-floor.mjs`, `art-preview.mjs`) and the balance simulation (`sim.mjs`). Output of soak runs goes to the gitignored `soak-out/`.

@@ -998,13 +998,13 @@ later, one at a time. All sound stays synthesised in `src/audio.js` as the fallb
 plays its file when one exists, otherwise today's synthesised version, so every phase ships with no files present.
 Work is on branch `claude/audio-files`. T5 is done and on `main` (checked 2026-12-05), so `src/audio.js` may change.
 
-**Proposed (to confirm with the owner before A1 starts).**
+**Decided (owner, 2026-12-05): as below, MP3 with the 40 MB budget, and with no file the menus keep today's sound.**
 - **Folder and names.** `assets/audio/music/<track>.mp3` and `assets/audio/sfx/<name>.mp3`, lower-case, the names
   below exactly. `assets/audio/README.md` lists every expected file and where it plays.
-- **Manifest.** `assets/audio/manifest.json` lists the files that exist (name, path, bytes, loop points if given).
+- **Manifest.** `assets/audio/manifest.js` (a generated ES module, bundled into the game, so it is never fetched and
+  can never 404) lists the files that exist (path, bytes, and gain and loop points from `assets/audio/settings.json`).
   `node scripts/audio-manifest.mjs` writes it from the folder and `npm run build` runs it; a test fails if it is
-  stale. The game reads it once and fetches only files it names, so a missing file never causes a 404. No manifest,
-  or a broken one, means "no files" (all synth).
+  stale. The game fetches only files it names. A malformed entry is skipped (synth).
 - **Format.** MP3 (plays and decodes in Chrome, Firefox and Safari; Suno exports it). Music 44.1 kHz stereo,
   160 kbps CBR; stings and effects 44.1 kHz, 128 kbps, mono for effects. OGG is not used: older Safari cannot
   decode Vorbis.
@@ -1053,22 +1053,30 @@ Work is on branch `claude/audio-files`. T5 is done and on `main` (checked 2026-1
 - How it sounds is `needs human`.
 
 ### A1. File engine, folder and manifest, effects and floor music
-Status: proposed
-- [ ] `assets/audio/{music,sfx}/`, `README.md` (every name, where it plays, format and size budget, how to add a
-  file), an empty `manifest.json`, and `scripts/audio-manifest.mjs`; a test fails on a stale manifest, an unknown
-  name, a wrong extension or a file over its cap.
-- [ ] `src/audio.js` loads the manifest after `unlock()`, fetches and decodes in the background, and keeps at most
-  3 decoded music tracks; with no files the game sounds exactly as today (the synth pins unchanged).
-- [ ] Effects: a file plays when present, else the synth; throttle, voice cap, volume and mute hold for both (tested
-  with a fake AudioContext).
-- [ ] Floor music: `floor1-keep` ... `floor7-hell` replace that floor's synth variant when present; loops seamless
-  (loop points from silence trimming or the manifest); pause holds the position; mute and the three sliders apply.
-- [ ] Fail-safe tests: missing manifest, broken JSON, a 404, a decode failure, no WebAudio; a seeded run ends the
-  same with and without files.
-- [ ] `assets/ORIGINS.md` covers audio files (who made each, with what, a line per file or per batch);
-  `tests/art.test.mjs` "total asset size" and "no art or audio file fetches anything" are rewritten on purpose: only
-  the audio loader may fetch, only paths under `assets/audio/` named by the manifest.
-- [ ] `npm test` green; `needs human`: how the files sound and loop.
+Status: done (how files sound and loop needs a person with real files)
+- [x] `assets/audio/{music,sfx}/` (kept by `.gitkeep`), `README.md` (every name, where it plays, format and size
+  budget, how to add a file, `settings.json`), an empty `manifest.js`, and `scripts/audio-manifest.mjs`; tests fail on
+  a stale manifest, an unknown name, a wrong extension, an empty file or a file over its cap.
+- [x] `src/audio.js` fetches and decodes after `unlock()` (nothing before), in the background, and keeps at most 3
+  decoded music tracks; with no files nothing is fetched and the synth plays as before (every `tests/audio.test.mjs`
+  pin unchanged).
+- [x] Effects: a file plays when present, else the synth; throttle, voice cap, SFX gain and mute hold for both, and
+  `pickup` keeps its chain pitch (tested with a fake AudioContext that decodes).
+- [x] Floor music: `floor1-keep` ... `floor7-hell` replace that floor's synth variant when present (the synth layer
+  goes silent and schedules nothing, overtime layer included); loop points from silence trimming or the manifest; pause
+  holds the position and resume continues from it; mute and the three sliders apply; a floor with no file goes back to
+  its synth variant.
+- [x] Fail-safe tests: a malformed manifest (null, a number, entries without a path), a 404, a failed decode, an
+  empty decode, no `decodeAudioData`, no WebAudio; each falls back for that name only, warns once and never retries.
+  No game module imports the audio modules (tested), so files cannot change a seeded run.
+- [x] `assets/ORIGINS.md` has an "Audio files" section with a row per file (the existing test fails on a file with no
+  row); `tests/art.test.mjs` rewritten on purpose: "asset size" now holds audio files to the audio budget and the rest
+  to 10 MB, and "only the audio loader fetches, and only manifest paths under assets/audio/" replaces "no art or audio
+  file fetches anything".
+- [x] `npm test` green (425: 424 pass, 1 old skip). Chromium, dev and built, on a temporary copy with ffmpeg sine
+  MP3s and one corrupt file: effects and floor 1 decode, floor 2 is ready at the floor change and plays, pause stops
+  the loop, the corrupt file falls back with one warning, no console errors.
+- [ ] `needs human`: how real files sound and loop (a seam, the level against the effects).
 
 ### A2. Music cues: menus, boss, overtime, death, stings
 Status: proposed
@@ -1089,7 +1097,29 @@ Status: proposed
 - [ ] Size budget enforced on the zip.
 - [ ] `npm test` green; `needs human`: Firefox and Safari playback, the real itch.io page.
 
-**Handoff:** (written at the end of each phase.) For P7: once real files ship, the itch.io AI disclosure in
+**Handoff (A1):** Files: `src/audio.files.js` (plain data: `MUSIC_TRACKS` name -> `{ loop, theme?, where }`,
+`MUSIC_NAMES`, `trackOfMusic(musicId)`, `SFX_NAMES`, `AUDIO_BUDGET` caps in bytes, `capOf(kind, name)`, `AUDIO_FILES`
+= crossfade 1.0 s, maxDecodedMusic 3, silence 0.001), `scripts/audio-manifest.mjs` (`scanAudio(root)` -> `{ manifest,
+problems, total }`, `manifestSource(manifest)`; run as a script it writes `assets/audio/manifest.js` and exits 1 on any
+problem), `assets/audio/` (README, generated `manifest.js` exporting `AUDIO_MANIFEST = { music: { name: { path, bytes,
+gain?, loopStart?, loopEnd? } }, sfx: {...} }`, optional hand-written `settings.json`), `tests/audiofiles.test.mjs`.
+`scripts/build.mjs` refreshes the manifest before bundling, fails on a problem, and copies each listed file to the same
+path in `dist/` (pulled forward from A3 so the Pages dev build works once a file lands; the zip and audit are A3).
+**`src/audio.js`:** `createAudio` takes `manifest` and `fetchFile(url) -> Promise<ArrayBuffer>` (injectable). On the
+first `unlock()` (`startFiles`): every manifest effect is fetched and decoded; `requestFloorMusic()` fetches and decodes
+the playing variant's floor track and the next floor's (`THEME_ORDER`). `syncMusic()` (called from unlock, setTheme,
+setPaused and when a decode lands) starts the file loop when the variant's track is decoded and not paused: an
+`AudioBufferSourceNode` (loop, loopStart/loopEnd) -> its own gain (fades in over `crossfade`, 0.05 s on resume) ->
+`musicG`. While a file covers the variant, `fileCovers(id)` zeroes its synth layer and `scheduleStep` returns early (no
+overtime layer over a file). Pause stops the source after 0.12 s and keeps `held = { name, pos }`; a different track
+starts from its loopStart. A hidden tab needs nothing extra (the suspended context holds the position). File effects:
+`playSfxFile` after the same `sfx()` gate, counted in the voice cap for their length / rate. API additions: `files`
+(name -> 'loading' | 'ready' | 'failed' | 'evicted'), `fileMusic()`, `decodedMusic()`. Gain node order in `build()` is
+unchanged (the M7 tests index it). **For A2:** the cue table above is not wired yet: `title`, `sanctum`, `boss`,
+`boss-hell`, `overtime`, `death-screen` and the stings are named, budgeted and documented but never requested; A2 adds
+a pure `musicCue(state)` and generalises `wantTrack()` (today: the variant's floor track) and the prefetch list. Known:
+decoding a 2:30 MP3 takes a moment on slow machines; the next floor is prefetched so it is normally ready, otherwise the
+synth plays until it is. For P7: once real files ship, the itch.io AI disclosure in
 `release/itch/PAGE.md` must name Suno for the music (PAGE.md is left alone in the A-series).
 
 ## Out of scope for v1
