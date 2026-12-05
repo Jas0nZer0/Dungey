@@ -678,6 +678,114 @@ test('T5: the Hell sheet is pinned (SHA-1); the six earlier pins above still hol
   assert.equal(sha('hell'), '180fb5ab70832ca717cdc40bee63337357f502ab'); // T6: own enemy designs (was 748e5d90...; only enemy rects changed)
 });
 
+// ---------- T6: enemy designs per theme ----------
+
+const E = await import('../src/art/enemies.js');
+const ENEMY_TYPES = ['chaser', 'shooter', 'swarmer', 'tank', 'summoner'];
+const opaqueStats = (rows) => {
+  let n = 0; let x0 = 99; let x1 = -1; let y0 = 99; let y1 = -1;
+  rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }));
+  return { n, w: x1 - x0 + 1, h: y1 - y0 + 1, top: y0 };
+};
+
+test('T6: every theme but the Keep draws its own five enemies, filling the same loops, frame counts and sizes', () => {
+  const tokens = new Set([...Object.keys(A.PALETTE.base), ...Object.keys(A.PALETTE.fantasy)]);
+  assert.equal(E.ENEMY_DESIGNS.keep, undefined, 'the Keep keeps the grids in data.js');
+  assert.deepEqual(Object.keys(E.ENEMY_DESIGNS).sort(), Object.keys(A.THEMES).filter((id) => id !== 'keep').sort(), 'every other theme has designs');
+  for (const [theme, set] of Object.entries(E.ENEMY_DESIGNS)) {
+    assert.deepEqual(Object.keys(set).sort(), [...ENEMY_TYPES].sort(), `${theme}: the five regular enemies, never the boss or the player`);
+    for (const t of ENEMY_TYPES) {
+      const d = set[t];
+      assert.equal(d.ramp, t, `${theme} ${t} keeps its own colour ramp`);
+      const legend = D.creatureLegend(d.ramp);
+      for (const tok of Object.values(legend)) assert.ok(tokens.has(tok), `${theme} ${t}: token ${tok}`);
+      for (const [part, rows] of Object.entries(d.parts)) assert.ok(new Set(rows.filter((r) => r.length).map((r) => r.length)).size <= 1, `${theme} ${t}.${part} rows have one width`);
+      const frames = D.creatureFrames(t, theme);
+      assert.deepEqual(Object.keys(frames).sort(), Object.keys(A.CREATURE_ANIM[t]).sort(), `${theme} ${t} loops`);
+      const sz = A.SPRITE_SIZE[t];
+      for (const [anim, list] of Object.entries(frames)) {
+        assert.equal(list.length, A.CREATURE_ANIM[t][anim].frames, `${theme} ${t} ${anim} frame count`);
+        for (const rows of list) {
+          assert.equal(rows.length, sz.h, `${theme} ${t} rows`);
+          for (const r of rows) { assert.equal(r.length, sz.w, `${theme} ${t} row width`); for (const ch of r) assert.ok(ch === '.' || ch in legend, `${theme} ${t}: unknown char ${ch}`); }
+        }
+        if (list.length > 1) assert.ok(new Set(list.map((f) => f.join('|'))).size > 1, `${theme} ${t} ${anim} frames move`);
+      }
+    }
+  }
+  // the Keep's enemies are drawn from the shared grids exactly as before, and the boss is the same on every floor
+  for (const t of [...ENEMY_TYPES, 'boss']) assert.deepEqual(D.creatureFrames(t, 'keep'), D.creatureFrames(t), `keep ${t} unchanged`);
+  for (const id of Object.keys(A.THEMES)) assert.deepEqual(D.creatureFrames('boss', id), D.creatureFrames('boss'), `${id}: the boss is T7's`);
+});
+
+test('T6: no two themes share an enemy grid: every frame differs in drawing, not just in colour', () => {
+  const ids = Object.keys(A.THEMES);
+  // a grid that only renames its characters is a palette swap
+  const relabel = (a, b) => {
+    const m = new Map(); const r = new Map();
+    for (let y = 0; y < a.length; y++) for (let x = 0; x < a[y].length; x++) {
+      const p = a[y][x]; const q = b[y][x];
+      if ((m.has(p) && m.get(p) !== q) || (r.has(q) && r.get(q) !== p)) return false;
+      m.set(p, q); r.set(q, p);
+    }
+    return true;
+  };
+  for (const t of ENEMY_TYPES) {
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const fa = D.creatureFrames(t, ids[i]); const fb = D.creatureFrames(t, ids[j]);
+      for (const anim of Object.keys(fa)) fa[anim].forEach((ga, k) => {
+        const gb = fb[anim][k];
+        assert.ok(!relabel(ga, gb), `${t} ${anim}${k}: ${ids[i]} and ${ids[j]} are the same drawing`);
+        let uni = 0; let diff = 0;
+        ga.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.' || gb[y][x] !== '.') { uni++; if (c !== gb[y][x]) diff++; } }));
+        assert.ok(diff / uni >= 0.3, `${t} ${anim}${k}: ${ids[i]} and ${ids[j]} differ in ${(100 * diff / uni).toFixed(0)}% of pixels (need 30%)`);
+      });
+    }
+  }
+});
+
+test('T6: a type reads as itself on every floor: size class, rough outline and the same tell pose as the Keep', () => {
+  const white = (rows) => rows.join('').split('w').length - 1;
+  for (const id of Object.keys(A.THEMES)) {
+    for (const t of ENEMY_TYPES) {
+      const keep = opaqueStats(D.creatureFrames(t, 'keep').walk[0]);
+      const f = D.creatureFrames(t, id);
+      const own = opaqueStats(f.walk[0]);
+      assert.ok(own.n >= 0.7 * keep.n && own.n <= 1.3 * keep.n, `${id} ${t}: ${own.n} pixels (Keep ${keep.n}, within 30%)`);
+      assert.ok(Math.abs(own.w - keep.w) <= 2 && Math.abs(own.h - keep.h) <= 2, `${id} ${t}: outline ${own.w}x${own.h} (Keep ${keep.w}x${keep.h}, within 2)`);
+    }
+    const f = (t) => D.creatureFrames(t, id);
+    const top = (list) => Math.min(...list.map((g) => opaqueStats(g).top));
+    // shooter: the eye flares, so the tell carries more white-hot pixels than any walk frame
+    assert.ok(Math.min(...f('shooter').tell.map(white)) > Math.max(...f('shooter').walk.map(white)), `${id}: the shooter flares while it aims`);
+    // tank: the head drops to charge
+    assert.ok(top(f('tank').tell) > top(f('tank').walk), `${id}: the tank lowers its head to charge`);
+    // summoner: the staff goes up
+    assert.ok(top(f('summoner').tell) < top(f('summoner').walk), `${id}: the summoner raises its staff`);
+  }
+});
+
+test('T6 readability: every enemy on every floor stands off its floor at least as well as the Keep\'s least', () => {
+  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
+  const dist = (id) => {
+    const px = art.rawPixels(id);
+    const pix = (key) => { const r = art.layout.rects[key]; const o = []; for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + y) * px.width + r.x + x) * 4; if (px.data[i + 3] === 255) o.push([px.data[i], px.data[i + 1], px.data[i + 2]]); } return o; };
+    const fp = pix('tile:floor5');
+    const floorRgb = [0, 1, 2].map((k) => fp.reduce((s, c) => s + c[k], 0) / fp.length);
+    const ink = Sheet.paletteOf(id).ink;
+    return Object.fromEntries([...ENEMY_TYPES, 'boss'].map((t) => {
+      const p = pix(`${t}:walk0`).filter((c) => !(c[0] === ink[0] && c[1] === ink[1] && c[2] === ink[2]));
+      return [t, p.reduce((s, c) => s + Math.hypot(c[0] - floorRgb[0], c[1] - floorRgb[1], c[2] - floorRgb[2]), 0) / p.length];
+    }));
+  };
+  const bar = Math.min(...Object.values(dist('keep')));
+  for (const id of Object.keys(A.THEMES)) {
+    for (const [t, d] of Object.entries(dist(id))) {
+      assert.ok(d >= bar, `${id} ${t}: mean RGB distance from the floor ${d.toFixed(0)} (Keep's least ${bar.toFixed(0)})`);
+    }
+  }
+});
+
 // ---------- placeholders ----------
 
 const fnBody = (src, name) => {
