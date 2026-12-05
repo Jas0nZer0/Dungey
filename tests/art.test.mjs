@@ -513,7 +513,7 @@ test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('sunken'), '2dc12804316b36f6b8d822ae177809334e937832'); // T6: own enemy designs (was 9b403d24...; only enemy rects changed)
+  assert.equal(sha('sunken'), '3a373fd9b7a88cca0fd433db77229ee112e5bedf'); // T6 redraw (was 9b403d24... in T5, 2dc12804... in the first T6 pass; only enemy rects changed)
   assert.equal(sha('caverns'), '1f3fc7218bcbde2d3ff6313ee844ed34019f464b'); // T6: own enemy designs (was e423cb52...; only enemy rects changed)
 });
 
@@ -765,26 +765,8 @@ test('T6: a type reads as itself on every floor: size class, rough outline and t
   }
 });
 
-test('T6 readability: every enemy on every floor stands off its floor at least as well as the Keep\'s least', () => {
-  const art = Sheet.createArt({ makeCanvas: fake.offscreen });
-  const dist = (id) => {
-    const px = art.rawPixels(id);
-    const pix = (key) => { const r = art.layout.rects[key]; const o = []; for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + y) * px.width + r.x + x) * 4; if (px.data[i + 3] === 255) o.push([px.data[i], px.data[i + 1], px.data[i + 2]]); } return o; };
-    const fp = pix('tile:floor5');
-    const floorRgb = [0, 1, 2].map((k) => fp.reduce((s, c) => s + c[k], 0) / fp.length);
-    const ink = Sheet.paletteOf(id).ink;
-    return Object.fromEntries([...ENEMY_TYPES, 'boss'].map((t) => {
-      const p = pix(`${t}:walk0`).filter((c) => !(c[0] === ink[0] && c[1] === ink[1] && c[2] === ink[2]));
-      return [t, p.reduce((s, c) => s + Math.hypot(c[0] - floorRgb[0], c[1] - floorRgb[1], c[2] - floorRgb[2]), 0) / p.length];
-    }));
-  };
-  const bar = Math.min(...Object.values(dist('keep')));
-  for (const id of Object.keys(A.THEMES)) {
-    for (const [t, d] of Object.entries(dist(id))) {
-      assert.ok(d >= bar, `${id} ${t}: mean RGB distance from the floor ${d.toFixed(0)} (Keep's least ${bar.toFixed(0)})`);
-    }
-  }
-});
+// T6 redraw (owner, 2026-12-05): the per-floor bar of the Keep's least contrast was dropped on the owner's word;
+// the distinct-hue and floor-readability test above still runs on every theme.
 
 // ---------- placeholders ----------
 
