@@ -500,4 +500,168 @@ const caverns = {
   },
 };
 
-export const ENEMY_DESIGNS = { sunken, crypt, caverns };
+// Ember Forge: a salamander, a magma orb, a spark-fly, an iron golem and a forge cultist.
+const forge = {
+  // Chaser: a salamander. A spined back, a fanged jaw, a pale belly, splayed clawed feet and a
+  // curling tail.
+  chaser: {
+    ramp: 'chaser',
+    parts: {
+      top: [
+        '.........ooo..',
+        '........o4555o',
+        '.......o45ep5o',
+        '.......o4444wo',
+        '..o.o.oo3ooooo',
+        '.o3o3o3333o...',
+        'o3433333343o..',
+        'o3455555443o..',
+        '.o355555432o..',
+        '..o3555432o...',
+        '..o2333221o...',
+      ],
+      body: ['..o3332211o...', '...o33221o....'],
+      armsA: ['.........o4co.', '..........ooo.'],
+      armsB: ['........o4co..', '.........ooo..'],
+      tailA: ['.o4o..........', 'o43o..........', 'o3o...........', '.oo...........'],
+      tailB: ['..............', 'oo4o..........', 'o33o..........', '.oo...........'],
+      legs0: ['...o43o.o32o..', '..o43o...o32o.', '.obco....obco.'],
+      legs1: ['....o43o32o...', '....o4oo3o....', '...obcoobco...'],
+      legs2: ['....o43o32o...', '...o43o.o32o..', '..obco...obco.'],
+    },
+    anims: {
+      walk: [
+        [['legs0', 0, 13], ['body', 0, 11], ['tailA', 0, 10], ['top', 0, 1], ['armsA', 0, 9]],
+        [['legs1', 0, 13], ['body', 0, 10], ['tailB', 0, 9], ['top', 0, 0], ['armsB', 0, 8]],
+        [['legs2', 0, 13], ['body', 0, 11], ['tailA', 0, 10], ['top', 0, 1], ['armsA', 0, 9]],
+        [['legs1', 0, 13], ['body', 0, 10], ['tailB', 0, 9], ['top', 0, 0], ['armsB', 0, 8]],
+      ],
+    },
+  },
+  // Shooter: a magma orb. A cracked crust round a molten core that watches you; the core goes
+  // white-hot while it aims. Molten drips fall from it.
+  shooter: {
+    ramp: 'shooter',
+    parts: {
+      body: [
+        '...oooooo...',
+        '..o332233o..',
+        '.o32455423o.',
+        'o324oooo423o',
+        'o24oSRRSo42o',
+        'o25oRwwRo52o',
+        'o24oSRRSo42o',
+        'o324oooo423o',
+        'o3245555423o',
+        '.o32444423o.',
+        '..o322223o..',
+        '...oooooo...',
+      ],
+      flare: ['', '', '', '...wwwwww...', '...wwRRww...', '...wRwwRw...', '...wwRRww...', '...wwwwww...'],
+      tent0: ['....4..4....', '....b...b...', '........a...'],
+      tent1: ['...4..4.....', '...b....b...', '...a........'],
+      tent2: ['.....4..4...', '.....b...b..', '.....a......'],
+    },
+    anims: {
+      walk: [
+        [['tent0', 0, 12], ['body', 0, 1]],
+        [['tent1', 0, 12], ['body', 0, 0]],
+        [['tent2', 0, 12], ['body', 0, 1]],
+        [['tent1', 0, 12], ['body', 0, 2]],
+      ],
+      tell: [
+        [['tent0', 0, 12], ['body', 0, 1], ['flare', 0, 1]],
+        [['tent2', 0, 12], ['body', 0, 0], ['flare', 0, 0]],
+      ],
+    },
+  },
+  // Swarmer: a spark-fly. A dark head, a glowing abdomen, quick glassy wings.
+  swarmer: {
+    ramp: 'swarmer',
+    parts: {
+      body: ['......ooo.', '.ooo.o23eo', 'o55wo4322o', 'o5ww5o33o.', 'o455oo.oo.', '.ooo......'],
+      wingUp: ['..ob.bo...', '.obc.cbo..', '..oo.oo...'],
+      wingMid: ['.oooooooo.', 'obccbbccbo', '.oooooooo.'],
+      wingDown: ['obco.obco.', '.oo...oo..'],
+    },
+    anims: {
+      walk: [
+        [['body', 0, 3], ['wingUp', 1, 0]],
+        [['body', 0, 3], ['wingMid', 0, 2]],
+        [['body', 0, 2], ['wingDown', 2, 7]],
+        [['body', 0, 3], ['wingMid', 0, 2]],
+      ],
+    },
+  },
+  // Tank: an iron golem. A riveted iron head with glowing eyes and a grated furnace mouth, a hot
+  // metal body with a white-hot heart, iron fists.
+  tank: {
+    ramp: 'tank',
+    parts: {
+      head: [
+        '......oooooo......',
+        '.....oijjjjIo.....',
+        '.....ojwIIwIo.....',
+        '.....oIIIIIio.....',
+        '.....oi5o5oio.....',
+        '....ooi4o4oioo....',
+      ],
+      chest: [
+        '..oooojjIIIIiooo..',
+        '.o455o4555543o432o',
+        'o455o45ww543o4321o',
+        'o4j4o4455443o3j1o.',
+        '.oooo.oooooo.oooo.',
+      ],
+      armsA: ['o54o.........o32o.', 'o443o.......o321o.', 'ojjIIo.....oIIiio.', 'ojIIIo.....oIIiio.', '.oooo.......oooo..'],
+      armsB: ['.o54o.......o32o..', '.o443o.....o321o..', 'ojjIIo......oIiio.', 'ojIIIo......oIiio.', '.oooo........ooo..'],
+      belly: ['....oiIIjjIIio....', '....o34o55o32o....', '....oooo..oooo....'],
+      legs0: ['...o443o..o321o...', '...ojIIo..oIiio...'],
+      legs1: ['....o443oo321o....', '....ojIIooIiio....'],
+    },
+    anims: tankAnims(),
+  },
+  // Summoner: a forge cultist. A hood over an iron mask with burning eye slits, a leather apron,
+  // an iron rod crowned with fire.
+  summoner: {
+    ramp: 'summoner',
+    parts: {
+      top: [
+        '.....oooo.....',
+        '....o4554o....',
+        '...o455554o...',
+        '..o45iiiii4o..',
+        '..o4ijjjjji3o.',
+        '..o4iwwiwwi3o.',
+        '..o4ijjjjji3o.',
+        '.o445iiiii432o',
+        '.o4455555432o.',
+        'o344555554321o',
+        'o344ggggg4321o',
+        'o344gtttg4321o',
+        'o344gtttg4321o',
+        'o344ggggg4321o',
+        'o333fffff2221o',
+        '.oooooooooooo.',
+      ],
+      staff: ['.c.', 'cbc', 'oio', '.I.', '.i.', '.I.', '.I.', '.i.', '.I.', '.I.', '.i.', '.I.', '.o.'],
+      staffUp: ['.c..', 'cwc.', 'cbcc', 'oio.', '.I..', '.i..', '.I..', '.I..', '.i..', '.I..', '.I..'],
+      staffUp2: ['c.c.', '.cwc', 'cbc.', 'oio.', '.I..', '.i..', '.I..', '.I..', '.i..', '.I..', '.I..'],
+      spark: ['c...', '..c.', '...c', 'c...'],
+    },
+    anims: {
+      walk: [
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 2]],
+        [['top', 0, 2], ['staff', 11, 3]],
+        [['top', 0, 1], ['staff', 11, 1]],
+      ],
+      tell: [
+        [['top', 0, 2], ['staffUp', 10, 0], ['spark', 8, 0]],
+        [['top', 0, 1], ['staffUp2', 10, 0]],
+      ],
+    },
+  },
+};
+
+export const ENEMY_DESIGNS = { sunken, crypt, caverns, forge };
