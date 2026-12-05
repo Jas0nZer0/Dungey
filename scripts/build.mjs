@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
+import { scanAudio, manifestSource } from './audio-manifest.mjs';
 
 export const root = path.resolve(new URL('..', import.meta.url).pathname);
 export const dist = path.join(root, 'dist');
@@ -12,6 +13,13 @@ export const BUNDLE = 'game.js';
 export async function buildDist() {
   fs.rmSync(dist, { recursive: true, force: true });
   fs.mkdirSync(dist, { recursive: true });
+  // A-series: refresh assets/audio/manifest.js from the folder first (the bundle includes it), and stop on a
+  // file with an unknown name, a wrong extension or over its size cap.
+  const audio = scanAudio(root);
+  if (audio.problems.length) throw new Error(`audio files: ${audio.problems.join('; ')}`);
+  const manifestFile = path.join(root, 'assets/audio/manifest.js');
+  const manifestText = manifestSource(audio.manifest);
+  if (!fs.existsSync(manifestFile) || fs.readFileSync(manifestFile, 'utf8') !== manifestText) fs.writeFileSync(manifestFile, manifestText);
   // Targets match the M9 baseline (scripts/audit-lib.mjs BASELINE).
   const r = await build({
     entryPoints: [path.join(root, 'src/main.js')],
@@ -33,6 +41,13 @@ export async function buildDist() {
   if (out === html) throw new Error('index.html no longer has src="src/main.js"; update scripts/build.mjs');
   fs.writeFileSync(path.join(dist, 'index.html'), out);
   fs.copyFileSync(path.join(root, 'style.css'), path.join(dist, 'style.css'));
+  // The audio files the manifest names, at the same relative paths the game fetches.
+  for (const kind of ['music', 'sfx']) {
+    for (const e of Object.values(audio.manifest[kind])) {
+      fs.mkdirSync(path.dirname(path.join(dist, e.path)), { recursive: true });
+      fs.copyFileSync(path.join(root, e.path), path.join(dist, e.path));
+    }
+  }
   return { inputs: Object.keys(r.metafile.inputs).length, bytes: fs.statSync(path.join(dist, BUNDLE)).size };
 }
 

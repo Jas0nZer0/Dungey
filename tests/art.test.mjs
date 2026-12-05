@@ -890,20 +890,26 @@ test('a listener that throws never stops the game', async () => {
 
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
 
-test('total asset size is far under 10 MB', () => {
+// A-series: audio files are allowed under assets/audio/ within their own budget (src/audio.files.js, also checked
+// per file in tests/audiofiles.test.mjs); everything else in assets/ plus the art and audio source stays under 10 MB.
+test('asset size: audio files within the audio budget, everything else far under 10 MB', async () => {
+  const { AUDIO_BUDGET } = await import('../src/audio.files.js');
   const assetFiles = walk(path.join(root, 'assets'));
-  const assetBytes = assetFiles.reduce((s, f) => s + fs.statSync(f).size, 0);
+  const isAudio = (f) => /\.mp3$/.test(f) && path.relative(root, f).startsWith('assets/audio/');
+  const audioBytes = assetFiles.filter(isAudio).reduce((s, f) => s + fs.statSync(f).size, 0);
+  const assetBytes = assetFiles.filter((f) => !isAudio(f)).reduce((s, f) => s + fs.statSync(f).size, 0);
   const artFiles = [...walk(path.join(root, 'src/art')), path.join(root, 'src/art.config.js'), path.join(root, 'src/audio.js')];
   const artBytes = artFiles.reduce((s, f) => s + fs.statSync(f).size, 0);
-  console.log(`# asset size: assets/ ${assetBytes} bytes in ${assetFiles.length} files; art and audio source (the only origin of every sprite, tile and sound) ${artBytes} bytes; total ${((assetBytes + artBytes) / 1024).toFixed(1)} KB (limit 10240 KB)`);
+  console.log(`# asset size: assets/ ${assetBytes} bytes in ${assetFiles.length} files (audio files ${audioBytes} bytes, budget ${AUDIO_BUDGET.totalBytes}); art and audio source ${artBytes} bytes; total without audio files ${((assetBytes + artBytes) / 1024).toFixed(1)} KB (limit 10240 KB)`);
   assert.ok(assetBytes + artBytes < 10 * 1024 * 1024);
+  assert.ok(audioBytes <= AUDIO_BUDGET.totalBytes);
 });
 
 test('assets/ORIGINS.md lists every file in assets/ and names a generator for every asset group', () => {
   const origins = read('assets/ORIGINS.md');
   for (const f of walk(path.join(root, 'assets'))) {
     const rel = path.relative(path.join(root, 'assets'), f);
-    if (rel === 'ORIGINS.md' || rel === '.gitkeep') continue;
+    if (rel === 'ORIGINS.md' || path.basename(rel) === '.gitkeep') continue;
     assert.ok(origins.includes(rel), `${rel} is listed in ORIGINS.md`);
   }
   // every path the document names exists, and the required groups are all covered
@@ -915,9 +921,20 @@ test('assets/ORIGINS.md lists every file in assets/ and names a generator for ev
   assert.ok(!/https?:\/\//.test(origins), 'no external sources are cited');
 });
 
-test('no art or audio file fetches anything: nothing is downloaded at run time', () => {
-  for (const f of ['src/art/data.js', 'src/art/sheet.js', 'src/audio.js', 'src/render.js', 'src/art.config.js']) {
-    assert.ok(!/\bfetch\(|XMLHttpRequest|new Image\(|\.src\s*=|decodeAudioData|https?:\/\//.test(read(f).replace(/\/\/.*$/gm, '')), `${f} loads no files`);
+// A-series (rewritten on purpose): only src/audio.js may fetch, and only paths that the generated manifest names,
+// all under assets/audio/. No art module loads anything; no module names an absolute URL.
+test('only the audio loader fetches, and only manifest paths under assets/audio/', async () => {
+  const code = (f) => read(f).replace(/\/\/.*$/gm, '');
+  for (const f of ['src/art/data.js', 'src/art/sheet.js', 'src/render.js', 'src/art.config.js', 'src/audio.files.js']) {
+    assert.ok(!/\bfetch\(|XMLHttpRequest|new Image\(|\.src\s*=|decodeAudioData|https?:\/\//.test(code(f)), `${f} loads no files`);
+  }
+  const a = code('src/audio.js');
+  assert.ok(!/XMLHttpRequest|new Image\(|new Audio\(|https?:\/\//.test(a), 'audio.js: no other loader, no absolute URL');
+  assert.deepEqual([...a.matchAll(/\bfetch\(([^)]*)\)/g)].map((m) => m[1]), ['url'], 'one fetch, of the url handed to fetchFile');
+  assert.deepEqual([...a.matchAll(/fetchFile\(([^)]*)\)/g)].map((m) => m[1]), ['e.path', 'e.path'], 'fetchFile only gets manifest entry paths');
+  const { AUDIO_MANIFEST } = await import('../assets/audio/manifest.js');
+  for (const kind of ['music', 'sfx']) {
+    for (const e of Object.values(AUDIO_MANIFEST[kind])) assert.match(e.path, new RegExp(`^assets/audio/${kind}/[a-z0-9-]+\\.mp3$`));
   }
 });
 

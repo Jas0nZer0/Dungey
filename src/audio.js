@@ -1,12 +1,16 @@
 // Synthesised audio: sound effects and a step sequencer with one music variant per floor theme, all WebAudio oscillators and
-// noise. No sample files. Browsers only start audio after a user gesture, so nothing is created
+// noise. A-series: any effect or floor track may also come from a file (assets/audio/, listed in the generated
+// assets/audio/manifest.js); a name with no file, or whose file fails, plays its synthesised version here. Browsers only start audio after a user gesture, so nothing is created
 // until unlock() runs from the first key press or click. Every entry point is wrapped so a missing
 // or throwing WebAudio disables sound and never stops the game.
 //
 // Graph: sources -> sfxGain -> masterGain -> compressor -> destination
 //        one layer per music variant (MUSIC order) -> musicGain -> masterGain
+//        a file loop (one at a time) -> its gain -> musicGain; a file effect -> its gain -> sfxGain
 // M8's settings screen hooks setMasterVolume, setMusicVolume, setSfxVolume and setMuted.
 import { AUDIO, THEMES } from './art.config.js';
+import { AUDIO_FILES, MUSIC_TRACKS, SFX_NAMES, trackOfMusic } from './audio.files.js';
+import { AUDIO_MANIFEST } from '../assets/audio/manifest.js';
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const clamp01 = (v) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
@@ -272,6 +276,8 @@ export const MUSIC = {
   },
 };
 export const MUSIC_IDS = Object.keys(MUSIC);
+// Music ids in floor order (floor 1 first), for prefetching the next floor's track.
+const THEME_ORDER = Object.keys(MUSIC_TRACKS).map((n) => MUSIC_TRACKS[n].theme).filter(Boolean);
 // The music variant a floor theme plays (an unknown theme plays the first variant).
 export const musicOf = (themeId) => (Object.prototype.hasOwnProperty.call(MUSIC, THEMES[themeId]?.music ?? '') ? THEMES[themeId].music : MUSIC_IDS[0]);
 
@@ -279,6 +285,9 @@ export function createAudio({
   AudioContextCtor = globalThis.AudioContext ?? globalThis.webkitAudioContext,
   setTimer = (fn, ms) => setInterval(fn, ms),
   clearTimer = (id) => clearInterval(id),
+  manifest = AUDIO_MANIFEST, // { music: { name: { path, bytes, gain?, loopStart?, loopEnd? } }, sfx: { ... } }
+  // Fetches one file named by the manifest (a relative path under assets/audio/) as an ArrayBuffer.
+  fetchFile = (url) => globalThis.fetch(url).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); }),
 } = {}) {
   const state = {
     available: typeof AudioContextCtor === 'function', // false when the browser has no WebAudio
@@ -335,7 +344,7 @@ export function createAudio({
     ramp(masterG.gain, state.muted ? 0 : state.master);
     ramp(musicG.gain, state.paused ? AUDIO.pauseDuck : state.music, state.paused ? 0.03 : 0.12);
     ramp(sfxG.gain, state.sfx);
-    for (const id of MUSIC_IDS) ramp(layers[id].gain, id === state.variant ? 1 : 0, 0.5);
+    for (const id of MUSIC_IDS) ramp(layers[id].gain, id === state.variant && !fileCovers(id) ? 1 : 0, 0.5);
   }
 
   // ---------- graph ----------
@@ -453,11 +462,176 @@ export function createAudio({
     death: (t) => { tone({ type: 'sawtooth', f0: 330, f1: 38, t, dur: 1.3, vol: 0.28 }); noise({ t, dur: 0.9, vol: 0.2, f0: 900, f1: 90 }); },
   };
 
+  // ---------- files (A-series) ----------
+  // Nothing is fetched before unlock(). Effects are fetched and decoded at once (small); a music track is fetched
+  // and decoded when its floor comes up, with the next floor's track right after it. At most
+  // AUDIO_FILES.maxDecodedMusic tracks stay decoded; the encoded bytes of every fetched track stay. A failure falls
+  // back to synth for that one name and warns once; it never disables the rest of the sound.
+  const files = { sfx: {}, music: {} }; // name -> 'loading' | 'ready' | 'failed' (tests read it)
+  const entryOf = (kind, name) => {
+    const e = manifest?.[kind]?.[name];
+    return e && typeof e.path === 'string' ? e : null;
+  };
+  const sfxBuf = {}; // name -> { buffer, gain }
+  const encoded = {}; // music name -> Promise<ArrayBuffer>
+  const decoded = new Map(); // music name -> { buffer, loopStart, loopEnd, gain }, least recently used first
+  let fileMusic = null; // the loop playing now: { name, src, g, t0, off, d }
+  let held = null; // { name, pos }: the loop position kept across a pause
+  let filesStarted = false;
+  const warned = new Set();
+  function fileFailed(kind, name, err) {
+    files[kind][name] = 'failed';
+    if (kind === 'music') decoded.delete(name);
+    const key = `${kind}/${name}`;
+    if (!warned.has(key)) { warned.add(key); console.warn(`Dungey audio: ${key} plays its synthesised version:`, err?.message ?? err); }
+  }
+  // decodeAudioData detaches its input, so it gets a copy. Promise form, or the callback form of older Safari.
+  function decode(bytes) {
+    return new Promise((res, rej) => {
+      const p = ctx.decodeAudioData(bytes.slice(0), res, rej);
+      if (p && typeof p.then === 'function') p.then(res, rej);
+    }).then((buf) => {
+      if (!buf || !(buf.length > 0)) throw new Error('decoded to nothing');
+      return buf;
+    });
+  }
+  // Loop points: the manifest's seconds if given, else the first and last sample above AUDIO_FILES.silence on any
+  // channel, which skips the padding MP3 encoders put at both ends.
+  function loopPoints(buf, e) {
+    const chans = [];
+    for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+    const loud = (i) => chans.some((d) => Math.abs(d[i]) > AUDIO_FILES.silence);
+    let i0 = 0;
+    while (i0 < buf.length - 1 && !loud(i0)) i0++;
+    let i1 = buf.length - 1;
+    while (i1 > i0 && !loud(i1)) i1--;
+    let a = i0 / buf.sampleRate;
+    let b = (i1 + 1) / buf.sampleRate;
+    if (Number.isFinite(e.loopStart)) a = e.loopStart;
+    if (Number.isFinite(e.loopEnd)) b = e.loopEnd;
+    if (!(b > a)) { a = 0; b = buf.duration; }
+    return { loopStart: a, loopEnd: b };
+  }
+  function loadSfx() {
+    for (const name of SFX_NAMES) {
+      const e = entryOf('sfx', name);
+      if (!e) continue;
+      files.sfx[name] = 'loading';
+      Promise.resolve().then(() => fetchFile(e.path)).then(decode).then((buffer) => {
+        sfxBuf[name] = { buffer, gain: Number.isFinite(e.gain) ? e.gain : 1 };
+        files.sfx[name] = 'ready';
+      }).catch((err) => fileFailed('sfx', name, err));
+    }
+  }
+  // Fetch (once) and decode a music track; when it is ready the music re-checks what should play.
+  function requestMusic(name) {
+    const e = name && MUSIC_TRACKS[name] ? entryOf('music', name) : null;
+    if (!e || files.music[name] === 'failed') return;
+    if (decoded.has(name)) { const d = decoded.get(name); decoded.delete(name); decoded.set(name, d); return; }
+    if (files.music[name] === 'loading') return;
+    files.music[name] = 'loading';
+    encoded[name] ??= Promise.resolve().then(() => fetchFile(e.path));
+    encoded[name].then(decode).then((buffer) => {
+      decoded.set(name, { buffer, gain: Number.isFinite(e.gain) ? e.gain : 1, ...loopPoints(buffer, e) });
+      files.music[name] = 'ready';
+      for (const old of decoded.keys()) { // keep the newest few, never the one playing
+        if (decoded.size <= AUDIO_FILES.maxDecodedMusic) break;
+        if (old !== fileMusic?.name && old !== name) { decoded.delete(old); files.music[old] = 'evicted'; }
+      }
+      syncMusic();
+    }).catch((err) => { delete encoded[name]; fileFailed('music', name, err); });
+  }
+  // The floor track of the variant playing, and the next floor's (prefetched so a floor change finds it ready).
+  const wantTrack = () => trackOfMusic(state.variant);
+  function requestFloorMusic() {
+    requestMusic(wantTrack());
+    requestMusic(trackOfMusic(THEME_ORDER[THEME_ORDER.indexOf(state.variant) + 1]));
+  }
+  // True while the variant `id` is replaced by its file (its synth layer is silent and schedules nothing).
+  function fileCovers(id) {
+    return !!fileMusic && fileMusic.name === trackOfMusic(id);
+  }
+  function posOf(f, now) {
+    let p = f.off + (now - f.t0);
+    const { loopStart: a, loopEnd: b } = f.d;
+    if (p >= b && b > a) p = a + ((p - a) % (b - a));
+    return p;
+  }
+  function startFileMusic(name) {
+    const d = decoded.get(name);
+    const now = ctx.currentTime;
+    const resume = held?.name === name;
+    const off = resume ? held.pos : d.loopStart;
+    held = null;
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = d.buffer;
+    src.loop = true;
+    src.loopStart = d.loopStart;
+    src.loopEnd = d.loopEnd;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(d.gain, now + (resume ? 0.05 : AUDIO_FILES.crossfade));
+    src.connect(g);
+    g.connect(musicG);
+    src.start(now, off);
+    fileMusic = { name, src, g, t0: now, off, d };
+  }
+  // Fade the playing loop out and stop it. `keep` remembers its position (a pause) and fades quickly.
+  function stopFileMusic(keep) {
+    const f = fileMusic;
+    fileMusic = null;
+    const now = ctx.currentTime;
+    if (keep) held = { name: f.name, pos: posOf(f, now) };
+    const end = now + (keep ? 0.12 : AUDIO_FILES.crossfade);
+    if (typeof f.g.gain.cancelScheduledValues === 'function') f.g.gain.cancelScheduledValues(now);
+    f.g.gain.setValueAtTime(Math.max(0.0001, f.g.gain.value), now);
+    f.g.gain.linearRampToValueAtTime(0.0001, end);
+    f.src.onended = () => { for (const n of [f.src, f.g]) { try { n.disconnect(); } catch (err) { /* already gone */ } } };
+    f.src.stop(end);
+  }
+  // Start, swap or stop the file loop to match what should play now. Cheap when nothing changes.
+  function syncMusic() {
+    if (!ctx || !usable()) return;
+    const n = wantTrack();
+    const want = state.unlocked && !state.paused && n && decoded.has(n) ? n : null;
+    try {
+      if (fileMusic && fileMusic.name !== want) stopFileMusic(state.paused);
+      if (want && !fileMusic) startFileMusic(want);
+    } catch (err) {
+      fileMusic = null;
+      if (want) fileFailed('music', want, err);
+    }
+    applyGains();
+  }
+  function startFiles() {
+    if (filesStarted) return;
+    filesStarted = true;
+    try {
+      if (typeof ctx.decodeAudioData !== 'function') throw new Error('no decodeAudioData');
+      loadSfx();
+      requestFloorMusic();
+    } catch (err) { console.warn('Dungey audio: files off, synth only:', err?.message ?? err); }
+  }
+  // An effect from its file: the same gate as the synth (throttle, voice cap, volume, mute) has already passed.
+  function playSfxFile(file, t, rate) {
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = file.buffer;
+    if (rate !== 1 && src.playbackRate) src.playbackRate.value = rate;
+    g.gain.value = file.gain;
+    src.connect(g);
+    g.connect(sfxG);
+    releaseOnEnd(src, g);
+    src.start(t);
+    track(t + file.buffer.duration / rate);
+  }
+
   // ---------- music ----------
   // Only the current variant schedules notes; on a switch the old layer's last notes fade with its gain.
   function scheduleStep(n, t) {
     const bar = Math.floor(n / STEPS_PER_BAR) % BARS;
     const s = n % STEPS_PER_BAR;
+    if (fileCovers(state.variant)) return; // its file plays instead (and the overtime layer only goes over synth)
     const V = MUSIC[state.variant];
     const stepDur = stepDurOf(state.variant);
     V.play(n, t, { tone, noise, midi, stepDur, bar, s, dest: layers[state.variant] });
@@ -505,6 +679,8 @@ export function createAudio({
       if (!state.hidden) resumeContext();
       applyGains();
       if (!state.paused) startTimer();
+      startFiles();
+      syncMusic();
     }),
     // True once the context is running (sound can play). The page keeps its gesture listeners until then.
     running: () => !!ctx && ctx.state === 'running',
@@ -530,7 +706,9 @@ export function createAudio({
       if (gap && now - (lastPlayed[name] ?? -1) < gap) return;
       if (busy(now)) return;
       lastPlayed[name] = now;
-      fn(now + 0.005, opts);
+      const file = sfxBuf[name];
+      if (file) playSfxFile(file, now + 0.005, name === 'pickup' ? 1.05 ** Math.min(10, opts?.chain ?? 0) : 1);
+      else fn(now + 0.005, opts);
     }),
     setMasterVolume: guard((v) => { state.master = clamp01(v); applyGains(); }),
     setMusicVolume: guard((v) => { state.music = clamp01(v); applyGains(); }),
@@ -545,6 +723,7 @@ export function createAudio({
       if (!ctx) return;
       if (state.paused) stopTimer();
       else if (state.unlocked) startTimer();
+      syncMusic();
     }),
     // The floor's theme id (src/art.config.js THEMES): switches to its music variant with a short
     // crossfade. Called every frame; it does nothing while the variant stays the same.
@@ -552,11 +731,15 @@ export function createAudio({
       const id = musicOf(themeId);
       if (id === state.variant) return;
       state.variant = id;
-      applyGains();
+      if (filesStarted) requestFloorMusic();
+      syncMusic(); // applies the gains too
     }),
     // 0..1: the overtime step. Adds an off-beat kick, hats and a low drone on top of the current variant;
     // 0 plays nothing extra. It never changes which variant plays.
     setIntensity: guard((v) => { state.intensity = clamp01(v); }),
+    files, // A-series: per name, 'loading' | 'ready' | 'failed' | 'evicted'
+    fileMusic: () => fileMusic?.name ?? null, // the music file playing now, or null (synth)
+    decodedMusic: () => [...decoded.keys()],
     liveNodes: () => live, // one-shot nodes still connected (a leak check: it must fall back to near 0)
     tick: guard(tick), // the timer calls this; tests call it to drive the clock by hand
   };
