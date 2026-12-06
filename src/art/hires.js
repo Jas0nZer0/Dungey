@@ -8,9 +8,10 @@
 //   tiles(propSet, tileSet) -> { tileKey: [layer rows...] }  32 px grids for any tile keys it redraws,
 // }
 import { SPRITE_SIZE } from '../art.config.js';
+import { KEEP_CREATURES } from './hires-keep.js';
 
 export const HIRES = {
-  keep: { creatures: {}, tiles: () => ({}) },
+  keep: { creatures: KEEP_CREATURES, tiles: () => ({}) },
 };
 
 // Every 2x pixel as a 2x2 block: the 2x art at 1x, pixel-identical on screen.
