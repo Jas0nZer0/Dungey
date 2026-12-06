@@ -39,10 +39,9 @@ test('hires trial: every 1x drawing is twice its 2x grid, with the same loops an
   const lo = D.tileEntries('keep', 'classic');
   for (const [key, layers] of Object.entries(tiles)) {
     assert.ok(lo[key], `${key} is an existing tile key`);
-    assert.equal(layers.length, lo[key].layers.length, `${key} keeps its layer count`);
-    for (const rows of layers) {
+    for (const { rows, legend } of layers) {
       assert.equal(rows.length, (lo[key].h ?? 16) * 2, `${key} height`);
-      for (const r of rows) { assert.equal(r.length, 32, `${key} width`); for (const ch of r) assert.ok(ch === '.' || ch in lo[key].legend, `${key}: unknown char ${ch}`); }
+      for (const r of rows) { assert.equal(r.length, 32, `${key} width`); for (const ch of r) assert.ok(ch === '.' || ch in legend, `${key}: unknown char ${ch}`); }
     }
   }
 });

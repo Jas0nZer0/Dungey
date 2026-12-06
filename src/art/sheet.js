@@ -106,7 +106,7 @@ function tiles(propSet, tileSet, hiTheme = null) {
   const hi = hiTheme ? HIRES[hiTheme].tiles(propSet, tileSet) : {}; // the ?hires trial: 1x redraws of some tiles
   for (const [key, t] of Object.entries(tileEntries(propSet, tileSet))) {
     const own = hi[key];
-    out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: (t.h ?? 16) * SCALE, layers: (own ?? t.layers).map((rows) => ({ rows, legend: t.legend })), ...(own ? { scale: 1 } : {}) });
+    out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: (t.h ?? 16) * SCALE, layers: own ?? t.layers.map((rows) => ({ rows, legend: t.legend })), ...(own ? { scale: 1 } : {}) });
   }
   return out;
 }
