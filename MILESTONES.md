@@ -995,6 +995,10 @@ distinct-hue and readability test stays). Floor 2 (Sunken Halls: fish-man, jelly
 priest) is redrawn and signed off (the fish-man made angrier at the owner's ask); floor 3 (Crypt: ghoul, floating
 skull, plague bat, death knight, necromancer) is redrawn and signed off; floor 4 (Fungal Caverns: sporeling, spore
 puffball, glow moth, horned beetle, myconid shaman) is redrawn and awaits sign-off; floors 5 to 7 are still the first pass.
+Then (2026-12-06) the owner tried the Keep at 1x native (no 2x scaling; branch `claude/keep-1x`, behind `?hires`,
+player and five enemies drawn, not merged) and chose to generate the art with PixelLab instead:
+`art-prompts/PIXELLAB_PROMPTS.md` lists every asset with size, frames, palette and a prompt. Importing PNGs
+needs a loader that packs them into the same atlas keys (not built yet).
 
 **Handoff:** Layout: the designs live in a new `src/art/enemies.js`, `ENEMY_DESIGNS = { sunken, crypt, caverns, forge,
 abyss, hell }`, each `{ chaser, shooter, swarmer, tank, summoner }` in the same shape as `CREATURES` in
