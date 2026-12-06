@@ -100,28 +100,28 @@ screens, and the screen-edge vignette and hit flash (baked images). Text is the 
 `src/art/font.js`. Every entity body, tile, projectile, pickup, telegraph and effect is a
 sprite drawn from the atlas. `tests/art.test.mjs` fails if an entity body is drawn with `fillRect`.
 
-## PixelLab pilot: the Keep at 1x (branch `claude/pixellab-keep`, behind `?hires`)
+## PixelLab pilot: the Keep at 1x (behind `?hires`)
 
-A trial of art made with PixelLab (pixellab.ai), an AI pixel-art generator, at the owner's request
-(2026-12-06). These PNGs are source files only: `scripts/import-pixellab.mjs` converts them into colour
-grids in `src/art/hires-keep.js`, so the game still loads no image file at run time and the tests
-still build the atlas in Node. Ownership and use follow PixelLab's terms of service.
+Art made with PixelLab (pixellab.ai), an AI pixel-art generator, at the owner's request (2026-12-06). These
+PNGs are source files only: `scripts/import-pixellab.mjs` converts them into colour grids in
+`src/art/hires-keep.js`, so the game still loads no image file at run time and the tests still build the
+atlas in Node. Ownership and use follow PixelLab's terms of service.
 
-How they were made: still images from PixelLab's create-image (pixflux) tool at 32x32, 1x, transparent
-background, low top-down view, black outline, medium shading; animations from its animate-with-text (v3)
-tool on the chosen still. Frames were then hard-alpha'd, the player mirrored to face right, the shooter's
-walk made from its still with a 1 px hover bob, and every set cropped into its creature box (SPRITE_SIZE x 2)
-with one crop window per creature, bottom-centred. To regenerate the grids after changing a PNG, run
-`node scripts/import-pixellab.mjs`.
+One style for everything (owner's choices, 2026-12-06): every image is locked to the Resurrect 64 palette,
+drawn with chibi proportions, a solid black outline and a low top-down view, and made with
+`pixellab/style-key-F.png` as the style reference. That key is a single generated sheet (a hero, an imp, a barrel, a
+floor tile and a wall drawn together), picked by the owner from 8 candidates. Creatures, wall fronts and props
+come from PixelLab's generate-image (v2) tool with the key as the style image (and its hero, imp, barrel or wall
+as a subject reference); each call returns up to 64 candidates of one subject, and the walk, idle and tell
+frames were picked from those. The floor and the wall top come from its tileset tool (pro mode, the key as the
+style image); the wall top was darkened. Animated props use its animate-with-text (v3) tool. Every pixel was
+then snapped to Resurrect 64 and given hard alpha; creature frames were cropped into their creature box
+(SPRITE_SIZE x 2, one crop window per creature, bottom-centred) and props bottom-aligned in 32x32. Wall
+fronts were cut to the wall band with the brick courses extended to fill the tile. Wall-top edges, wall-face
+end caps and the wall shadow are drawn in code (`src/art/hires.js`). To regenerate the grids after changing
+a PNG, run `node scripts/import-pixellab.mjs`.
 
-Tiles and props: the floor and the wall top come from PixelLab's tileset tool (pro mode, the Keep palette);
-the wall top's contrast was halved toward its mean so large wall areas read calm. The five wall fronts share
-one brick wall: plain, plain with a few crack pixels drawn in, the ivy original, and the plain wall with a
-generated torch or banner pasted in the middle. Props are create-image stills, 32x32, placed at the bottom of
-the 32x40 prop slot; animated kinds use animate-with-text frames. Wall-top edges, wall-face end caps and the
-wall shadow are drawn in code (`src/art/hires.js`).
-
-Files (assets/pixellab/keep/):
+Files (assets/):
 - `pixellab/keep/chaser_walk_0.png`
 - `pixellab/keep/chaser_walk_1.png`
 - `pixellab/keep/chaser_walk_2.png`
@@ -133,21 +133,9 @@ Files (assets/pixellab/keep/):
 - `pixellab/keep/player_walk_2.png`
 - `pixellab/keep/player_walk_3.png`
 - `pixellab/keep/props/banner_0_0.png`
-- `pixellab/keep/props/banner_0_1.png`
-- `pixellab/keep/props/banner_0_2.png`
-- `pixellab/keep/props/banner_0_3.png`
 - `pixellab/keep/props/banner_1_0.png`
-- `pixellab/keep/props/banner_1_1.png`
-- `pixellab/keep/props/banner_1_2.png`
-- `pixellab/keep/props/banner_1_3.png`
 - `pixellab/keep/props/banner_2_0.png`
-- `pixellab/keep/props/banner_2_1.png`
-- `pixellab/keep/props/banner_2_2.png`
-- `pixellab/keep/props/banner_2_3.png`
 - `pixellab/keep/props/banner_3_0.png`
-- `pixellab/keep/props/banner_3_1.png`
-- `pixellab/keep/props/banner_3_2.png`
-- `pixellab/keep/props/banner_3_3.png`
 - `pixellab/keep/props/barrel_0_0.png`
 - `pixellab/keep/props/barrel_1_0.png`
 - `pixellab/keep/props/barrel_2_0.png`
@@ -157,53 +145,17 @@ Files (assets/pixellab/keep/):
 - `pixellab/keep/props/books_2_0.png`
 - `pixellab/keep/props/books_3_0.png`
 - `pixellab/keep/props/brazier_0_0.png`
-- `pixellab/keep/props/brazier_0_1.png`
-- `pixellab/keep/props/brazier_0_2.png`
-- `pixellab/keep/props/brazier_0_3.png`
 - `pixellab/keep/props/brazier_1_0.png`
-- `pixellab/keep/props/brazier_1_1.png`
-- `pixellab/keep/props/brazier_1_2.png`
-- `pixellab/keep/props/brazier_1_3.png`
 - `pixellab/keep/props/brazier_2_0.png`
-- `pixellab/keep/props/brazier_2_1.png`
-- `pixellab/keep/props/brazier_2_2.png`
-- `pixellab/keep/props/brazier_2_3.png`
 - `pixellab/keep/props/brazier_3_0.png`
-- `pixellab/keep/props/brazier_3_1.png`
-- `pixellab/keep/props/brazier_3_2.png`
-- `pixellab/keep/props/brazier_3_3.png`
 - `pixellab/keep/props/cauldron_0_0.png`
-- `pixellab/keep/props/cauldron_0_1.png`
-- `pixellab/keep/props/cauldron_0_2.png`
-- `pixellab/keep/props/cauldron_0_3.png`
 - `pixellab/keep/props/cauldron_1_0.png`
-- `pixellab/keep/props/cauldron_1_1.png`
-- `pixellab/keep/props/cauldron_1_2.png`
-- `pixellab/keep/props/cauldron_1_3.png`
 - `pixellab/keep/props/cauldron_2_0.png`
-- `pixellab/keep/props/cauldron_2_1.png`
-- `pixellab/keep/props/cauldron_2_2.png`
-- `pixellab/keep/props/cauldron_2_3.png`
 - `pixellab/keep/props/cauldron_3_0.png`
-- `pixellab/keep/props/cauldron_3_1.png`
-- `pixellab/keep/props/cauldron_3_2.png`
-- `pixellab/keep/props/cauldron_3_3.png`
 - `pixellab/keep/props/fern_0_0.png`
-- `pixellab/keep/props/fern_0_1.png`
-- `pixellab/keep/props/fern_0_2.png`
-- `pixellab/keep/props/fern_0_3.png`
 - `pixellab/keep/props/fern_1_0.png`
-- `pixellab/keep/props/fern_1_1.png`
-- `pixellab/keep/props/fern_1_2.png`
-- `pixellab/keep/props/fern_1_3.png`
 - `pixellab/keep/props/fern_2_0.png`
-- `pixellab/keep/props/fern_2_1.png`
-- `pixellab/keep/props/fern_2_2.png`
-- `pixellab/keep/props/fern_2_3.png`
 - `pixellab/keep/props/fern_3_0.png`
-- `pixellab/keep/props/fern_3_1.png`
-- `pixellab/keep/props/fern_3_2.png`
-- `pixellab/keep/props/fern_3_3.png`
 - `pixellab/keep/props/mushrooms_0_0.png`
 - `pixellab/keep/props/mushrooms_1_0.png`
 - `pixellab/keep/props/mushrooms_2_0.png`
@@ -253,3 +205,4 @@ Files (assets/pixellab/keep/):
 - `pixellab/keep/tiles/wallface_3.png`
 - `pixellab/keep/tiles/wallface_4.png`
 - `pixellab/keep/tiles/walltop.png`
+- `pixellab/style-key-F.png`
