@@ -10,6 +10,7 @@ import {
   CREATURES, SMALL, TELEGRAPH, CURSOR, ICONS, ICON_LEGEND, PANEL, SOCKET,
   creatureLegend, creatureFrames, creatureDecals, tileEntries,
 } from './data.js';
+import { HIRES, hiresFrames, doubleRows } from './hires.js';
 
 export function parseColor(hex) {
   const h = hex.replace('#', '');
@@ -54,18 +55,19 @@ function shadowRows(w, h) {
 }
 
 // Creature keys: `${name}:${anim}${i}` plus `:f` (flash silhouette), `:L` (facing left), `:Lf`.
-function creatureEntries(theme) {
+function creatureEntries(theme, hi = false) {
   const out = [];
   for (const name of Object.keys(CREATURES)) {
     const sz = SPRITE_SIZE[name];
-    const legend = creatureLegend(CREATURES[name].ramp);
-    const shadow = { rows: shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
     const flash = name === 'player' ? 'flashHurt' : 'white';
-    const decals = creatureDecals(name, theme);
-    for (const [anim, frames] of Object.entries(creatureFrames(name, theme))) {
+    const own = hi ? hiresFrames(name, theme) : null; // the ?hires trial: a 1x drawing fills the same rect
+    const legend = own ? (HIRES[theme].creatures[name].legend ?? creatureLegend(HIRES[theme].creatures[name].ramp)) : creatureLegend(CREATURES[name].ramp);
+    const shadow = { rows: own ? doubleRows(shadowRows(sz.w, sz.h)) : shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
+    const decals = own ? null : creatureDecals(name, theme);
+    for (const [anim, frames] of Object.entries(own ?? creatureFrames(name, theme))) {
       frames.forEach((rows, i) => {
-        const layers = [...(CREATURE_SHADOW ? [shadow] : []), { rows, legend }, { rows: decals[anim][i], legend }];
-        const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers };
+        const layers = [...(CREATURE_SHADOW ? [shadow] : []), { rows, legend }, ...(decals ? [{ rows: decals[anim][i], legend }] : [])];
+        const base = { pw: sz.w * SCALE, ph: (sz.h + 1) * SCALE, layers, ...(own ? { scale: 1 } : {}) };
         const key = `${name}:${anim}${i}`;
         out.push({ key, ...base });
         out.push({ key: `${key}:f`, ...base, silhouette: flash });
@@ -99,10 +101,12 @@ function iconEntries() {
   return out;
 }
 
-function tiles(propSet, tileSet) {
+function tiles(propSet, tileSet, hiTheme = null) {
   const out = [];
+  const hi = hiTheme ? HIRES[hiTheme].tiles(propSet, tileSet) : {}; // the ?hires trial: 1x redraws of some tiles
   for (const [key, t] of Object.entries(tileEntries(propSet, tileSet))) {
-    out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: (t.h ?? 16) * SCALE, layers: t.layers.map((rows) => ({ rows, legend: t.legend })) });
+    const own = hi[key];
+    out.push({ key: `tile:${key}`, pw: 16 * SCALE, ph: (t.h ?? 16) * SCALE, layers: own ?? t.layers.map((rows) => ({ rows, legend: t.legend })), ...(own ? { scale: 1 } : {}) });
   }
   return out;
 }
@@ -111,13 +115,13 @@ function tiles(propSet, tileSet) {
 // lists differ only in pixels, never in keys or sizes, so every sheet shares one layout.
 const entryCache = new Map();
 export const tileSetOf = (theme) => THEMES[theme]?.tiles ?? 'classic';
-export function entries(propSet = 'keep', tileSet = 'classic', theme = 'keep') {
-  const ck = `${propSet}|${tileSet}|${theme}`;
+export function entries(propSet = 'keep', tileSet = 'classic', theme = 'keep', hi = false) {
+  const ck = `${propSet}|${tileSet}|${theme}|${hi ? '1x' : ''}`;
   let list = entryCache.get(ck);
   if (list) return list;
   list = [
-    ...tiles(propSet, tileSet),
-    ...creatureEntries(theme),
+    ...tiles(propSet, tileSet, hi ? theme : null),
+    ...creatureEntries(theme, hi),
     ...groupEntries(SMALL),
     ...groupEntries(TELEGRAPH, 'tg_'),
     ...groupEntries({ cursor: CURSOR }),
@@ -165,6 +169,14 @@ function put(buf, W, px, py, c) {
   buf[i + 3] = Math.round(oa * 255);
 }
 
+const hexCache = new Map();
+const hexColor = (token) => {
+  if (typeof token !== 'string' || token[0] !== '#') return undefined;
+  let c = hexCache.get(token);
+  if (!c) { c = parseColor(token); hexCache.set(token, c); }
+  return c;
+};
+
 function stamp(buf, W, e, ox, oy, colors) {
   const scale = e.scale ?? SCALE;
   const cols = e.layers[0].rows[0].length;
@@ -176,7 +188,7 @@ function stamp(buf, W, e, ox, oy, colors) {
         if (ch === '.') continue;
         const token = layer.legend[ch];
         if (token === undefined) continue;
-        let col = colors[token];
+        let col = colors[token] ?? hexColor(token); // a legend may name a literal #rrggbb (imported PixelLab art)
         if (sil) { if (layer.noSil || col[3] === 0) continue; col = sil; }
         const sx = e.flip ? cols - 1 - x : x;
         const dy = (e.dy ?? 0) + y * scale;
@@ -220,6 +232,12 @@ export const SHEETS_KEPT = 2;
 export const PLAYER_KEYS = /^(player:|mage:|bolt:|pellet:|lance:|blade:|cursor:)/;
 const colorsFor = (key, colors) => (PLAYER_KEYS.test(key) ? paletteOf(PLAYER_LOOK) : colors);
 
+// The ?hires trial (owner, 2026-12-06): when on, a theme with 1x art in HIRES (src/art/hires.js) builds
+// its sheet from it, cached under its own key. Off by default.
+let hires = false;
+export function setHires(on) { hires = !!on; }
+export const hiresOf = (theme) => hires && !!HIRES[theme];
+
 // The atlas cache. `sheet(themeId)` builds on first use; only the current and the last theme stay in
 // memory (a floor change builds the next one while the screen is black).
 export function createArt({ makeCanvas }) {
@@ -228,9 +246,9 @@ export function createArt({ makeCanvas }) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let statics = null;
   const lay = layout();
-  function build(theme) {
+  function build(theme, hi = false) {
     const colors = paletteOf(theme);
-    const list = entries(THEMES[theme].props, tileSetOf(theme), theme);
+    const list = entries(THEMES[theme].props, tileSetOf(theme), theme, hi);
     const canvas = makeCanvas(lay.width, lay.height);
     const ctx = canvas.getContext('2d');
     const img = ctx.createImageData(lay.width, lay.height);
@@ -251,17 +269,19 @@ export function createArt({ makeCanvas }) {
     layout: lay,
     buildLog,
     sheet(theme) {
-      let s = cache.get(theme);
+      const hi = hiresOf(theme);
+      const ck = hi ? `${theme}@1x` : theme;
+      let s = cache.get(ck);
       if (!s) {
         const t0 = now();
-        s = build(theme);
+        s = build(theme, hi);
         buildLog.push({ theme, ms: now() - t0 });
         if (buildLog.length > 32) buildLog.shift();
-        cache.set(theme, s);
+        cache.set(ck, s);
         if (cache.size > SHEETS_KEPT) cache.delete(cache.keys().next().value); // about 2.6 MB a sheet
       } else if (cache.size > 1) { // most recently used last, so the oldest one goes first
-        cache.delete(theme);
-        cache.set(theme, s);
+        cache.delete(ck);
+        cache.set(ck, s);
       }
       return s;
     },
@@ -275,10 +295,10 @@ export function createArt({ makeCanvas }) {
       return statics[key];
     },
     // Every atlas pixel of a theme as RGBA, for the preview script and tests (no canvas needed).
-    rawPixels(theme) {
+    rawPixels(theme, hi = false) {
       const colors = paletteOf(theme);
       const buf = new Uint8ClampedArray(lay.width * lay.height * 4);
-      for (const e of entries(THEMES[theme].props, tileSetOf(theme), theme)) {
+      for (const e of entries(THEMES[theme].props, tileSetOf(theme), theme, hi && !!HIRES[theme])) {
         const r = lay.rects[e.key];
         stamp(buf, lay.width, e, r.x, r.y, colorsFor(e.key, colors));
       }
