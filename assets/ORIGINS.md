@@ -99,3 +99,51 @@ HUD backgrounds, the XP and boss health bars, the full-screen dim behind the pic
 screens, and the screen-edge vignette and hit flash (baked images). Text is the pixel font in
 `src/art/font.js`. Every entity body, tile, projectile, pickup, telegraph and effect is a
 sprite drawn from the atlas. `tests/art.test.mjs` fails if an entity body is drawn with `fillRect`.
+
+## PixelLab pilot: the Keep at 1x (branch `claude/pixellab-keep`, behind `?hires`)
+
+A trial of art made with PixelLab (pixellab.ai), an AI pixel-art generator, at the owner's request
+(2026-12-06). These PNGs are source files only: `scripts/import-pixellab.mjs` converts them into colour
+grids in `src/art/hires-keep.js`, so the game still loads no image file at run time and the tests
+still build the atlas in Node. Ownership and use follow PixelLab's terms of service.
+
+How they were made: still images from PixelLab's create-image (pixflux) tool at 32x32, 1x, transparent
+background, low top-down view, black outline, medium shading; animations from its animate-with-text (v3)
+tool on the chosen still. Frames were then hard-alpha'd, the player mirrored to face right, the shooter's
+walk made from its still with a 1 px hover bob, and every set cropped into its creature box (SPRITE_SIZE x 2)
+with one crop window per creature, bottom-centred. To regenerate the grids after changing a PNG, run
+`node scripts/import-pixellab.mjs`.
+
+Files (assets/pixellab/keep/):
+- `pixellab/keep/chaser_walk_0.png`
+- `pixellab/keep/chaser_walk_1.png`
+- `pixellab/keep/chaser_walk_2.png`
+- `pixellab/keep/chaser_walk_3.png`
+- `pixellab/keep/player_idle_0.png`
+- `pixellab/keep/player_idle_1.png`
+- `pixellab/keep/player_walk_0.png`
+- `pixellab/keep/player_walk_1.png`
+- `pixellab/keep/player_walk_2.png`
+- `pixellab/keep/player_walk_3.png`
+- `pixellab/keep/shooter_tell_0.png`
+- `pixellab/keep/shooter_tell_1.png`
+- `pixellab/keep/shooter_walk_0.png`
+- `pixellab/keep/shooter_walk_1.png`
+- `pixellab/keep/shooter_walk_2.png`
+- `pixellab/keep/shooter_walk_3.png`
+- `pixellab/keep/summoner_tell_0.png`
+- `pixellab/keep/summoner_tell_1.png`
+- `pixellab/keep/summoner_walk_0.png`
+- `pixellab/keep/summoner_walk_1.png`
+- `pixellab/keep/summoner_walk_2.png`
+- `pixellab/keep/summoner_walk_3.png`
+- `pixellab/keep/swarmer_walk_0.png`
+- `pixellab/keep/swarmer_walk_1.png`
+- `pixellab/keep/swarmer_walk_2.png`
+- `pixellab/keep/swarmer_walk_3.png`
+- `pixellab/keep/tank_tell_0.png`
+- `pixellab/keep/tank_tell_1.png`
+- `pixellab/keep/tank_walk_0.png`
+- `pixellab/keep/tank_walk_1.png`
+- `pixellab/keep/tank_walk_2.png`
+- `pixellab/keep/tank_walk_3.png`

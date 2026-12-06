@@ -61,7 +61,7 @@ function creatureEntries(theme, hi = false) {
     const sz = SPRITE_SIZE[name];
     const flash = name === 'player' ? 'flashHurt' : 'white';
     const own = hi ? hiresFrames(name, theme) : null; // the ?hires trial: a 1x drawing fills the same rect
-    const legend = creatureLegend(own ? HIRES[theme].creatures[name].ramp : CREATURES[name].ramp);
+    const legend = own ? (HIRES[theme].creatures[name].legend ?? creatureLegend(HIRES[theme].creatures[name].ramp)) : creatureLegend(CREATURES[name].ramp);
     const shadow = { rows: own ? doubleRows(shadowRows(sz.w, sz.h)) : shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
     const decals = own ? null : creatureDecals(name, theme);
     for (const [anim, frames] of Object.entries(own ?? creatureFrames(name, theme))) {
@@ -169,6 +169,14 @@ function put(buf, W, px, py, c) {
   buf[i + 3] = Math.round(oa * 255);
 }
 
+const hexCache = new Map();
+const hexColor = (token) => {
+  if (typeof token !== 'string' || token[0] !== '#') return undefined;
+  let c = hexCache.get(token);
+  if (!c) { c = parseColor(token); hexCache.set(token, c); }
+  return c;
+};
+
 function stamp(buf, W, e, ox, oy, colors) {
   const scale = e.scale ?? SCALE;
   const cols = e.layers[0].rows[0].length;
@@ -180,7 +188,7 @@ function stamp(buf, W, e, ox, oy, colors) {
         if (ch === '.') continue;
         const token = layer.legend[ch];
         if (token === undefined) continue;
-        let col = colors[token];
+        let col = colors[token] ?? hexColor(token); // a legend may name a literal #rrggbb (imported PixelLab art)
         if (sil) { if (layer.noSil || col[3] === 0) continue; col = sil; }
         const sx = e.flip ? cols - 1 - x : x;
         const dy = (e.dy ?? 0) + y * scale;

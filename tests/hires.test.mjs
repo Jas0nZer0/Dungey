@@ -19,8 +19,9 @@ test('hires trial: only the Keep has 1x art, and the flag is off by default', ()
 });
 
 test('hires trial: every 1x drawing is twice its 2x grid, with the same loops and frame counts and known characters', () => {
-  const legendChars = new Set(Object.keys(D.creatureLegend('x')));
   for (const [name, c] of Object.entries(H.HIRES.keep.creatures)) {
+    const legendChars = new Set(Object.keys(c.legend ?? D.creatureLegend('x')));
+    for (const v of Object.values(c.legend ?? {})) assert.match(v, /^#[0-9a-f]{6}$/, `${name}: legend colour ${v}`);
     const f = H.hiresFrames(name, 'keep');
     const sz = A.SPRITE_SIZE[name];
     assert.deepEqual(Object.keys(f).sort(), Object.keys(A.CREATURE_ANIM[name]).sort(), `${name} loops`);
