@@ -1002,8 +1002,9 @@ needs a loader that packs them into the same atlas keys (not built yet).
 The owner then had a PixelLab Keep pilot built behind `?hires` (a first pass, then one redone from a single style key:
 Resurrect 64, chibi, black outline), played it live, and preferred the original 2x graphics. On 2026-12-07 the
 `?hires` art, its importer and its tests were removed from `main` (the code and PNGs stay in git history, commits
-`285c940` to `e4f00e7`). Next: PixelLab polishes the original 2x sprites at their own resolution, and the results go
-back into the palette grids in `src/art/data.js`.
+`285c940` to `e4f00e7`). Then (2026-12-07) PixelLab was tried on the original Keep sprites at their own size (with the old sprites as style
+and subject references), at 16x16 filling the canvas, and from text alone. The owner judged none good enough and
+stopped using PixelLab: the original 2x art stays. `art-prompts/PIXELLAB_PROMPTS.md` remains as a record.
 
 **Handoff:** Layout: the designs live in a new `src/art/enemies.js`, `ENEMY_DESIGNS = { sunken, crypt, caverns, forge,
 abyss, hell }`, each `{ chaser, shooter, swarmer, tank, summoner }` in the same shape as `CREATURES` in
