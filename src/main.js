@@ -18,7 +18,6 @@ import { on } from './fx.js';
 import { addShake, updateShake, setShakeScale } from './shake.js';
 import { SHAKE } from './art.config.js';
 import { setThemeMode, currentTheme } from './theme.js';
-import { setHires } from './art/sheet.js';
 import { overtimeCue } from './overtime.js';
 import { store } from './storage.js';
 import { sanctumRects } from './sanctumLayout.js';
@@ -49,7 +48,6 @@ const params = new URLSearchParams(location.search);
 // (a number scales it). Both are for checking the look quickly; the default is the automatic shift.
 // ?play skips the title screen (for developers and tests). ?seed=N fixes the first run's floors.
 setThemeMode(params.get('theme'));
-setHires(params.has('hires')); // ?hires: the trial 1x Keep art (src/art/hires.js); off by default
 applySavedSettings({ shakeFromUrl: params.has('shake') }); // saved volumes, mute and shake; the URL wins for shake
 if (params.has('shake')) setShakeScale(Number(params.get('shake')) || 0);
 const urlSeed = params.get('seed');
