@@ -158,3 +158,31 @@ test('T7: the doors close and open on a clock: gates land after LAIR.doorClose w
   run(secs(LAIR.release + 0.3));
   assert.equal(game.lairFx, null, 'and the lair lets go');
 });
+
+test('T7: the stairs are hidden in a chamber behind the lair: sealed while the boss lives, open to walk to once it dies', async () => {
+  const { createFlowField } = await import('../src/flowfield.js');
+  const { mapWidth, mapHeight } = await import('../src/map.js');
+  const b = toArena(7);
+  const V = game.layout.lair.vault;
+  const ex = game.layout.exit;
+  assert.ok(V && ex.tx >= V.x && ex.tx < V.x + V.w, 'the stairs are in the chamber');
+  const ff = createFlowField();
+  ff.rebuild(mapWidth, mapHeight, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
+  assert.equal(ff.at(ex.tx, ex.ty), -1, 'nothing can walk to the stairs from the lair while the boss lives');
+  for (const [x, y] of V.passage) assert.ok(!isFloor(x, y), 'the passage is wall');
+  assert.equal(game.exitUnlocked, false);
+  b.hp = 0;
+  run(2);
+  game.pick = null;
+  game.pickQueue.length = 0;
+  for (const [x, y] of V.passage) assert.ok(isFloor(x, y), 'the passage opened');
+  assert.equal(game.exitUnlocked, 'boss');
+  ff.rebuild(mapWidth, mapHeight, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
+  assert.ok(ff.at(ex.tx, ex.ty) > 0, 'and the stairs can be walked to');
+  assert.ok(game.effects.some((e) => e.kind === 'portal'), 'a light marks the stairs');
+  // walking onto them descends
+  player.x = (ex.tx + 0.5) * TILE;
+  player.y = (ex.ty + 0.5) * TILE;
+  run(3);
+  assert.ok(game.transition, 'the floor change starts');
+});

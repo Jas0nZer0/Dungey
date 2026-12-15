@@ -189,6 +189,12 @@ function unlockLair() {
   const a = game.arena;
   if (!a) return;
   for (const [x, y] of a.doors) map[y][x] = '.';
+  const v = game.layout.lair.vault;
+  if (v) { // the wall to the stairs chamber opens: dust and a light where the stairs are
+    for (const [x, y] of v.passage) game.effects.push({ kind: 'stomp', x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, r: 44, t: 0.9, max: 0.9, a: 0, w: 0, seed: x * 7 + y, def: bossDef(currentTheme(game.floor)) });
+    game.effects.push({ kind: 'portal', x: (game.layout.exit.tx + 0.5) * TILE, y: (game.layout.exit.ty + 0.5) * TILE, r: 20, t: 1.3, max: 1.3, a: 0, w: 0, seed: 3, def: bossDef(currentTheme(game.floor)) });
+    for (const [x, y] of v.passage) map[y][x] = '.';
+  }
   game.arena = null;
   game.mapVersion++;
   if (game.lairFx) game.lairFx.endT = game.time; // the gates rise and the palette lets go

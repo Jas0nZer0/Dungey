@@ -184,14 +184,17 @@ const propCells = [];
 function buildKinds() {
   const lf = game.lairFx;
   const open = lf && !lf.landed && lf.endT === null ? new Set(lf.doors.map(([x, y]) => x + y * mapWidth)) : null; // until the gates land the doorways still look open
-  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#' && !(open && open.has(x + y * mapWidth)), mapWidth, mapHeight, game.layout.rooms, (x, y) => map[y]?.[x] === 'o', themeNow);
+  const V = game.layout.lair?.vault;
+  const hidden = V && !game.bossDefeated ? V : null; // the stairs chamber is solid rock until the boss dies
+  const inVault = (x, y) => hidden && x >= hidden.x && x < hidden.x + hidden.w && y >= hidden.y && y < hidden.y + hidden.h;
+  return computeKinds((x, y) => ((map[y]?.[x] ?? '#') === '#' && !(open && open.has(x + y * mapWidth))) || inVault(x, y), mapWidth, mapHeight, V ? [...game.layout.rooms, V] : game.layout.rooms, (x, y) => map[y]?.[x] === 'o', themeNow); // the vault's floor gets room decals when it is revealed
 }
 
 function drawMap() {
-  if (!kinds || kindsFor.version !== game.mapVersion || kindsFor.w !== mapWidth || kindsFor.h !== mapHeight || kindsFor.layout !== game.layout || kindsFor.theme !== themeNow || kindsFor.fx !== game.lairFx || kindsFor.landed !== game.lairFx?.landed) {
+  if (!kinds || kindsFor.version !== game.mapVersion || kindsFor.w !== mapWidth || kindsFor.h !== mapHeight || kindsFor.layout !== game.layout || kindsFor.theme !== themeNow || kindsFor.fx !== game.lairFx || kindsFor.landed !== game.lairFx?.landed || kindsFor.won !== game.bossDefeated) {
     kinds = buildKinds();
     kindsFor = {
-      version: game.mapVersion, w: mapWidth, h: mapHeight, layout: game.layout, theme: themeNow, fx: game.lairFx, landed: game.lairFx?.landed,
+      version: game.mapVersion, w: mapWidth, h: mapHeight, layout: game.layout, theme: themeNow, fx: game.lairFx, landed: game.lairFx?.landed, won: game.bossDefeated,
     };
   }
   const x0 = Math.max(0, Math.floor(camera.x / TILE));
@@ -508,6 +511,7 @@ const rnd01 = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0
 function drawExit() {
   const e = game.layout.exit;
   if (!e) return;
+  if (game.layout.lair?.vault && !game.bossDefeated) return; // the stairs are hidden in their chamber until the boss dies
   const sx = e.tx * TILE - camera.x;
   const sy = e.ty * TILE - camera.y;
   if (sx < -TILE || sx > VIEW_W || sy < -TILE || sy > VIEW_H) return;

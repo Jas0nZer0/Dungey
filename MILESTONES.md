@@ -1182,6 +1182,15 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   flashes the lair colour (a vignette-shaped additive flash: strongest at the edges, `exp(-5 t)` plus a second throb at 0.55 s, gone by 1.2 s) and
   the wave front is brighter and thicker. The room's multiply colour went from `150,130,165` to `208,192,218` and its vignette edge from `70,56,84` to
   `156,134,168`, so it settles into a mild, red-tinted dusk instead of near darkness.
+- T7.6 the stairs behind the boss (owner, 2026-12-15: "the stairs room should be hidden behind the boss room, not accessible by any other means
+  than when you kill the boss"): `shapeLair` also carves a stairs chamber (`carveVault` in `src/lair.js`, `LAIR.vaultSizes` 9x5, 7x4, 5x4) into the rock behind
+  the lair, on the side farthest from its doorways (then the other sides, slid along the wall by `LAIR.vaultOffsets`), with a ring of solid rock all
+  round it and a two-tile passage through the lair's own wall that stays rock. `layout.exit` is now in the chamber (floorgen's own exit room is just a room
+  again), `layout.lair.vault = { x, y, w, h, passage, exit }`. If the best lair has no room for a chamber the next-best room is used, so every floor has one
+  (0 of 400 test floors without). Until the boss dies the chamber is drawn as solid rock (`buildKinds` treats it as wall) and the stairs are not drawn;
+  its death turns the passage into floor, throws dust along it, puts a column of light on the stairs and reveals the chamber. The stairs arrow and the exit
+  step work as before. Nothing can walk to the stairs by any other route (tested: the stairs are unreachable from the spawn while the boss lives, reachable
+  once the passage opens, and the rest of the floor stays one piece). Tests: `tests/lair.test.mjs` (rewritten), `tests/boss.test.mjs`, `tests/flowfield.test.mjs`.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

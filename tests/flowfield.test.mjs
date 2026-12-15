@@ -39,6 +39,8 @@ test('flow field: distance 0 at the goal, +1 per step, -1 on walls, neighbour al
     for (let x = 0; x < mapWidth; x++) {
       const d = flow.at(x, y);
       if (!isFloor(x, y)) { assert.equal(d, -1); continue; }
+      const V = f.lair.vault; // the stairs chamber is walled off until the boss dies
+      if (V && x >= V.x && x < V.x + V.w && y >= V.y && y < V.y + V.h) { assert.equal(d, -1, 'the stairs chamber is unreachable'); continue; }
       assert.ok(d >= 0, `floor tile ${x},${y} unreachable`);
       reachable++;
       if (d === 0) continue;
