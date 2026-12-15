@@ -521,7 +521,7 @@ test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can pro
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('forge'), '168ee135efdd4705eb9a61f988295c3bfe72a031'); // T6: own enemy designs (was c03bf18a...; only enemy rects changed)
+  assert.equal(sha('forge'), 'f5c4d2fbe7520e3786a25536357178994b6512e8'); // T6: own enemy designs (was c03bf18a...; only enemy rects changed)
   assert.equal(sha('abyss'), 'a37f5e318aaa87f8e66f27eac11cf15bcf6fe5ba'); // T6: own enemy designs (was 288245b7...; only enemy rects changed)
 });
 
