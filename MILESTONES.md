@@ -952,7 +952,7 @@ spikes are small; the chains and spikes are dark on the crimson floor; Hell's su
 - T6 (enemy designs per theme) and T7 (a boss per floor) come after T5.
 
 ### T6. Enemy designs per theme
-Status: done (the look check needs a person)
+Status: done, signed off by the owner on 2026-12-15
 Decided: every theme gets its own drawings of the five regular enemies (chaser, shooter, swarmer, tank, summoner),
 not a palette swap; Crypt gets its own designs too (today it shares the Keep's grids). Names stay the same in the
 game and in code. The player, the player's shots and the reticle never change (`PLAYER_LOOK`, done in T3).
@@ -987,7 +987,7 @@ family was allowed if the contrast bar needed it; it was not needed); the design
   have no diff; no RNG call order changed; the music pins hold. `npm test` green after every commit (410 pass, 1 old
   skip, after the contrast-bar test was removed). Chromium walk of floors 1 to 8 with all five types spawned on each (served through `scripts/harness-lib.mjs`):
   no console errors, each floor shows its own set, Hell on 7 and 8.
-- [ ] `needs human`: each floor's enemies look like they belong there and are told apart at a glance
+- [~] `needs human`: each floor's enemies look like they belong there and are told apart at a glance. Closed by the owner's sign-off of T6 on 2026-12-15
   (`?play&seed=1&theme=<id>`; `node scripts/art-preview.mjs <dir>` writes every sheet).
 
 **Redraw (owner, 2026-12-05; done 2026-12-15):** the first pass did not look good enough; every floor's set is being
