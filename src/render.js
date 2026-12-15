@@ -267,46 +267,59 @@ function drawLair() {
   ctx.restore();
 }
 
-// The way to the boss: within LAIR.trail walking steps of the lair every open tile is washed in the theme's accent colour, the more
-// the closer it is, and the wash pulses inward. Corridors glow brighter than rooms, and the walls beside a lit tile pick up a fainter
-// glow of their own, so the corridors read as faintly lit passages leading to the room. The glow stops at the lair's doorways (the
-// room has its own look, drawLairMood) and ends when the boss dies.
-const trailStyles = new Map();
+// The way to the boss: the halls glow in the theme's accent colour, stronger the nearer the lair (by walking steps), pulsing inward.
+// The light is one pixel per tile in a small canvas that is stretched over the view with smoothing on, so it flows softly along the
+// halls and bleeds a little into the rock beside them instead of lighting square tiles. Corridors are brighter than rooms. It stops at
+// the lair's doorways (the room has its own look, drawLairMood) and ends when the boss dies. Rebuilt every frame from the steps map
+// (about 10 000 pixels), because the pulse moves.
+let glowCv = null;
+let glowImg = null;
+let glowCtx = null;
 function drawLairTrail(x0, y0, x1, y1) {
   const steps = game.layout.lairSteps;
   if (!steps || game.bossDefeated || game.arena) return;
+  if (!glowCv || glowCv.width !== mapWidth || glowCv.height !== mapHeight) {
+    glowCv = makeCanvas(mapWidth, mapHeight);
+    glowCtx = glowCv.getContext('2d');
+    glowImg = glowCtx.createImageData(mapWidth, mapHeight);
+  }
   const cor = game.layout.lairCorridor;
   const L = game.layout.lair;
   const c = paletteOf(themeNow).accent;
-  const rgb = `${c[0]},${c[1]},${c[2]}`;
   const wave = T * 2.2;
-  const lit = (i, x, y, wall) => {
+  const data = glowImg.data;
+  const gx0 = Math.max(0, x0 - 2);
+  const gx1 = Math.min(mapWidth - 1, x1 + 2);
+  const gy0 = Math.max(0, y0 - 2);
+  const gy1 = Math.min(mapHeight - 1, y1 + 2);
+  const light = (i, x, y, k0) => { // 0..1 light of the open tile i
     const d = steps[i];
-    if (d < 0 || d > LAIR.trail) return;
-    if (L && x >= L.x && x < L.x + L.w && y >= L.y && y < L.y + L.h) return; // the room is not part of the trail
+    if (d < 0 || d > LAIR.trail) return 0;
+    if (L && x >= L.x - 1 && x <= L.x + L.w && y >= L.y - 1 && y <= L.y + L.h) return 0; // the room (and its doorway ring) is not part of the trail
     const k = 1 - d / LAIR.trail;
-    let a = 0.3 * k ** 1.25 * (cor?.[i] ? 1.8 : 0.75) * (0.74 + 0.26 * Math.sin(wave + d * 0.3));
-    if (wall) a *= 0.5;
-    const q = Math.round(Math.min(a, 0.5) * 250); // 0.004 steps, so the strings are built once and reused
-    if (q < 1) return;
-    const key = `${rgb}|${q}`;
-    let style = trailStyles.get(key);
-    if (!style) trailStyles.set(key, style = `rgba(${rgb},${(q / 250).toFixed(3)})`);
-    ctx.fillStyle = style;
-    ctx.fillRect(x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
+    return k0 * (0.1 + 0.9 * k ** 1.5) * (cor?.[i] ? 1.35 : 1) * (0.8 + 0.2 * Math.sin(wave + d * 0.3));
   };
-  ctx.globalCompositeOperation = 'lighter'; // additive: the floor glows toward the lair's colour on dark and bright floors alike
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
+  for (let y = gy0; y <= gy1; y++) {
+    for (let x = gx0; x <= gx1; x++) {
       const i = y * mapWidth + x;
-      if (steps[i] >= 0) { lit(i, x, y, false); continue; }
-      // rock: light it from the nearest lit open neighbour
-      let best = -1;
-      for (const j of [i - 1, i + 1, i - mapWidth, i + mapWidth]) if (steps[j] >= 0 && (best < 0 || steps[j] < steps[best])) best = j;
-      if (best >= 0) lit(best, x, y, true);
+      let a = 0;
+      if (steps[i] >= 0) a = light(i, x, y, 0.5);
+      else { // rock: a fainter share of its brightest open neighbour's light
+        for (const j of [i - 1, i + 1, i - mapWidth, i + mapWidth]) if (steps[j] >= 0) a = Math.max(a, light(j, x, y, 0.3));
+      }
+      const o = i * 4;
+      data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2];
+      data[o + 3] = Math.min(255, Math.round(a * 255));
     }
   }
-  ctx.globalCompositeOperation = 'source-over';
+  glowCtx.putImageData(glowImg, 0, 0);
+  const sw = gx1 - gx0 + 1;
+  const sh = gy1 - gy0 + 1;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.globalCompositeOperation = 'lighter'; // additive: the floor glows toward the lair's colour on dark and bright floors alike
+  ctx.drawImage(glowCv, gx0, gy0, sw, sh, gx0 * TILE - camera.x, gy0 * TILE - camera.y, sw * TILE, sh * TILE);
+  ctx.restore();
 }
 
 // The room's own palette. When the doors drop, a wave runs out across the lair from where the player came in: behind its bright front

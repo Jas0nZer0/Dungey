@@ -1159,6 +1159,11 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   from the lock until the gates have risen; collision still seals and opens at once, only the picture is animated. The boss reward
   screen opens first when it dies, so the rising plays after the pick. Tests in `lair.test.mjs`, `boss.test.mjs`, `render.test.mjs`.
   `needs human`: is the glow strong enough on the bright floors, and does the room's palette change read?
+- T7.5 follow-up (owner, 2026-12-15, after a play: "only small spaces are lit up"): the glow was flat per-tile squares, rooms were
+  dimmer than corridors and it fell off fast. Now `drawLairTrail` writes one pixel per tile into a small canvas (about 10 000 pixels a
+  frame, because the pulse moves) and stretches it over the view with smoothing on, so the light flows softly along whole halls and
+  rooms and bleeds into the rock beside them; the falloff is gentler (`0.1 + 0.9 * k^1.5` of 0.5, corridors x1.35) and the range is
+  `LAIR.trail` 260 steps, so most of a floor carries some of it and it climbs toward the lair. Still ends at the lair's doorway ring.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
