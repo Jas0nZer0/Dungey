@@ -267,7 +267,8 @@ function drawLair() {
   ctx.restore();
 }
 
-// The way to the boss: the halls glow in the theme's accent colour, stronger the nearer the lair (by walking steps), pulsing inward.
+// The way to the boss: a faint light in the theme's accent colour that seems to spill out of the lair along the halls, brightest next to it
+// and gone far away (a hint of which way to go, not a wash), with its pulse running outward from the room.
 // The light is one pixel per tile in a small canvas that is stretched over the view with smoothing on, so it flows softly along the
 // halls and bleeds a little into the rock beside them instead of lighting square tiles. Corridors are brighter than rooms. It stops at
 // the lair's doorways (the room has its own look, drawLairMood) and ends when the boss dies. Rebuilt every frame from the steps map
@@ -297,15 +298,17 @@ function drawLairTrail(x0, y0, x1, y1) {
     if (d < 0 || d > LAIR.trail) return 0;
     if (L && x >= L.x - 1 && x <= L.x + L.w && y >= L.y - 1 && y <= L.y + L.h) return 0; // the room (and its doorway ring) is not part of the trail
     const k = 1 - d / LAIR.trail;
-    return k0 * (0.1 + 0.9 * k ** 1.5) * (cor?.[i] ? 1.35 : 1) * (0.8 + 0.2 * Math.sin(wave + d * 0.3));
+    // brightest at the lair and gone far from it; the pulse runs outward from the room (the phase grows with the distance), so the light
+    // seems to spill out of it
+    return k0 * k ** 1.35 * (cor?.[i] ? 1.3 : 1) * (0.7 + 0.3 * Math.sin(d * 0.3 - wave));
   };
   for (let y = gy0; y <= gy1; y++) {
     for (let x = gx0; x <= gx1; x++) {
       const i = y * mapWidth + x;
       let a = 0;
-      if (steps[i] >= 0) a = light(i, x, y, 0.5);
+      if (steps[i] >= 0) a = light(i, x, y, 0.24);
       else { // rock: a fainter share of its brightest open neighbour's light
-        for (const j of [i - 1, i + 1, i - mapWidth, i + mapWidth]) if (steps[j] >= 0) a = Math.max(a, light(j, x, y, 0.3));
+        for (const j of [i - 1, i + 1, i - mapWidth, i + mapWidth]) if (steps[j] >= 0) a = Math.max(a, light(j, x, y, 0.15));
       }
       const o = i * 4;
       data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2];
