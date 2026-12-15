@@ -959,36 +959,38 @@ game and in code. The player, the player's shots and the reticle never change (`
 Confirmed with the owner (2026-12-05): each theme keeps its existing enemy colours (a small lift within the colour
 family was allowed if the contrast bar needed it; it was not needed); the design list below.
 - [x] Seven designs per enemy type (walk, tell where it has one, flash, both facings), filling the same atlas keys on
-  each theme's sheet; the Keep's stay as they are. Sunken Halls: fish-man, jellyfish, dragonfly, crab, drowned priest.
-  Crypt: ghoul, floating skull, bat, bone knight, necromancer. Fungal Caverns: sporeling, puffball eye, glow moth, shell
-  beetle, myconid. Ember Forge: salamander, magma orb, spark-fly, iron golem, forge cultist. The Abyss: void hound,
-  eyestalk watcher, eye-bat, hollow colossus, lantern wraith. Hell: lesser demon, demon mask on chains, hell-fly, demon
-  brute, demon priest. The Keep's grids and the boss on every sheet are unchanged (tested).
+  each theme's sheet; the Keep's stay as they are. Final (hand-drawn redraw, each floor signed off by the owner):
+  Sunken Halls: fish-man, jellyfish, piranha, great crab, drowned priest. Crypt: ghoul, floating skull, plague bat,
+  death knight, necromancer. Fungal Caverns: sporeling, spore puffball, glow moth, rhinoceros beetle, myconid shaman.
+  Ember Forge: salamander (in profile), magma orb, spark-fly, iron golem, forge cultist. The Abyss: void lurker,
+  eyestalk watcher, eye-bat, hollow colossus, lantern wraith. Hell: brimstone toad, damned soul, hell-fly, demon brute,
+  demon priest. The Keep's grids and the boss on every sheet are unchanged (tested).
 - [x] A type reads as itself on every floor: same size class and rough outline (opaque pixels within 30% of the Keep's,
   outline box within 2 px), the same tell pose (the shooter's eye or core flares white, the tank's head drops, the
   summoner's staff goes up), the same colour family (each theme's own ramp, unchanged); the distinct-hue and
-  readability tests hold on every theme, and every enemy on every floor now clears the Keep's least mean RGB distance
-  from the floor (94; before T6 the Crypt tank was 81, Crypt summoner 90, Abyss tank 92). After: Sunken 214 211 257 152
-  159, Crypt 152 190 200 135 160, Caverns 293 280 288 242 276, Forge 227 193 275 131 165, Abyss 161 203 160 148 193,
-  Hell 187 241 240 178 240 (chaser, shooter, swarmer, tank, summoner).
+  readability tests hold on every theme. The first pass also held every enemy to the Keep's least mean RGB distance
+  from the floor (94); the owner dropped that rule for the redraw and its test is removed. Mean RGB distance from the
+  floor now: Sunken 205 189 250 134 183, Crypt 165 176 160 94 176, Caverns 278 276 309 215 234, Forge 226 107 253 128
+  178, Abyss 156 204 178 146 193, Hell 203 216 180 148 190 (chaser, shooter, swarmer, tank, summoner).
 - [x] Hitboxes and the sprite size rules unchanged (30 px body cap, sprite at most hitbox + 8 wide and + 16 tall);
   `SPRITE_SIZE`, `CREATURE_ANIM` and `src/enemies.config.js` have no diff.
 - [x] A test fails if two themes share an enemy grid: every frame of every type differs between every pair of the seven
-  themes in at least 30% of its pixels (least found: 48%) and is never a renaming of the other's characters (a palette
+  themes in at least 30% of its pixels and is never a renaming of the other's characters (a palette
   swap). Checked by copying the Crypt ghoul into Hell: the test fails.
 - [x] Sheet pins moved on purpose: before each re-pin a rect-by-rect diff against the T5 sheets showed only
   `chaser:*`, `shooter:*`, `swarmer:*`, `tank:*` and `summoner:*` rectangles changed (24 keys each for the three with a
-  tell, 16 for chaser and swarmer), nothing outside any rectangle. Keep `bd7e1c43...` unchanged; Sunken `2dc12804...`
-  (was `9b403d24...`), Crypt `c75e1e40...` (was `b5db2c88...`), Caverns `1f3fc721...` (was `e423cb52...`), Forge
-  `7f8d10f3...` (was `c03bf18a...`), Abyss `a37f5e31...` (was `288245b7...`), Hell `180fb5ab...` (was `748e5d90...`).
+  tell, 16 for chaser and swarmer), nothing outside any rectangle; the same check ran before every redraw re-pin.
+  Keep `bd7e1c43...` unchanged; after the redraw Sunken `c8db4296...` (T5 `9b403d24...`), Crypt `92584aea...` (T5
+  `b5db2c88...`), Caverns `7dba76aa...` (T5 `e423cb52...`), Forge `f5c4d2fb...` (T5 `c03bf18a...`), Abyss
+  `eb5af594...` (T5 `288245b7...`), Hell `d2c8758b...` (T5 `748e5d90...`).
 - [x] `src/floorgen.js`, `src/floorgen.config.js`, `tests/floorgen.test.mjs`, `src/audio.js` and `tests/audio.test.mjs`
-  have no diff; no RNG call order changed; the music pins hold. `npm test` green after every commit (411 pass, 1 old
-  skip). Chromium walk of floors 1 to 8 with all five types spawned on each (served through `scripts/harness-lib.mjs`):
+  have no diff; no RNG call order changed; the music pins hold. `npm test` green after every commit (410 pass, 1 old
+  skip, after the contrast-bar test was removed). Chromium walk of floors 1 to 8 with all five types spawned on each (served through `scripts/harness-lib.mjs`):
   no console errors, each floor shows its own set, Hell on 7 and 8.
 - [ ] `needs human`: each floor's enemies look like they belong there and are told apart at a glance
   (`?play&seed=1&theme=<id>`; `node scripts/art-preview.mjs <dir>` writes every sheet).
 
-**Redraw in progress (owner, 2026-12-05):** the first pass did not look good enough; every floor's set is being
+**Redraw (owner, 2026-12-05; done 2026-12-15):** the first pass did not look good enough; every floor's set is being
 redrawn by hand to a professional pixel-art standard, floor by floor, each signed off by the owner before the next.
 The owner dropped the rule that every enemy clear the Keep's contrast bar (its test is removed; the older
 distinct-hue and readability test stays). Floor 2 (Sunken Halls: fish-man, jellyfish, piranha, great crab, drowned
@@ -996,7 +998,11 @@ priest) is redrawn and signed off (the fish-man made angrier at the owner's ask)
 skull, plague bat, death knight, necromancer) is redrawn and signed off; floor 4 (Fungal Caverns: sporeling, spore
 puffball, glow moth, rhinoceros beetle, myconid shaman) is redrawn and signed off; floor 5 (Ember Forge: salamander in
 profile, magma orb, spark-fly, iron golem, forge cultist) is redrawn and signed off; floor 6 (The Abyss: void lurker,
-watcher, eye-bat, hollow colossus; the lantern wraith kept) is redrawn and signed off; floor 7 (Hell: brimstone toad, damned soul, hell-fly, demon brute, demon priest) is redrawn and awaits sign-off.
+watcher, eye-bat, hollow colossus; the lantern wraith kept) is redrawn and signed off; floor 7 (Hell: brimstone toad, damned soul, hell-fly, demon brute, demon priest) is redrawn and signed off.
+Rejected on the way, at the owner's word: a horned devil for the Hell chaser; for the Abyss chaser a void hound
+(head-on and in profile, twice) and a three-eyed void spawn. What worked at 14x16: front-facing chibi bodies with an
+ink brow slanted down to the middle, eyes in sockets and a snarl drawn as an ink lip over a row of fangs; side views
+only where the outline is long and low (the salamander), never a four-legged animal (it reads as a box with legs).
 Then (2026-12-06) the owner tried the Keep at 1x native (no 2x scaling; branch `claude/keep-1x`, behind `?hires`,
 player and five enemies drawn, not merged) and chose to generate the art with PixelLab instead:
 `art-prompts/PIXELLAB_PROMPTS.md` lists every asset with size, frames, palette and a prompt. Importing PNGs
@@ -1021,12 +1027,13 @@ the tell drops the head 3 rows and 1 px forward into the shoulders (`head`, `che
 Shooters use the Keep's layer pattern (`body`, `flare`, `tent0-2`), summoners `top`, `staff`, `staffUp`, `staffUp2`,
 `spark` with the staff at x 11. **Tests** (`tests/art.test.mjs`): "T6: every theme but the Keep draws its own five
 enemies ...", "T6: no two themes share an enemy grid ...", "T6: a type reads as itself on every floor ...", "T6
-readability: every enemy on every floor stands off its floor ..."; the six sheet pins above carry a T6 note.
+readability ..." was removed in the redraw (the owner dropped the bar); the six sheet pins above carry a T6 note.
 **For T7:** the boss is still `CREATURES.boss` on every sheet (with the gothic decals); a per-theme boss can follow the
 same lookup (`ENEMY_DESIGNS[theme].boss`), but its size breaks the shared layout (the arena boss is about 60 to 80 px),
 so it needs its own atlas keys. Known: the Caverns ink is near the floor colour, so outlines barely show there (palette,
-as before); the Abyss hound is lower than the others (13 rows); the Forge golem's head is dark iron; the Hell fly's
-eyes are red (2 px); judge in play.
+as before); the Hell toad is 13 rows tall (it hops), the Crypt tank and the Forge shooter sit closest to their floor
+colour (94 and 107); judge in play. The design sources were compiled by a scratch script and are not in the repo:
+edit `src/art/enemies.js` directly (literal grids, one block per theme).
 
 ### T7. A boss per floor: arena fights
 Status: planned (after T6; owner 2026-12-04)
