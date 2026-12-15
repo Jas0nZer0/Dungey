@@ -994,7 +994,8 @@ The owner dropped the rule that every enemy clear the Keep's contrast bar (its t
 distinct-hue and readability test stays). Floor 2 (Sunken Halls: fish-man, jellyfish, piranha, great crab, drowned
 priest) is redrawn and signed off (the fish-man made angrier at the owner's ask); floor 3 (Crypt: ghoul, floating
 skull, plague bat, death knight, necromancer) is redrawn and signed off; floor 4 (Fungal Caverns: sporeling, spore
-puffball, glow moth, horned beetle, myconid shaman) is redrawn and awaits sign-off; floors 5 to 7 are still the first pass.
+puffball, glow moth, rhinoceros beetle, myconid shaman) is redrawn and signed off; floor 5 (Ember Forge: salamander,
+magma orb, spark-fly, iron golem, forge cultist) is redrawn and awaits sign-off; floors 6 and 7 are still the first pass.
 Then (2026-12-06) the owner tried the Keep at 1x native (no 2x scaling; branch `claude/keep-1x`, behind `?hires`,
 player and five enemies drawn, not merged) and chose to generate the art with PixelLab instead:
 `art-prompts/PIXELLAB_PROMPTS.md` lists every asset with size, frames, palette and a prompt. Importing PNGs
