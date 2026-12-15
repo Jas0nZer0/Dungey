@@ -342,7 +342,7 @@ function drawLairTrail(x0, y0, x1, y1) {
 // The room's own palette. When the doors drop, a wave runs out across the lair from where the player came in: behind its bright front
 // the room is darker and washed in the theme's accent colour, with a vignette closing in on the walls. It stays while the boss lives
 // and lets go (fades) after it dies.
-const MOOD_COLOR = '150,130,165';
+const MOOD_COLOR = '208,192,218'; // what the room is multiplied by once the wave has passed: a mild dusk, not a blackout
 function drawLairMood() {
   const fx = game.lairFx;
   if (!fx) return;
@@ -358,6 +358,17 @@ function drawLairMood() {
   if (out <= 0) return;
   const c = lairColor();
   const rgb = `${c[0]},${c[1]},${c[2]}`;
+  if (fx.endT === null && age < 1.2) { // entering: the whole view flashes the lair's colour and throbs once more as it fades
+    const flash = Math.exp(-age * 5) + 0.45 * Math.exp(-(((age - 0.55) / 0.16) ** 2));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const fg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.15, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.62);
+    fg.addColorStop(0, `rgba(${rgb},${(0.3 * flash).toFixed(3)})`);
+    fg.addColorStop(1, `rgba(${rgb},${(0.75 * flash).toFixed(3)})`);
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.restore();
+  }
   const ox = fx.ox - camera.x;
   const oy = fx.oy - camera.y;
   const far = Math.hypot(Math.max(Math.abs(ox - sx), Math.abs(ox - sx - w)), Math.max(Math.abs(oy - sy), Math.abs(oy - sy - h))) + 60;
@@ -372,7 +383,7 @@ function drawLairMood() {
   ctx.beginPath(); ctx.arc(ox, oy, rw, 0, Math.PI * 2); ctx.fill();
   const vg = ctx.createRadialGradient(sx + w / 2, sy + h / 2, Math.min(w, h) * 0.25, sx + w / 2, sy + h / 2, Math.max(w, h) * 0.62);
   vg.addColorStop(0, 'rgba(255,255,255,1)');
-  vg.addColorStop(1, 'rgba(70,56,84,1)');
+  vg.addColorStop(1, 'rgba(156,134,168,1)');
   ctx.globalAlpha = out * wipe;
   ctx.fillStyle = vg; // the vignette (multiply: white leaves the middle alone)
   ctx.fillRect(sx, sy, w, h);
@@ -385,8 +396,8 @@ function drawLairMood() {
   ctx.beginPath(); ctx.arc(ox, oy, rw, 0, Math.PI * 2); ctx.fill();
   if (wipe < 1) { // the front of the wave
     const f = 1 - wipe;
-    ctx.strokeStyle = `rgba(${rgb},${(0.9 * f).toFixed(3)})`;
-    ctx.lineWidth = 10 * f + 2;
+    ctx.strokeStyle = `rgba(${rgb},${Math.min(1, 1.3 * f).toFixed(3)})`;
+    ctx.lineWidth = 16 * f + 3;
     ctx.beginPath(); ctx.arc(ox, oy, rw, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = `rgba(255,255,255,${(0.8 * f).toFixed(3)})`;
     ctx.lineWidth = 2;

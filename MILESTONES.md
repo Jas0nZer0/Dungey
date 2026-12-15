@@ -1178,6 +1178,10 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   edge glow, and the gates' glow (`lairColor()` in `render.js`). The pulse is now a slow double heartbeat (`heartbeat`): the room throbs, and each beat
   travels out along the halls from it (delay 0.035 s per step). Hall light peak raised to 0.34 to carry the darker colour. On the cool grey Keep floor
   the additive red leans crimson-violet; judge it on the other floors as they get their bosses.
+- T7.5 follow-up 5 (owner, 2026-12-15: a red flash on entering, and the room was too dark during the fight): when the doors drop the whole view
+  flashes the lair colour (a vignette-shaped additive flash: strongest at the edges, `exp(-5 t)` plus a second throb at 0.55 s, gone by 1.2 s) and
+  the wave front is brighter and thicker. The room's multiply colour went from `150,130,165` to `208,192,218` and its vignette edge from `70,56,84` to
+  `156,134,168`, so it settles into a mild, red-tinted dusk instead of near darkness.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
