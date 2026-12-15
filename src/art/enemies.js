@@ -961,7 +961,7 @@ const abyss = {
   },
 };
 
-// Hell: a horned devil, a damned soul, a hell-fly, a demon brute and a demon priest.
+// Hell: a brimstone toad, a damned soul, a hell-fly, a demon brute and a demon priest.
 const hell = {
   // Chaser: a brimstone toad. Bulging red eyes with slit pupils, a huge maw of fangs, a pale belly, dark spots on gold hide and splayed legs that crouch and spring.
   chaser: {
