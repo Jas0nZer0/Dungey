@@ -1168,6 +1168,11 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   an indication"): the hall light is now faint (peak 0.24, was 0.5), has no baseline (`k^1.35`, so it is gone far from the lair and
   climbs toward it) and its pulse runs outward from the room (phase `d * 0.3 - wave`), so it seems to spill out of the lair along the
   halls; range `LAIR.trail` 200 steps. Everything else as in the entry above.
+- T7.5 follow-up 3 (owner, 2026-12-15: "the boss room should be the source of the glow, currently when you approach the room does not glow
+  but the outside does"): the lair floor was excluded from the light. Now the lair glows evenly and steadily (1.35 x the hall peak, with a slight
+  breath) and is the source: the falloff down the halls is measured from the room's edge (`(w + h) / 4` steps from its centre), so the light is
+  at full strength in the doorway and fades along the corridors, and the rock around the room picks it up. It gives way to the room's own
+  look when the doors drop.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

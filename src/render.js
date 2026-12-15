@@ -268,10 +268,11 @@ function drawLair() {
 }
 
 // The way to the boss: a faint light in the theme's accent colour that seems to spill out of the lair along the halls, brightest next to it
-// and gone far away (a hint of which way to go, not a wash), with its pulse running outward from the room.
+// and gone far away (a hint of which way to go, not a wash), with its pulse running outward from the room. The room itself glows.
 // The light is one pixel per tile in a small canvas that is stretched over the view with smoothing on, so it flows softly along the
-// halls and bleeds a little into the rock beside them instead of lighting square tiles. Corridors are brighter than rooms. It stops at
-// the lair's doorways (the room has its own look, drawLairMood) and ends when the boss dies. Rebuilt every frame from the steps map
+// halls and bleeds a little into the rock beside them instead of lighting square tiles. Corridors are brighter than rooms. The lair is the
+// source: its floor glows evenly and the light spills out through its doorways. It gives way to the room's own look (drawLairMood) when the
+// doors drop, and ends when the boss dies. Rebuilt every frame from the steps map
 // (about 10 000 pixels), because the pulse moves.
 let glowCv = null;
 let glowImg = null;
@@ -288,6 +289,7 @@ function drawLairTrail(x0, y0, x1, y1) {
   const L = game.layout.lair;
   const c = paletteOf(themeNow).accent;
   const wave = T * 2.2;
+  const edge = L ? (L.w + L.h) / 4 : 0; // about how far the room's edge is from its centre, in steps
   const data = glowImg.data;
   const gx0 = Math.max(0, x0 - 2);
   const gx1 = Math.min(mapWidth - 1, x1 + 2);
@@ -295,12 +297,14 @@ function drawLairTrail(x0, y0, x1, y1) {
   const gy1 = Math.min(mapHeight - 1, y1 + 2);
   const light = (i, x, y, k0) => { // 0..1 light of the open tile i
     const d = steps[i];
-    if (d < 0 || d > LAIR.trail) return 0;
-    if (L && x >= L.x - 1 && x <= L.x + L.w && y >= L.y - 1 && y <= L.y + L.h) return 0; // the room (and its doorway ring) is not part of the trail
-    const k = 1 - d / LAIR.trail;
+    if (d < 0) return 0;
+    if (L && x >= L.x - 1 && x <= L.x + L.w && y >= L.y - 1 && y <= L.y + L.h) return k0 * 1.35 * (0.9 + 0.1 * Math.sin(T * 1.6)); // the room is the source: it glows, evenly and steadily
+    const e = Math.max(0, d - edge); // measured from the room's edge, so the light is at full strength in the doorway and fades down the halls
+    if (e > LAIR.trail) return 0;
+    const k = 1 - e / LAIR.trail;
     // brightest at the lair and gone far from it; the pulse runs outward from the room (the phase grows with the distance), so the light
     // seems to spill out of it
-    return k0 * k ** 1.35 * (cor?.[i] ? 1.3 : 1) * (0.7 + 0.3 * Math.sin(d * 0.3 - wave));
+    return k0 * k ** 1.35 * (cor?.[i] ? 1.3 : 1) * (0.7 + 0.3 * Math.sin(e * 0.3 - wave));
   };
   for (let y = gy0; y <= gy1; y++) {
     for (let x = gx0; x <= gx1; x++) {
