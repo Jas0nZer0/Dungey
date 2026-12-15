@@ -1,12 +1,12 @@
 // M5: the stairs arrow. Run: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE, STEP, VIEW_W, VIEW_H, BOSS_SPAWN_TIME } from '../src/config.js';
+import { TILE, STEP, VIEW_W, VIEW_H } from '../src/config.js';
 import { stairsArrow, ARROW } from '../src/arrow.js';
 import { createRng } from '../src/rng.js';
 import { player } from '../src/entities.js';
 import { camera } from '../src/camera.js';
-import { game, resetGame, updateGame, unlockExit, descend } from '../src/game.js';
+import { game, resetGame, updateGame, unlockExit, descend, spawnBoss } from '../src/game.js';
 
 const view = { w: VIEW_W, h: VIEW_H };
 
@@ -66,7 +66,7 @@ test('in a run: hidden until the boss dies (not at its spawn), hidden again on t
   assert.equal(arrow(), null);
   updateGame(STEP);
   assert.equal(arrow(), null, 'locked');
-  game.floorTime = BOSS_SPAWN_TIME;
+  spawnBoss(player.x + 200, player.y);
   updateGame(STEP);
   assert.ok(game.boss);
   assert.equal(arrow(), null, 'the boss spawning does not show the arrow');

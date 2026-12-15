@@ -25,7 +25,7 @@ const { mouse } = await import('../src/input.js');
 const { ENEMIES, BOSS } = await import('../src/enemies.config.js');
 const { WEAPONS } = await import('../src/weapons.config.js');
 const { UPGRADES } = await import('../src/upgrades.config.js');
-const { TILE, STEP, PLAYER_SIZE, BOSS_SPAWN_TIME } = await import('../src/config.js');
+const { TILE, STEP, PLAYER_SIZE } = await import('../src/config.js');
 setCanvasFactory(fake.offscreen);
 
 // ---------- palette and data ----------
@@ -803,7 +803,7 @@ test('a rendered frame draws every entity as a sprite and no flat rectangle sits
   game.iframes = 0;
   const types = ['chaser', 'shooter', 'swarmer', 'tank', 'summoner'];
   const placed = types.map((t, i) => spawnEnemy(player.x + 70 + i * 36, player.y + (i % 2 ? 50 : -50), t));
-  game.floorTime = BOSS_SPAWN_TIME;
+  spawnBoss(player.x - 120, player.y + 40);
   updateGame(STEP / 1000);
   game.boss.x = player.x - 120;
   game.boss.y = player.y + 40;

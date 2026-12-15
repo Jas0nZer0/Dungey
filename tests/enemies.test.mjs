@@ -1,14 +1,14 @@
 // M5: enemy roster and boss. Run: node --test tests/
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE, STEP, PLAYER_SPEED, PLAYER_HP, BOSS_SPAWN_TIME, BULLET_DAMAGE } from '../src/config.js';
+import { TILE, STEP, PLAYER_SPEED, PLAYER_HP, BULLET_DAMAGE } from '../src/config.js';
 import { DIFFICULTY } from '../src/difficulty.config.js';
 import { directorAt } from '../src/director.js';
 import {
   ENEMIES, BOSS, SPAWN_TABLE, MAX_WALK_SPEED,
 } from '../src/enemies.config.js';
 import { createRng } from '../src/rng.js';
-import { loadTiles } from '../src/map.js';
+import { loadTiles, isFloor, mapWidth, mapHeight } from '../src/map.js';
 import { player } from '../src/entities.js';
 import {
   game, resetGame, spawnEnemy, spawnBoss, updateGame, enemyStats, descend,
@@ -427,52 +427,84 @@ test('boss attacks all show a tell first: every attack has a nonzero windup', ()
 
 // ---------- stairs unlock ----------
 
-test('the boss spawns after 2:00 on the floor, and only its death unlocks the stairs', () => {
+// Walk the player to the middle of the floor's boss room and run until the fade has swapped in the arena.
+function enterLair() {
+  const bt = game.layout.boss;
+  player.x = (bt.tx + 0.5) * TILE;
+  player.y = (bt.ty + 0.5) * TILE;
+  run(secs(0.1));
+  run(secs(2.3));
+}
+
+test('T7: no timer spawns a boss; entering its lair fades into the arena, shuts the door and wakes it', () => {
   resetGame({ seed: 13 });
   game.spawnCd = 1e9;
   game.fireCd = 1e9;
   game.iframes = 1e9;
-  assert.equal(game.boss, null, 'no boss at the start of a floor');
+  const floorLayout = game.layout;
+  game.floorTime = 5000;
   run(secs(2));
-  assert.equal(game.boss, null);
-  game.floorTime = BOSS_SPAWN_TIME - 0.05;
-  run(5);
+  assert.equal(game.boss, null, 'no boss however long the floor runs');
+  assert.equal(game.arena, null);
+  const bt = game.layout.boss;
+  player.x = (bt.tx + 0.5) * TILE;
+  player.y = (bt.ty + 0.5) * TILE;
+  run(2);
+  assert.ok(game.transition && game.transition.kind === 'arena', 'the fade starts');
+  run(secs(2.3));
+  assert.equal(game.transition, null);
+  assert.ok(game.arena && !game.arena.open, 'the door is shut');
+  assert.equal(mapWidth, 30);
+  assert.equal(mapHeight, 17);
+  assert.ok(!isFloor(game.arena.door.tx, game.arena.door.ty), 'the door tile is a wall');
   const b = game.boss;
-  assert.ok(b && game.enemies.includes(b), 'the boss appears at 2:00');
-  assert.equal(b.state, 'wake', 'it spawns awake');
-  assert.equal(game.exitUnlocked, false);
-  game.floorTime += 500;
-  run(secs(1));
-  assert.equal(game.exitUnlocked, false, 'time alone never unlocks the stairs');
-  assert.equal(game.boss, b, 'and the boss does not respawn');
+  assert.ok(b && game.enemies.includes(b), 'the boss is in the arena');
+  assert.equal(b.state, 'wake', 'it wakes with a roar');
+  assert.ok(isFloor(Math.floor(b.x / TILE), Math.floor(b.y / TILE)));
+  const spawns = game.enemies.length;
+  game.spawnCd = 0;
+  game.time += 120;
+  run(secs(3));
+  assert.ok(game.enemies.every((e) => e === b || e.owner), 'regular spawns are paused in the arena');
+  assert.ok(game.enemies.length >= spawns);
   b.hp = 0;
-  run(1);
+  run(2);
+  assert.equal(game.boss, null);
   assert.equal(game.exitUnlocked, 'boss');
-  assert.equal(game.boss, null);
-  assert.ok(game.bossDefeated);
-  assert.ok(!game.enemies.includes(b));
-  assert.ok(game.kills >= 1 && game.score > 0);
+  assert.ok(game.arena.open && isFloor(game.arena.door.tx, game.arena.door.ty), 'the door opens');
+  game.pick = null;
+  game.pickQueue.length = 0;
+  player.x = (game.arena.door.tx + 0.5) * TILE;
+  player.y = (game.arena.door.ty + 0.5) * TILE;
+  run(2);
+  assert.ok(game.transition && game.transition.kind === 'leave');
+  run(secs(2.3));
+  assert.equal(game.arena, null);
+  assert.equal(game.layout, floorLayout, 'back on the same floor');
+  assert.equal(mapWidth, 120);
+  assert.ok(game.bossDefeated && !game.boss);
+  assert.equal(game.exitUnlocked, 'boss', 'the stairs stay open');
   run(secs(2));
-  assert.equal(game.boss, null, 'a dead boss stays dead on this floor');
-  // The next floor starts with no boss and locked stairs.
+  assert.equal(game.arena, null, 'the lair does not fire twice');
   descend();
-  assert.equal(game.exitUnlocked, false);
-  assert.equal(game.boss, null);
-  assert.ok(!game.bossDefeated);
+  assert.ok(!game.bossDefeated && game.arena === null);
 });
 
-test('the boss also spawns in overtime, and killing it still opens the stairs', () => {
+test('T7: the arena fight also starts in overtime, and the player dying in it ends the run', () => {
   resetGame({ seed: 14 });
   game.spawnCd = 1e9;
   game.fireCd = 1e9;
-  game.iframes = 1e9;
   game.time = DIFFICULTY.softCap + 120;
-  game.floorTime = BOSS_SPAWN_TIME;
-  run(2);
-  assert.ok(game.boss);
-  game.boss.hp = 0;
-  run(1);
-  assert.equal(game.exitUnlocked, 'boss');
+  game.rules = { ...game.rules, overtime: true };
+  enterLair();
+  assert.ok(game.arena && game.boss);
+  game.iframes = 0;
+  game.grace = 0;
+  game.hp = 1;
+  game.boss.x = player.x;
+  game.boss.y = player.y;
+  run(3);
+  assert.equal(game.state, 'dead');
 });
 
 test('the auto-firing standard weapon kills the boss, which then opens the stairs', () => {

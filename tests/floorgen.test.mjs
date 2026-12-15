@@ -2,7 +2,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  TILE, STEP, FLOOR_W, FLOOR_H, ENEMY_SIZE, PLAYER_SIZE, PLAYER_HP, PLAYER_SPEED, BOSS_SPAWN_TIME,
+  TILE, STEP, FLOOR_W, FLOOR_H, ENEMY_SIZE, PLAYER_SIZE, PLAYER_HP, PLAYER_SPEED,
   SPAWN_MIN_DIST, SPAWN_MAX_DIST,
 } from '../src/config.js';
 import { DIFFICULTY } from '../src/difficulty.config.js';
@@ -198,7 +198,7 @@ test('floor transition keeps clock, score, kills, HP and the director offset; re
   assert.equal(game.timeOffset, 30);
   assert.equal(game.iframes, 0.4);
   assert.equal(game.state, 'playing');
-  // The old floor's enemies are gone; the new floor starts empty; its boss arrives after BOSS_SPAWN_TIME.
+  // The old floor's enemies are gone; the new floor starts empty; its boss waits in its lair.
   assert.equal(game.enemies.length, 0);
   assert.equal(game.projectiles.length, 0);
   assert.notEqual(map.map((r) => r.join('')).join('\n'), before);
@@ -276,24 +276,18 @@ test('every floor hides a boss away from the spawn, in a connected room, and the
   assert.deepEqual(generateFloor(7).boss, generateFloor(7).boss);
 });
 
-test('the boss appears awake at its tile after BOSS_SPAWN_TIME, and never in the arena', () => {
+test('the boss never spawns on a floor, and the hand-built arena has no lair', () => {
   for (const seed of [1, 2, 3, 4, 5]) {
     resetGame({ seed });
     game.spawnCd = 1e9;
     game.iframes = 1e9;
-    assert.equal(game.boss, null, 'no boss when the floor starts');
-    game.floorTime = BOSS_SPAWN_TIME - 0.5;
-    for (let i = 0; i < 20; i++) updateGame(STEP);
-    assert.equal(game.boss, null, 'not yet');
-    for (let i = 0; i < 40; i++) updateGame(STEP);
-    const b = game.boss;
-    assert.ok(b && b.state === 'wake');
-    assert.equal(Math.floor(b.x / TILE), game.layout.boss.tx);
-    assert.equal(Math.floor(b.y / TILE), game.layout.boss.ty);
-    assert.ok(!overlapsWall(b));
+    game.floorTime = 5000;
+    for (let i = 0; i < 60; i++) updateGame(STEP);
+    assert.equal(game.boss, null, 'no timer spawn');
+    assert.ok(game.layout.boss && !overlapsWall({ x: (game.layout.boss.tx + 0.5) * TILE, y: (game.layout.boss.ty + 0.5) * TILE, w: 30, h: 30 }), 'the lair tile is open floor');
   }
   resetGame({ arena: true });
-  game.floorTime = BOSS_SPAWN_TIME + 10;
+  game.floorTime = 5000;
   updateGame(STEP);
   assert.equal(game.boss, null, 'the arena has no boss');
   assert.equal(game.enemies.length, 0);
@@ -323,9 +317,8 @@ test('the stairs stay locked with no boss kill, however long the floor runs, and
   game.floorTime = 0;
   updateGame(STEP);
   assert.equal(game.floor, 1, 'locked stairs must not descend');
-  assert.equal(bossTimeLeft(), BOSS_SPAWN_TIME - STEP > 0 ? bossTimeLeft() : 0);
-  assert.ok(bossTimeLeft() > BOSS_SPAWN_TIME - 1);
-  game.floorTime = BOSS_SPAWN_TIME + 5;
+  assert.equal(bossTimeLeft(), 0, 'there is no boss timer');
+  game.floorTime = 125;
   game.hp = 99;
   updateGame(STEP);
   assert.equal(game.floor, 1, 'the floor timer alone never opens the stairs');

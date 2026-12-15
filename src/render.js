@@ -9,7 +9,7 @@ import { player } from './entities.js';
 import { camera } from './camera.js';
 import { fitCanvas, mapToGame } from './viewport.js';
 import { mouse } from './input.js';
-import { game, runSummary, clockTime, bossTimeLeft, fadeLevel, timeLeft } from './game.js';
+import { game, runSummary, clockTime, fadeLevel, timeLeft } from './game.js';
 import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { ENEMIES, BOSS } from './enemies.config.js';
@@ -720,12 +720,11 @@ function drawHud(colors) {
     txt(`Floor ${game.floor}`, ex - 16, 22);
     blit('icon:stairs:2', ex - 16 - measureText(`Floor ${game.floor}`, 2) - 6 - 16, 8);
   }
-  // Hidden when the run timer ends before the boss would appear (short runs before P4's lairs).
-  const bossTooLate = !game.rules.overtime && !game.boss && !game.bossDefeated && bossTimeLeft() >= timeLeft();
-  if (game.layout.exit && !bossTooLate) {
+  if (game.layout.exit || game.arena) {
     let line = 'Boss slain: stairs open';
-    if (!game.exitUnlocked) line = game.boss ? 'Kill the boss to unlock the stairs' : `The boss appears in ${clock(Math.ceil(bossTimeLeft()))}`;
-    fill(game.exitUnlocked ? '#8fe3ff' : text);
+    if (game.arena) line = game.arena.open ? 'Boss slain: leave by the door' : 'Slay the boss: the door is shut';
+    else if (!game.exitUnlocked) line = 'Find the boss in its lair';
+    fill(game.exitUnlocked || game.arena?.open ? '#8fe3ff' : text);
     txt(line, VIEW_W - 12, 46);
     fill(text);
   }
@@ -797,7 +796,7 @@ function drawFade() {
   TXT.align = 'center';
   TXT.size = TEXT.title;
   TXT.color = '#ffffff';
-  txt(`FLOOR ${game.transition.to}`, VIEW_W / 2, VIEW_H / 2 - 20);
+  txt(game.transition.kind === 'descend' ? `FLOOR ${game.transition.to}` : game.transition.kind === 'arena' ? 'BOSS' : '', VIEW_W / 2, VIEW_H / 2 - 20);
   TXT.size = TEXT.body;
   TXT.align = 'left';
   ctx.globalAlpha = 1;

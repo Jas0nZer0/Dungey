@@ -2,7 +2,7 @@
 // No DOM access, so tests can run it in Node.
 import {
   TILE, ENEMY_FLASH, ENEMY_KNOCKBACK, BULLET_DAMAGE, BULLET_RADIUS,
-  SPAWN_MIN_DIST, SPAWN_MAX_DIST, BOSS_SPAWN_TIME, TRANSITION, ARRIVAL_GRACE,
+  SPAWN_MIN_DIST, SPAWN_MAX_DIST, TRANSITION, ARRIVAL_GRACE,
 } from './config.js';
 import { XP, PICK, SHIELD_IFRAMES } from './build.config.js';
 import {
@@ -16,7 +16,9 @@ import { SPAWN_TABLE, ENEMIES, STUCK } from './enemies.config.js';
 import {
   makeEnemy, makeBoss, thinkEnemy, resetEnemySerial,
 } from './enemies.js';
-import { isFloor, mapWidth, mapHeight, loadTiles, loadArena, ARENA_SPAWN } from './map.js';
+import { isFloor, mapWidth, mapHeight, map, loadTiles, loadArena, ARENA_SPAWN } from './map.js';
+import { buildArena } from './bossarena.js';
+import { ARENA } from './bossarena.config.js';
 import { generateFloor } from './floorgen.js';
 import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
@@ -54,7 +56,7 @@ export const game = {
   weaponCd: {}, // weapon id -> seconds until it fires again
   spawnCd: 1,
   overtimeStarted: false, // the 'overtime' event has fired this run
-  transition: null, // a floor change in progress: { phase: 'out' | 'hold' | 'in', t, from, to } or null
+  transition: null, // a floor change in progress: { kind: 'descend' | 'arena' | 'leave', phase: 'out' | 'hold' | 'in', t, from, to } or null
   grace: 0, // seconds of arrival grace left (no spawns, no enemy attacks landing)
   projectiles: [], // { x, y, vx, vy, life, damage, pierce, r, color, hit }
   orbs: [], // xp orbs on the floor: { x, y, xp, t } (t = seconds left)
@@ -69,7 +71,8 @@ export const game = {
   enemies: [], // { type, x, y, w, h, vx, vy, hp, maxHp, speed, flash, state, tell, ... } (see src/enemies.js)
   enemyProjectiles: [], // { x, y, vx, vy, life, damage, r } bolts fired by shooters and the boss
   effects: [], // short visual events { kind, x, y, r, t, max }, for the renderer only
-  boss: null, // the floor's living boss, or null (none in the arena, or already dead)
+  boss: null, // the living boss, or null (not in its arena, or already dead)
+  arena: null, // the boss arena while the fight runs: { door, open, saved: { layout, rows, tx, ty } } or null
   bossDefeated: false, // true once this floor's boss has died
   stuckLog: [], // the last rescues of stuck enemies: { floor, seed, type, tx, ty, time } (see STUCK)
   stuckCount: 0, // rescues so far this run
@@ -105,6 +108,7 @@ function placePlayer(spawn) {
 // Only the map, enemies and projectiles change; the clock, score, kills and HP carry over.
 function loadFloor(n) {
   game.floor = n;
+  game.arena = null;
   game.layout = generateFloor(floorSeed(game.seed, n));
   loadTiles(game.layout.tiles);
   rebuildGrid();
@@ -135,10 +139,67 @@ export function unlockExit(why = 'boss') {
   game.exitUnlocked = why;
 }
 
-// Seconds until this floor's boss spawns (0 once it has appeared or died, and on floors with no boss).
+// Kept for old callers: there is no boss timer any more (T7), the boss waits in its lair.
 export function bossTimeLeft() {
-  if (!game.layout.boss || game.boss || game.bossDefeated) return 0;
-  return Math.max(0, BOSS_SPAWN_TIME - game.floorTime);
+  return 0;
+}
+
+// The boss room's trigger rectangle in tiles, or null on a floor with no lair (or a floor that is the hand-built arena).
+export function lairRect() {
+  const b = game.layout.boss;
+  const room = b && game.layout.rooms[b.room];
+  if (!room) return null;
+  const i = ARENA.triggerInset;
+  return { x0: room.x + i, y0: room.y + i, x1: room.x + room.w - 1 - i, y1: room.y + room.h - 1 - i };
+}
+
+function playerInLair() {
+  const r = lairRect();
+  if (!r) return false;
+  const tx = Math.floor(player.x / TILE);
+  const ty = Math.floor(player.y / TILE);
+  return tx >= r.x0 && tx <= r.x1 && ty >= r.y0 && ty <= r.y1;
+}
+
+// Swap the floor for the boss arena at full black: remember the floor to come back to, load the arena,
+// shut the door behind the player and put the sleeping boss up, awake with a roar.
+export function enterArena() {
+  const a = buildArena(floorSeed(game.seed, game.floor));
+  game.arena = {
+    door: a.door, open: false, built: a, saved: { layout: game.layout, rows: map.map((r) => r.join('')), tx: Math.floor(player.x / TILE), ty: Math.floor(player.y / TILE) },
+  };
+  loadTiles(a.rows);
+  rebuildGrid();
+  game.layout = {
+    arenaFight: true, spawn: a.spawn, exit: null, enemySpawns: [], rooms: [], boss: null, width: a.width, height: a.height,
+  };
+  placePlayer(a.spawn);
+  clearCombat();
+  syncView();
+  spawnBoss((a.boss.tx + 0.5) * TILE, (a.boss.ty + 0.5) * TILE);
+}
+
+// Swap the arena for the floor again at full black. The boss is dead (that is the only way out).
+export function leaveArena() {
+  const { saved } = game.arena;
+  game.arena = null;
+  game.layout = saved.layout;
+  loadTiles(saved.rows);
+  rebuildGrid();
+  placePlayer({ tx: saved.tx, ty: saved.ty });
+  clearCombat();
+  game.bossDefeated = true; // clearCombat resets it; this floor's boss stays dead
+  syncView();
+}
+
+// Open the arena's door (the boss died): the door tile becomes floor and the way back is marked.
+function openDoor() {
+  const a = game.arena;
+  if (!a || a.open) return;
+  a.open = true;
+  map[a.door.ty][a.door.tx] = '.';
+  game.mapVersion++;
+  emit('doorOpen', { x: (a.door.tx + 0.5) * TILE, y: (a.door.ty + 0.5) * TILE });
 }
 
 // Swap in the next floor at once (the map, spawn point and cleared field). The stairs do not call
@@ -152,7 +213,14 @@ export function descend() {
 // Start the floor change. Ignored while one is already running, so it cannot be repeated.
 export function beginDescend() {
   if (game.transition) return false;
-  game.transition = { phase: 'out', t: 0, from: game.floor, to: game.floor + 1 };
+  game.transition = { kind: 'descend', phase: 'out', t: 0, from: game.floor, to: game.floor + 1 };
+  return true;
+}
+
+// The same fade for the arena: 'arena' goes in, 'leave' comes out.
+export function beginArenaChange(kind) {
+  if (game.transition) return false;
+  game.transition = { kind, phase: 'out', t: 0, from: game.floor, to: game.floor };
   return true;
 }
 
@@ -177,12 +245,14 @@ function updateTransition(dt) {
     left -= step;
     if (tr.t < len) return;
     if (tr.phase === 'out') {
-      descend(); // full black: the style and the map change here
+      if (tr.kind === 'arena') enterArena(); // full black: the map changes here
+      else if (tr.kind === 'leave') leaveArena();
+      else descend(); // full black: the style and the map change here
       tr.phase = 'hold';
     } else if (tr.phase === 'hold') tr.phase = 'in';
     else {
       game.transition = null;
-      game.grace = ARRIVAL_GRACE;
+      game.grace = tr.kind === 'arena' ? 1 : ARRIVAL_GRACE;
       return;
     }
     tr.t = 0;
@@ -196,7 +266,7 @@ export function resetGame({ seed = randomSeed(), arena = false, rules = FULL } =
   resetEnemySerial();
   resetBuild(); // permadeath: nothing of the previous build, XP or pending picks survives
   Object.assign(game, {
-    overtimeStarted: false, transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
+    overtimeStarted: false, arena: null, transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
     rules, timeLimit: rules.timeLimit, endReason: null, embers: 0,
     seed: seed >>> 0, floor: 1, bladeAngle: 0, pick: null, shield: false, shieldT: 0, regenAcc: 0, healAcc: 0,
   });
@@ -492,6 +562,7 @@ function reapDead() {
       game.effects.push({ kind: 'bossdeath', x: e.x, y: e.y, r: 90, t: 0.6, max: 0.6 });
       emit('bossdeath', { x: e.x, y: e.y });
       if (!game.exitUnlocked) unlockExit('boss');
+      openDoor();
       game.pickQueue.push('boss'); // the boss reward: an upgrade choice
     }
   }
@@ -763,11 +834,15 @@ export function updateGame(dt) {
     game.overtimeStarted = true;
     emit('overtime');
   }
-  // The boss appears in its hiding room 2:00 after arriving. Killing it unlocks the stairs.
-  const bs = game.layout.boss;
-  if (bs && !game.boss && !game.bossDefeated && game.floorTime >= BOSS_SPAWN_TIME) {
-    spawnBoss((bs.tx + 0.5) * TILE, (bs.ty + 0.5) * TILE);
-    game.effects.push({ kind: 'bossspawn', x: (bs.tx + 0.5) * TILE, y: (bs.ty + 0.5) * TILE, r: 70, t: 0.8, max: 0.8 });
+  // The lair: walking into the boss room starts the fight (a fade, then the arena). Nothing spawns on a timer.
+  if (!game.arena && !game.bossDefeated && game.layout.boss && playerInLair()) {
+    beginArenaChange('arena');
+    return;
+  }
+  // In the arena the way out is the open door.
+  if (game.arena?.open && Math.floor(player.x / TILE) === game.arena.door.tx && Math.floor(player.y / TILE) === game.arena.door.ty) {
+    beginArenaChange('leave');
+    return;
   }
   const exit = game.layout.exit;
   if (exit && game.exitUnlocked && Math.floor(player.x / TILE) === exit.tx && Math.floor(player.y / TILE) === exit.ty) {
@@ -780,8 +855,8 @@ export function updateGame(dt) {
   reapDead();
   updateOrbs(dt);
   updateSustain(dt);
-  if (game.grace <= 0) game.spawnCd -= dt; // the spawn clock waits out the grace
-  if (game.grace <= 0 && game.spawnCd <= 0) {
+  if (game.grace <= 0 && !game.arena) game.spawnCd -= dt; // the spawn clock waits out the grace; it is off in the arena
+  if (game.grace <= 0 && !game.arena && game.spawnCd <= 0) {
     const dir = directorAt(directorTime());
     game.spawnCd += dir.spawnInterval;
     for (let i = 0; i < dir.spawnBatch && game.enemies.length < dir.cap; i++) trySpawn(dir.cap - game.enemies.length);

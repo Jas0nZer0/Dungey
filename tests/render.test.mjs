@@ -33,7 +33,7 @@ const R = await import('../src/render.js');
 const { render } = R;
 const { game, resetGame, spawnEnemy, spawnBoss, unlockExit, updateGame } = await import('../src/game.js');
 const { player } = await import('../src/entities.js');
-const { TILE, STEP, BOSS_SPAWN_TIME } = await import('../src/config.js');
+const { TILE, STEP } = await import('../src/config.js');
 
 const frame = () => { log.calls = {}; log.sets = {}; render(false); };
 
@@ -43,7 +43,7 @@ test('every enemy type, tell and the boss bar draw without error', () => {
   game.fireCd = 1e9;
   game.iframes = 1e9;
   for (const type of ['chaser', 'shooter', 'swarmer', 'tank', 'summoner']) spawnEnemy(player.x + 60, player.y + 20, type);
-  game.floorTime = BOSS_SPAWN_TIME;
+  spawnBoss(player.x + 120, player.y);
   updateGame(STEP / 1000);
   const boss = game.boss;
   boss.x = player.x + 120;
@@ -68,7 +68,7 @@ test('the stairs arrow glow is drawn only once the stairs are unlocked', () => {
   game.spawnCd = 1e9;
   game.fireCd = 1e9;
   frame();
-  game.floorTime = BOSS_SPAWN_TIME;
+  spawnBoss(player.x + 120, player.y);
   updateGame(STEP / 1000);
   frame();
   assert.ok(!(log.sets.shadowBlur > 0), 'the boss spawning does not show the glow');

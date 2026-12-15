@@ -1,7 +1,7 @@
 // M5: shared flow field, pathing around walls, and its cost. Run: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE, STEP, FLOOR_W, FLOOR_H, BOSS_SPAWN_TIME } from '../src/config.js';
+import { TILE, STEP, FLOOR_W, FLOOR_H } from '../src/config.js';
 import { ENEMIES, BOSS } from '../src/enemies.config.js';
 import { generateFloor } from '../src/floorgen.js';
 import { createRng } from '../src/rng.js';
@@ -10,7 +10,7 @@ import { overlapsWall } from '../src/collision.js';
 import { lineOfSight } from '../src/flowfield.js';
 import { player } from '../src/entities.js';
 import {
-  game, resetGame, spawnEnemy, updateGame, flow,
+  game, resetGame, spawnEnemy, spawnBoss, updateGame, flow,
 } from '../src/game.js';
 
 const SEEDS = 1000;
@@ -119,6 +119,7 @@ test(`${SEEDS} seeds: enemies at spawn points all reach a stationary player, non
   let rescues = 0;
   for (let seed = 0; seed < SEEDS; seed++) {
     resetGame({ seed });
+    game.bossDefeated = true; // a player standing in the boss room would start the arena fight
     const f = game.layout;
     game.spawnCd = 1e9;
     game.fireCd = 1e9; // the player must not kill the test subjects
@@ -183,9 +184,8 @@ test(`${SEEDS} seeds: the 30 px boss walks from its hiding room to a stationary 
     game.fireCd = 1e9;
     game.iframes = 1e9;
     const f = game.layout;
-    game.floorTime = BOSS_SPAWN_TIME;
-    updateGame(STEP / 1000); // the boss appears
-    const b = game.boss;
+    const bt = f.boss;
+    const b = spawnBoss((bt.tx + 0.5) * TILE, (bt.ty + 0.5) * TILE); // the boss walking a floor (it only fights in its arena in the game)
     b.state = 'walk';
     b.stateT = 1e9; // never attack: this measures walking only
     player.x = (f.spawn.tx + 0.5) * TILE;
@@ -276,6 +276,7 @@ test('ranged units do not shake on the spot at corners (line of sight flickering
   let moving = 0;
   for (let seed = 0; seed < 150; seed++) {
     resetGame({ seed });
+    game.bossDefeated = true; // standing in the boss room would start the arena fight
     const f = game.layout;
     game.spawnCd = 1e9;
     game.fireCd = 1e9;

@@ -1073,12 +1073,13 @@ Proposed (to confirm before the session starts):
 **Done-when.**
 Framework (T7.1)
 - [ ] Boss table in config (size, hitbox, HP formula, attacks, phase trigger) replaces `BOSS`; HP still grows with the director.
-- [ ] Arena map builder outside `floorgen.js`, deterministic; `floorgen.js`, its config, its test and the RNG order have no diff.
-- [ ] The boss sleeps in its room from floor generation (no 2:00 spawn); entry or damage starts the fight; entry and exit
-  use the floor-change fade at full black; doors lock until the boss or the player dies; death opens the door, unlocks
-  the stairs, queues the pick and gives embers.
-- [ ] Regular spawns pause in the arena; the clock runs; a boss attack may spawn minions.
-- [ ] HUD line no longer shows a countdown. The seeded simulation stays deterministic.
+- [x] Arena map builder outside `floorgen.js` (`src/bossarena.js`, `src/bossarena.config.js`), deterministic from the seed, 3 layouts; `floorgen.js`, its config, its test and the RNG order have no diff.
+- [x] No 2:00 spawn. The lair is the floor's boss room (`layout.boss`): walking into it starts the fade, the arena swaps in at
+  full black, the door is shut until the boss or the player dies; death opens the door, unlocks the stairs, queues the
+  pick and gives embers; walking out through the door fades back to the floor. (A drawn sleeping boss in the lair comes
+  with each boss's art; until then the lair has no marker.)
+- [x] Regular spawns pause in the arena; the clock runs. (A boss attack that spawns minions, especially at low health, is part of each boss's attack set.)
+- [x] HUD line no longer shows a countdown ("Find the boss in its lair" / "Slay the boss: the door is shut"). The seeded simulation stays deterministic (tests green).
 Per boss (T7.2 Keep warden, T7.3 Sunken sea hag, T7.4 Crypt lich, T7.5 Caverns mother cap, T7.6 Forge golem, T7.7 Abyss eye, T7.8 Hell demon lord)
 - [ ] Unique 84 to 96 px design for the theme (walk, tell, hurt), appended atlas keys on every sheet.
 - [ ] 3 to 4 themed attacks plus a phase change; every attack has a tell that precedes damage (tested).
