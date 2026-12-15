@@ -781,32 +781,34 @@ const forge = {
 
 // The Abyss: a void hound, an eyestalk watcher, an eye-bat, a hollow colossus and a lantern wraith.
 const abyss = {
-  // Chaser: a void hound in profile. Pricked ear, hackles along its back, a red eye under a heavy brow, a long snout with jaws open on fangs, a deep chest and tucked waist, a raised tail and a loping gait.
+  // Chaser: a void lurker. A domed head, a scowl over glowing eyes, a fringe of writhing tentacles where its mouth should be, a hunched dark body, clawed hands and stubby legs.
   chaser: {
     ramp: 'chaser',
     parts: {
       top: [
-        '..........o...',
-        '.........o4o..',
-        'o.......o443o.',
-        'o3o.o.oo44oe3o',
-        '.o3o4o4443333o',
-        '..o4444433oHwo',
-        '..o3333333oHHo',
-        '..o2333332owo.',
-        '..o2222222oo..',
-        '..o211oo221o..',
+        '....oooooo....',
+        '...o455544o...',
+        '..o45544443o..',
+        '.o4544444433o.',
+        '.o4444444333o.',
+        '.o4oo4443oo3o.',
+        '.o3eeo33oee2o.',
+        '..o33333322o..',
       ],
-      legs0: ['..o2o....o2o..', '..o2o.....o2o.', '.o2o......o2o.', 'oco........oco'],
-      legs1: ['..o2o...o2o...', '...o2o..o2o...', '...o2o..o2o...', '..oco..oco....'],
-      legs2: ['..o2o...o2o...', '..o2o....o2o..', '...o2o...o2o..', '...oco...oco..'],
+      chest: ['..o12222221o..', '..o11222211o..', '..o11111111o..', '...o111111o...', '....oooooo....'],
+      tentA: ['...43.44.43...', '...43.43.43...', '..43..43..43..', '..3....3....3.'],
+      tentB: ['...43.44.43...', '...34.34.34...', '....43.43.43..', '.....3..3...3.'],
+      armsA: ['o3o........o2o', 'o2o........o1o', 'yoy........yoy'],
+      armsB: ['.o3o......o2o.', '.o2o......o1o.', '.yoy......yoy.'],
+      legs0: ['...o1o..o1o...', '..o1o....o1o..', '..ooo....ooo..'],
+      legs1: ['....o1oo1o....', '....o1oo1o....', '...ooo..ooo...'],
     },
     anims: {
       walk: [
-        [['legs0', 0, 11], ['top', 0, 2]],
-        [['legs2', 0, 11], ['top', 0, 1]],
-        [['legs1', 0, 11], ['top', 0, 2]],
-        [['legs2', 0, 11], ['top', 0, 1]],
+        [['legs0', 0, 13], ['chest', 0, 8], ['tentA', 0, 8], ['top', 0, 1], ['armsA', 0, 8]],
+        [['legs1', 0, 13], ['chest', 0, 7], ['tentB', 0, 7], ['top', 0, 0], ['armsB', 0, 7]],
+        [['legs0', 0, 13], ['chest', 0, 8], ['tentA', 0, 8], ['top', 0, 1], ['armsA', 0, 8]],
+        [['legs1', 0, 13], ['chest', 0, 7], ['tentB', 0, 7], ['top', 0, 0], ['armsB', 0, 7]],
       ],
     },
   },

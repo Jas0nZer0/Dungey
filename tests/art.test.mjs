@@ -522,7 +522,7 @@ test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can pro
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
   assert.equal(sha('forge'), 'f5c4d2fbe7520e3786a25536357178994b6512e8'); // T6: own enemy designs (was c03bf18a...; only enemy rects changed)
-  assert.equal(sha('abyss'), 'b22240d71eba9b765ebbec1a0ffb4ae90d7ec569'); // T6: own enemy designs (was 288245b7...; only enemy rects changed)
+  assert.equal(sha('abyss'), 'eb5af594022d2e78eb541ab4d3813722c062f4a5'); // T6: own enemy designs (was 288245b7...; only enemy rects changed)
 });
 
 test('T4 theme data: forge and abyss draw their own tiles, props and music; since T5 no theme borrows', () => {
