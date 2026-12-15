@@ -182,14 +182,16 @@ let kindsFor = null;
 const propCells = [];
 
 function buildKinds() {
-  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#', mapWidth, mapHeight, game.layout.rooms, (x, y) => map[y]?.[x] === 'o', themeNow);
+  const lf = game.lairFx;
+  const open = lf && !lf.landed && lf.endT === null ? new Set(lf.doors.map(([x, y]) => x + y * mapWidth)) : null; // until the gates land the doorways still look open
+  return computeKinds((x, y) => (map[y]?.[x] ?? '#') === '#' && !(open && open.has(x + y * mapWidth)), mapWidth, mapHeight, game.layout.rooms, (x, y) => map[y]?.[x] === 'o', themeNow);
 }
 
 function drawMap() {
-  if (!kinds || kindsFor.version !== game.mapVersion || kindsFor.w !== mapWidth || kindsFor.h !== mapHeight || kindsFor.layout !== game.layout || kindsFor.theme !== themeNow) {
+  if (!kinds || kindsFor.version !== game.mapVersion || kindsFor.w !== mapWidth || kindsFor.h !== mapHeight || kindsFor.layout !== game.layout || kindsFor.theme !== themeNow || kindsFor.fx !== game.lairFx || kindsFor.landed !== game.lairFx?.landed) {
     kinds = buildKinds();
     kindsFor = {
-      version: game.mapVersion, w: mapWidth, h: mapHeight, layout: game.layout, theme: themeNow,
+      version: game.mapVersion, w: mapWidth, h: mapHeight, layout: game.layout, theme: themeNow, fx: game.lairFx, landed: game.lairFx?.landed,
     };
   }
   const x0 = Math.max(0, Math.floor(camera.x / TILE));
@@ -222,10 +224,12 @@ function drawMap() {
     const y = (i - x) / mapWidth;
     ctx.drawImage(img, r.x, r.y, r.w, r.h, x * TILE - camera.x, (y + 1) * TILE - camera.y - r.h, r.w, r.h);
   }
+  drawLairMood();
+  drawGates();
 }
 
 // The boss lair wears its floor's own accent colour: a rune circle and spokes across the floor, an edge glow along its walls
-// that flares while the doors are sealed, and bars across the sealed doorways. Drawn straight onto the canvas (a few strokes).
+// that flares while the doors are sealed (the gates themselves are drawGates). Drawn straight onto the canvas (a few strokes).
 function drawLair() {
   const L = game.layout.lair;
   if (!L || game.bossDefeated) return;
@@ -261,39 +265,202 @@ function drawLair() {
   ctx.strokeStyle = `rgba(${rgb},${(locked ? 0.5 : 0.22) + 0.15 * pulse})`;
   ctx.strokeRect(sx + 1, sy + 1, w - 2, h - 2);
   ctx.restore();
-  if (locked) { // the sealed doorways
-    ctx.fillStyle = `rgba(${rgb},${0.35 + 0.25 * pulse})`;
-    for (const [x, y] of L.doors) ctx.fillRect(x * TILE - camera.x + 2, y * TILE - camera.y + 2, TILE - 4, TILE - 4);
-  }
 }
 
-// The way to the boss: within LAIR.trail walking steps of the lair every open tile is washed in the theme's accent colour,
-// the more the closer it is, and the wash pulses inward, so following the glow leads to the room. It ends when the boss dies.
+// The way to the boss: within LAIR.trail walking steps of the lair every open tile is washed in the theme's accent colour, the more
+// the closer it is, and the wash pulses inward. Corridors glow brighter than rooms, and the walls beside a lit tile pick up a fainter
+// glow of their own, so the corridors read as faintly lit passages leading to the room. The glow stops at the lair's doorways (the
+// room has its own look, drawLairMood) and ends when the boss dies.
 const trailStyles = new Map();
 function drawLairTrail(x0, y0, x1, y1) {
   const steps = game.layout.lairSteps;
   if (!steps || game.bossDefeated || game.arena) return;
+  const cor = game.layout.lairCorridor;
+  const L = game.layout.lair;
   const c = paletteOf(themeNow).accent;
   const rgb = `${c[0]},${c[1]},${c[2]}`;
   const wave = T * 2.2;
+  const lit = (i, x, y, wall) => {
+    const d = steps[i];
+    if (d < 0 || d > LAIR.trail) return;
+    if (L && x >= L.x && x < L.x + L.w && y >= L.y && y < L.y + L.h) return; // the room is not part of the trail
+    const k = 1 - d / LAIR.trail;
+    let a = 0.3 * k ** 1.25 * (cor?.[i] ? 1.8 : 0.75) * (0.74 + 0.26 * Math.sin(wave + d * 0.3));
+    if (wall) a *= 0.5;
+    const q = Math.round(Math.min(a, 0.5) * 250); // 0.004 steps, so the strings are built once and reused
+    if (q < 1) return;
+    const key = `${rgb}|${q}`;
+    let style = trailStyles.get(key);
+    if (!style) trailStyles.set(key, style = `rgba(${rgb},${(q / 250).toFixed(3)})`);
+    ctx.fillStyle = style;
+    ctx.fillRect(x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
+  };
   ctx.globalCompositeOperation = 'lighter'; // additive: the floor glows toward the lair's colour on dark and bright floors alike
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
-      const d = steps[y * mapWidth + x];
-      if (d < 0 || d > LAIR.trail) continue;
-      const k = 1 - d / LAIR.trail;
-      const a = 0.42 * k ** 1.5 * (0.75 + 0.25 * Math.sin(wave + d * 0.35));
-      const q = Math.round(a * 250); // 0.004 steps, so the strings are built once and reused
-      if (q < 1) continue;
-      const key = `${rgb}|${q}`;
-      let style = trailStyles.get(key);
-      if (!style) trailStyles.set(key, style = `rgba(${rgb},${(q / 250).toFixed(3)})`);
-      ctx.fillStyle = style;
-      ctx.fillRect(x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
+      const i = y * mapWidth + x;
+      if (steps[i] >= 0) { lit(i, x, y, false); continue; }
+      // rock: light it from the nearest lit open neighbour
+      let best = -1;
+      for (const j of [i - 1, i + 1, i - mapWidth, i + mapWidth]) if (steps[j] >= 0 && (best < 0 || steps[j] < steps[best])) best = j;
+      if (best >= 0) lit(best, x, y, true);
     }
   }
   ctx.globalCompositeOperation = 'source-over';
 }
+
+// The room's own palette. When the doors drop, a wave runs out across the lair from where the player came in: behind its bright front
+// the room is darker and washed in the theme's accent colour, with a vignette closing in on the walls. It stays while the boss lives
+// and lets go (fades) after it dies.
+const MOOD_COLOR = '150,130,165';
+function drawLairMood() {
+  const fx = game.lairFx;
+  if (!fx) return;
+  const L = fx.rect;
+  const sx = L.x * TILE - camera.x;
+  const sy = L.y * TILE - camera.y;
+  const w = L.w * TILE;
+  const h = L.h * TILE;
+  if (sx > VIEW_W || sy > VIEW_H || sx + w < 0 || sy + h < 0) return;
+  const age = T - fx.t0;
+  const wipe = Math.min(1, age / LAIR.wipe);
+  const out = fx.endT === null ? 1 : Math.max(0, 1 - (T - fx.endT) / LAIR.release);
+  if (out <= 0) return;
+  const c = paletteOf(themeNow).accent;
+  const rgb = `${c[0]},${c[1]},${c[2]}`;
+  const ox = fx.ox - camera.x;
+  const oy = fx.oy - camera.y;
+  const far = Math.hypot(Math.max(Math.abs(ox - sx), Math.abs(ox - sx - w)), Math.max(Math.abs(oy - sy), Math.abs(oy - sy - h))) + 60;
+  const rw = far * (1 - (1 - wipe) * (1 - wipe));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(sx, sy, w, h);
+  ctx.clip();
+  ctx.globalAlpha = out;
+  ctx.globalCompositeOperation = 'multiply'; // darken what the wave has passed over
+  ctx.fillStyle = `rgb(${MOOD_COLOR})`;
+  ctx.beginPath(); ctx.arc(ox, oy, rw, 0, Math.PI * 2); ctx.fill();
+  const vg = ctx.createRadialGradient(sx + w / 2, sy + h / 2, Math.min(w, h) * 0.25, sx + w / 2, sy + h / 2, Math.max(w, h) * 0.62);
+  vg.addColorStop(0, 'rgba(255,255,255,1)');
+  vg.addColorStop(1, 'rgba(70,56,84,1)');
+  ctx.globalAlpha = out * wipe;
+  ctx.fillStyle = vg; // the vignette (multiply: white leaves the middle alone)
+  ctx.fillRect(sx, sy, w, h);
+  ctx.globalAlpha = out;
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, Math.max(rw, 1));
+  g.addColorStop(0, `rgba(${rgb},0.05)`);
+  g.addColorStop(1, `rgba(${rgb},0.2)`);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(ox, oy, rw, 0, Math.PI * 2); ctx.fill();
+  if (wipe < 1) { // the front of the wave
+    const f = 1 - wipe;
+    ctx.strokeStyle = `rgba(${rgb},${(0.9 * f).toFixed(3)})`;
+    ctx.lineWidth = 10 * f + 2;
+    ctx.beginPath(); ctx.arc(ox, oy, rw, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${(0.8 * f).toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ox, oy, rw, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// The doors: a portcullis drops over each doorway (sparks as it comes down, then dust, a flash and a shock where it lands) and rises
+// again when the boss dies. Until the gates land the doorway tiles are drawn open (buildKinds), so the gate is what closes them.
+function drawGates() {
+  const fx = game.lairFx;
+  if (!fx) return;
+  const P = paletteOf(themeNow);
+  const rgb = `${P.accent[0]},${P.accent[1]},${P.accent[2]}`;
+  const col = (t) => `rgb(${t[0]},${t[1]},${t[2]})`;
+  const closeStart = fx.t0 + 0.12;
+  const closeEnd = fx.t0 + LAIR.doorClose;
+  const opening = fx.endT !== null;
+  let frac;
+  if (opening) { const o = Math.min(1, (T - fx.endT) / 0.8); frac = 1 - o * o * (3 - 2 * o); } else { const c = Math.max(0, Math.min(1, (T - closeStart) / (closeEnd - closeStart))); frac = c * c; }
+  if (frac <= 0) return;
+  const age = T - closeEnd; // since landing
+  fx.doors.forEach(([tx, ty], n) => {
+    const x = tx * TILE - camera.x;
+    const y = ty * TILE - camera.y;
+    if (x < -TILE || x > VIEW_W || y < -TILE || y > VIEW_H) return;
+    const bottom = y + TILE * frac;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, TILE, TILE);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(10,6,14,0.92)'; // the dark behind the bars
+    ctx.fillRect(x, y, TILE, bottom - y);
+    for (let b = 0; b < 4; b++) { // the bars: lit on the left, shaded on the right, with a spike at the foot
+      const bx = x + 3 + b * 8;
+      ctx.fillStyle = col(P.iron2);
+      ctx.fillRect(bx, y, 4, bottom - y);
+      ctx.fillStyle = col(P.iron3);
+      ctx.fillRect(bx, y, 1, bottom - y);
+      ctx.fillStyle = col(P.iron1);
+      ctx.fillRect(bx + 3, y, 1, bottom - y);
+      ctx.beginPath(); ctx.moveTo(bx, bottom); ctx.lineTo(bx + 4, bottom); ctx.lineTo(bx + 2, bottom + 5); ctx.closePath(); ctx.fillStyle = col(P.iron3); ctx.fill();
+    }
+    for (const cy of [0.22, 0.68]) { // crossbars with studs
+      const yy = y + TILE * cy * frac;
+      if (yy > bottom) continue;
+      ctx.fillStyle = col(P.iron1);
+      ctx.fillRect(x, yy, TILE, 4);
+      ctx.fillStyle = col(P.iron3);
+      ctx.fillRect(x, yy, TILE, 1);
+      ctx.fillStyle = col(P.gold2);
+      for (let b = 0; b < 4; b++) ctx.fillRect(x + 4 + b * 8, yy + 1, 2, 2);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    if (!opening && T < closeEnd) { // a glow at the foot, and sparks, while it falls
+      const g = ctx.createLinearGradient(0, bottom - 12, 0, bottom + 6);
+      g.addColorStop(0, `rgba(${rgb},0)`);
+      g.addColorStop(1, `rgba(${rgb},0.7)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(x, bottom - 12, TILE, 18);
+    }
+    if (!opening && T >= closeEnd - 0.2) { // after it lands the bars glow with the room's colour
+      const pulse = 0.5 + 0.5 * Math.sin(T * 5 + n);
+      const flash = Math.max(0, 1 - age / 0.35);
+      ctx.fillStyle = `rgba(${rgb},${(0.1 + 0.12 * pulse + 0.5 * flash).toFixed(3)})`;
+      ctx.fillRect(x, y, TILE, TILE);
+    }
+    ctx.restore();
+    if (opening) return;
+    const seed = tx * 31 + ty * 17;
+    if (T < closeEnd) { // sparks thrown off the bars as they drop
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) {
+        const f = ((T - fx.t0) * 3 + rnd01(seed, i)) % 1;
+        ctx.fillStyle = `rgba(255,236,170,${(1 - f).toFixed(3)})`;
+        ctx.fillRect(Math.round(x + 4 + rnd01(seed, i + 9) * 24 + (f - 0.5) * 10), Math.round(bottom - f * 10 - 2), 2, 2);
+      }
+      ctx.restore();
+    } else if (age < 0.8) { // landed: dust rolls out along the floor, chips and sparks fly, a shock ring spreads
+      const u = age / 0.8;
+      ctx.save();
+      for (let i = 0; i < 10; i++) {
+        const dir = rnd01(seed, i) < 0.5 ? -1 : 1;
+        const d = (8 + 30 * u * (0.4 + 0.6 * rnd01(seed, i + 20))) * dir;
+        ctx.fillStyle = `rgba(170,160,150,${(0.5 * (1 - u) * (1 - u)).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(x + TILE / 2 + d, y + TILE - 2 - u * 8 * rnd01(seed, i + 40), 3 + 8 * u, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 8; i++) {
+        const a = -Math.PI * (0.15 + 0.7 * rnd01(seed, i + 60));
+        const sp = 20 + 40 * rnd01(seed, i + 80);
+        ctx.fillStyle = `rgba(255,236,170,${(1 - u).toFixed(3)})`;
+        ctx.fillRect(Math.round(x + TILE / 2 + Math.cos(a) * sp * u * 1.4), Math.round(y + TILE + Math.sin(a) * sp * u + 40 * u * u), 2, 2);
+      }
+      ctx.strokeStyle = `rgba(${rgb},${(0.8 * (1 - u)).toFixed(3)})`;
+      ctx.lineWidth = 3 * (1 - u) + 1;
+      ctx.beginPath(); ctx.ellipse(x + TILE / 2, y + TILE - 2, 10 + 34 * u, 4 + 12 * u, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+const rnd01 = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // The stairs down: iron-grilled while the boss lives, glowing once it is dead.
 function drawExit() {

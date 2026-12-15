@@ -1146,6 +1146,19 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   afterimages along the real heading; it lands in a burst of dust and chips (`stomp`, no ring, since nothing is hit there). The
   summon rune is now a true circle centred on the boss, at the radius the squires arrive at (`e.w / 2 + 24`), two rings turning
   against each other with sigils, a star and sparks lifting toward the boss.
+- T7.5 the lair's look and doors (owner, 2026-12-15: a wider trail, corridors that glow faintly, a transition into the boss room's own
+  palette, and doors that close with an effect): (1) the trail is wider (`LAIR.trail` 150 steps, was 70) and corridors glow brighter
+  than rooms (`layout.lairCorridor`, 1 on open tiles in no room), with the rock beside a lit tile picking up a fainter glow of its own,
+  so corridors read as faintly lit passages; it stops at the lair's doorways. (2) When the doors drop, a palette wave runs out across the
+  lair from where the player came in (`LAIR.wipe` 1.1 s): behind its bright front the room is multiplied darker, washed in the accent
+  colour and vignetted toward the walls; it stays while the boss lives and fades over `LAIR.release` (1.4 s) after it dies
+  (`drawLairMood`). (3) Gates: until they land the doorway tiles are drawn open, a portcullis drops over each (iron bars from the theme's
+  own iron tokens, crossbars with gold studs, spikes at the foot, a glow and sparks while falling; `LAIR.doorClose` 0.65 s), then dust, chips,
+  sparks, a flash and a shock ring where it lands, and the thump (shake) comes at the landing, not at the lock; the bars then glow with the
+  room's colour; when the boss dies they rise again (`drawGates`). Game state: `game.lairFx = { doors, rect, ox, oy, t0, landed, endT }`
+  from the lock until the gates have risen; collision still seals and opens at once, only the picture is animated. The boss reward
+  screen opens first when it dies, so the rising plays after the pick. Tests in `lair.test.mjs`, `boss.test.mjs`, `render.test.mjs`.
+  `needs human`: is the glow strong enough on the bright floors, and does the room's palette change read?
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

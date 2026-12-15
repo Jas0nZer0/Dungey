@@ -74,6 +74,7 @@ export const game = {
   effects: [], // short visual events { kind, x, y, r, t, max }, for the renderer only
   boss: null, // the living boss, or null (not in its arena, or already dead)
   arena: null, // while the lair is locked for the boss fight: { rect, doors } or null
+  lairFx: null, // render clock for the lair: { doors, rect, ox, oy, t0, landed, endT } from the lock until the gates have risen again, or null
   bossDefeated: false, // true once this floor's boss has died
   stuckLog: [], // the last rescues of stuck enemies: { floor, seed, type, tx, ty, time } (see STUCK)
   stuckCount: 0, // rescues so far this run
@@ -110,6 +111,7 @@ function placePlayer(spawn) {
 function loadFloor(n) {
   game.floor = n;
   game.arena = null;
+  game.lairFx = null;
   game.layout = shapeLair(generateFloor(floorSeed(game.seed, n))); // the boss room, grown (src/lair.js); the floor itself is floorgen's
   loadTiles(game.layout.tiles);
   rebuildGrid();
@@ -178,8 +180,8 @@ export function lockLair() {
   game.grace = LAIR.grace;
   const [bx, by] = bossSpot(r);
   spawnBoss((bx + 0.5) * TILE, (by + 0.5) * TILE, bossDef(currentTheme(game.floor)));
-  for (const [x, y] of r.doors) game.effects.push({ kind: 'bossspawn', x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, r: 36, t: 0.6, max: 0.6 });
-  emit('slam', { x: player.x, y: player.y });
+  // the gates drop and the room's palette sweeps in from where the player stands; the thump comes when they land (updateGame)
+  game.lairFx = { doors: r.doors, rect: r, ox: player.x, oy: player.y, t0: game.time, landed: false, endT: null };
 }
 
 // The boss died: the doorways open again (the walls they were come back as floor).
@@ -189,6 +191,7 @@ function unlockLair() {
   for (const [x, y] of a.doors) map[y][x] = '.';
   game.arena = null;
   game.mapVersion++;
+  if (game.lairFx) game.lairFx.endT = game.time; // the gates rise and the palette lets go
   emit('doorOpen', { x: player.x, y: player.y });
 }
 
@@ -247,7 +250,7 @@ export function resetGame({ seed = randomSeed(), arena = false, rules = FULL } =
   resetEnemySerial();
   resetBuild(); // permadeath: nothing of the previous build, XP or pending picks survives
   Object.assign(game, {
-    overtimeStarted: false, arena: null, transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
+    overtimeStarted: false, arena: null, lairFx: null, transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
     rules, timeLimit: rules.timeLimit, endReason: null, embers: 0,
     seed: seed >>> 0, floor: 1, bladeAngle: 0, pick: null, shield: false, shieldT: 0, regenAcc: 0, healAcc: 0,
   });
@@ -813,6 +816,14 @@ export function updateGame(dt) {
   }
   if (!tickClock(dt)) return;
   game.floorTime += dt;
+  const lf = game.lairFx;
+  if (lf) {
+    if (!lf.landed && game.time >= lf.t0 + LAIR.doorClose) {
+      lf.landed = true;
+      emit('slam', { x: lf.ox, y: lf.oy }); // the gates land
+    }
+    if (lf.endT !== null && game.time >= lf.endT + LAIR.release) game.lairFx = null;
+  }
   if (!game.overtimeStarted && clockTime() >= DIFFICULTY.softCap) { // once per run, the tick overtime begins
     game.overtimeStarted = true;
     emit('overtime');

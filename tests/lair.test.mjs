@@ -74,3 +74,18 @@ test('lair: the trail map counts walking steps to the lair, 0 at its centre, -1 
     }
   }
 });
+
+test('lair: the corridor mask marks open tiles that are in no room, and nothing else', () => {
+  for (const f of floors.slice(0, 30)) {
+    const l = shapeLair(f);
+    const W = l.tiles[0].length;
+    let corridors = 0;
+    for (let y = 0; y < l.tiles.length; y++) for (let x = 0; x < W; x++) {
+      const inRoom = l.rooms.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+      const want = l.tiles[y][x] !== '#' && !inRoom ? 1 : 0;
+      assert.equal(l.lairCorridor[x + y * W], want, `(${x},${y})`);
+      corridors += want;
+    }
+    assert.ok(corridors > 50, 'a floor has corridors');
+  }
+});

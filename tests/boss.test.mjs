@@ -133,3 +133,28 @@ test('T7: every theme sheet carries the same big:* keys', async () => {
   assert.equal(keys.length, 12, '6 parts, each with a flash silhouette');
   for (const id of THEMES) assert.ok(art.rawPixels(id).data.length > 0);
 });
+
+test('T7: the doors close and open on a clock: gates land after LAIR.doorClose with one thump, and let go after the boss dies', async () => {
+  const { on } = await import('../src/fx.js');
+  const { LAIR } = await import('../src/lair.config.js');
+  let thumps = 0;
+  on('slam', () => { thumps++; });
+  const b = toArena();
+  assert.ok(game.lairFx && !game.lairFx.landed && game.lairFx.endT === null, 'the gates start to drop at the lock');
+  assert.equal(game.lairFx.rect, game.layout.lair);
+  const t0 = game.lairFx.t0;
+  while (game.time - t0 < LAIR.doorClose - 0.1) updateGame(STEP);
+  assert.ok(!game.lairFx.landed, 'still falling');
+  thumps = 0;
+  run(secs(0.3));
+  assert.ok(game.lairFx.landed, 'landed');
+  assert.ok(game.time - t0 >= LAIR.doorClose);
+  assert.equal(thumps, 1, 'one thump, when they land');
+  b.hp = 0;
+  run(2);
+  assert.ok(game.lairFx && game.lairFx.endT !== null, 'the boss died: the gates start to rise');
+  game.pick = null;
+  game.pickQueue.length = 0;
+  run(secs(LAIR.release + 0.3));
+  assert.equal(game.lairFx, null, 'and the lair lets go');
+});

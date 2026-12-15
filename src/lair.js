@@ -82,6 +82,16 @@ function stepsFrom(tiles, sx, sy) {
 
 const area = (r) => r.w * r.h;
 
+// 1 on every open tile that is in no room (a corridor), 0 elsewhere.
+function corridorMask(tiles, rooms) {
+  const H = tiles.length;
+  const W = tiles[0].length;
+  const m = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y][x] !== '#') m[x + y * W] = 1;
+  for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) m[x + y * W] = 0;
+  return m;
+}
+
 // Returns a copy of the layout with the lair carved and `lair: { x, y, w, h, cx, cy, doors }` and `boss` pointing at its
 // centre. The input is not changed.
 export function shapeLair(layout) {
@@ -115,13 +125,15 @@ export function shapeLair(layout) {
     tiles[y][x] = 'o';
   }
   const rows = tiles.map((r) => r.join(''));
+  const rooms = layout.rooms.map((r, k) => (k === i ? { ...r, ...grown, cx, cy, style: 'lair' } : r)); // so its floor gets the room decals
   return {
     ...layout,
     tiles: rows,
-    rooms: layout.rooms.map((r, k) => (k === i ? { ...r, ...grown, cx, cy, style: 'lair' } : r)), // so its floor gets the room decals
+    rooms,
 
     boss: { tx: cx, ty: cy, room: i },
     lair: { ...grown, cx, cy, doors },
     lairSteps: stepsFrom(tiles, cx, cy).dist, // walking steps to the lair from every open tile (-1: rock), for the trail that leads to it
+    lairCorridor: corridorMask(tiles, rooms), // 1 on open tiles outside every room: the corridors glow brighter
   };
 }

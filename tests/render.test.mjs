@@ -119,3 +119,33 @@ test('M6: the pick screen, build HUD, blades, shield and big shots draw without 
   game.state = 'dead';
   frame(); // the death summary with the build still draws
 });
+
+test('T7: the lair draws its corridor glow, the palette wave and the gates (closing, landed, rising) without error', () => {
+  resetGame({ seed: 5 });
+  game.spawnCd = 1e9;
+  game.fireCd = 1e9;
+  game.iframes = 1e9;
+  const L = game.layout.lair;
+  // far from the lair: the corridor glow
+  player.x = (game.layout.spawn.tx + 0.5) * TILE;
+  player.y = (game.layout.spawn.ty + 0.5) * TILE;
+  frame();
+  assert.ok(log.calls.fillRect > 0);
+  // in the lair: the gates drop and the wave runs
+  player.x = (L.x + 3.5) * TILE;
+  player.y = (L.cy + 0.5) * TILE;
+  for (let i = 0; i < 4; i++) updateGame(STEP);
+  assert.ok(game.lairFx, 'locked');
+  for (const t of [0.05, 0.3, 0.6, 0.9, 1.5]) {
+    game.time = game.lairFx.t0 + t;
+    updateGame(STEP);
+    frame();
+  }
+  game.boss.hp = 0;
+  updateGame(STEP);
+  game.pick = null;
+  for (const t of [0.1, 0.5, 1]) {
+    game.time = game.lairFx.endT + t;
+    frame();
+  }
+});
