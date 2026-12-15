@@ -102,12 +102,24 @@ export function shapeLair(layout) {
   // carve: the grown rectangle becomes floor, its one-tile ring stays rock where it was rock
   for (let y = grown.y; y < grown.y + grown.h; y++) for (let x = grown.x; x < grown.x + grown.w; x++) tiles[y][x] = '.';
   const doors = doorTiles(tiles, grown);
-  const rows = tiles.map((r) => r.join(''));
   const cx = grown.x + (grown.w >> 1);
   const cy = grown.y + (grown.h >> 1);
+  // Themed clutter: the floor's own prop set (picked by tiles.js) stands in the four corners and in pairs along the long
+  // walls, never within two tiles of a doorway, so the room reads as a place of its own and the boss still has open floor.
+  const spots = [[1, 1], [grown.w - 2, 1], [1, grown.h - 2], [grown.w - 2, grown.h - 2]];
+  for (const q of [0.28, 0.72]) for (const row of [1, grown.h - 2]) spots.push([Math.round((grown.w - 1) * q), row]);
+  for (const [dx, dy] of spots) {
+    const x = grown.x + dx;
+    const y = grown.y + dy;
+    if (doors.some(([a, b]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 2)) continue;
+    tiles[y][x] = 'o';
+  }
+  const rows = tiles.map((r) => r.join(''));
   return {
     ...layout,
     tiles: rows,
+    rooms: layout.rooms.map((r, k) => (k === i ? { ...r, ...grown, cx, cy, style: 'lair' } : r)), // so its floor gets the room decals
+
     boss: { tx: cx, ty: cy, room: i },
     lair: { ...grown, cx, cy, doors },
   };

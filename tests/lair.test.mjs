@@ -24,7 +24,7 @@ test('lair: a fighting size, open floor inside, rock around it, a way in, and st
     const L = l.lair;
     assert.ok(L.w >= 12 && L.h >= 8, `seed ${n}: lair ${L.w}x${L.h}`);
     assert.ok(L.doors.length >= 1, `seed ${n}: a way in`);
-    for (let y = L.y; y < L.y + L.h; y++) for (let x = L.x; x < L.x + L.w; x++) assert.equal(l.tiles[y][x], '.', `seed ${n}: clutter cleared`);
+    for (let y = L.y; y < L.y + L.h; y++) for (let x = L.x; x < L.x + L.w; x++) assert.ok(l.tiles[y][x] === '.' || (l.tiles[y][x] === 'o' && (x === L.x + 1 || x === L.x + L.w - 2 || y === L.y + 1 || y === L.y + L.h - 2)), `seed ${n}: floor, or themed clutter at the walls`);
     assert.equal(doorTiles(l.tiles, L).length, L.doors.length);
     // sealing the doors cuts the lair off; with them open the spawn can reach it
     const seen = new Set();
@@ -45,13 +45,15 @@ test('lair: a fighting size, open floor inside, rock around it, a way in, and st
   }
 });
 
-test('lair: the growth only ever turned rock into floor, and clutter inside the lair into floor', () => {
+test('lair: the growth only ever turned rock into floor or the lair\'s own clutter, and never touched a tile outside it', () => {
   for (const f of floors.slice(0, 40)) {
     const l = shapeLair(f);
+    const L = l.lair;
     for (let y = 0; y < f.tiles.length; y++) for (let x = 0; x < f.tiles[0].length; x++) {
       const was = f.tiles[y][x];
       const is = l.tiles[y][x];
-      if (was !== is) assert.ok((was === '#' || was === 'o') && is === '.', `(${x},${y}) ${was} -> ${is}`);
+      const inside = x >= L.x - 0 && x < L.x + L.w && y >= L.y && y < L.y + L.h;
+      if (was !== is) assert.ok(inside && (is === '.' || is === 'o'), `(${x},${y}) ${was} -> ${is}`);
     }
   }
 });

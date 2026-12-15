@@ -24,7 +24,7 @@ import { pickCardRects, cardAt, cardTextRows } from './pickLayout.js';
 import {
   SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, FLASH,
 } from './art.config.js';
-import { createArt } from './art/sheet.js';
+import { createArt, paletteOf } from './art/sheet.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
 import { rasterText, fontScale, measureText, wrapText, FONTS } from './art/font.js';
 import {
@@ -203,6 +203,7 @@ function drawMap() {
       ctx.drawImage(img, r.x, r.y, TILE, TILE, x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
     }
   }
+  drawLair();
   drawExit();
   // props one row below the view can rise into it
   if (y1 + 1 < mapHeight) for (let x = x0; x <= x1; x++) if (isPropKind(kinds[(y1 + 1) * mapWidth + x])) propCells.push((y1 + 1) * mapWidth + x);
@@ -214,6 +215,49 @@ function drawMap() {
     const x = i % mapWidth;
     const y = (i - x) / mapWidth;
     ctx.drawImage(img, r.x, r.y, r.w, r.h, x * TILE - camera.x, (y + 1) * TILE - camera.y - r.h, r.w, r.h);
+  }
+}
+
+// The boss lair wears its floor's own accent colour: a rune circle and spokes across the floor, an edge glow along its walls
+// that flares while the doors are sealed, and bars across the sealed doorways. Drawn straight onto the canvas (a few strokes).
+function drawLair() {
+  const L = game.layout.lair;
+  if (!L || game.bossDefeated) return;
+  const sx = L.x * TILE - camera.x;
+  const sy = L.y * TILE - camera.y;
+  const w = L.w * TILE;
+  const h = L.h * TILE;
+  if (sx > VIEW_W || sy > VIEW_H || sx + w < 0 || sy + h < 0) return;
+  const c = paletteOf(themeNow).accent;
+  const rgb = `${c[0]},${c[1]},${c[2]}`;
+  const locked = !!game.arena;
+  const pulse = 0.5 + 0.5 * Math.sin(T * (locked ? 5 : 1.5));
+  const cx = (L.cx + 0.5) * TILE - camera.x;
+  const cy = (L.cy + 0.5) * TILE - camera.y;
+  const r = Math.min(w, h) * 0.36;
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = `rgba(${rgb},${(locked ? 0.55 : 0.28) + 0.12 * pulse})`;
+  ctx.setLineDash([10, 8]);
+  ctx.lineDashOffset = -T * 14;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([4, 6]);
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = (locked ? 0.4 : 0.2) + 0.1 * pulse;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + T * 0.15;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r * 0.62, cy + Math.sin(a) * r * 0.62); ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // the edge glow, just inside the walls
+  ctx.lineWidth = locked ? 4 : 2;
+  ctx.strokeStyle = `rgba(${rgb},${(locked ? 0.5 : 0.22) + 0.15 * pulse})`;
+  ctx.strokeRect(sx + 1, sy + 1, w - 2, h - 2);
+  ctx.restore();
+  if (locked) { // the sealed doorways
+    ctx.fillStyle = `rgba(${rgb},${0.35 + 0.25 * pulse})`;
+    for (const [x, y] of L.doors) ctx.fillRect(x * TILE - camera.x + 2, y * TILE - camera.y + 2, TILE - 4, TILE - 4);
   }
 }
 

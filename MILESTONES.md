@@ -1098,6 +1098,14 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   outside, wakes the boss at the lair spot farthest from the player and gives 1.2 s of grace; spawns stay paused; the clock
   runs. The boss's death opens the doorways again, unlocks the stairs, queues the pick and pays embers. HUD: "Find the boss
   in its lair" / "Slay the boss: the doors are sealed".
+- T7.1 follow-up (owner, 2026-12-15, after a play): (1) the lair was not drawn at full size: the carved tiles had no room
+  decals (the decal pass only covers `layout.rooms`), and some floors grew small. `shapeLair` now writes the grown rectangle
+  back into `rooms` (style `lair`) and prefers rooms that grow to at least 22x13 (smallest 16x12, median 24x14 over 300 floors);
+  (2) a themed look: the floor's own prop set stands in the four corners and in pairs along the long walls (never within 2 tiles of
+  a doorway), and `drawLair` in `render.js` paints a rune circle, spokes and an edge glow in the theme's accent colour, flaring
+  while sealed, with bars across the sealed doorways; (3) bigger waves: squires come 8 at a time (12 in phase 3), up to 20 alive,
+  on a clock of 16 s, 11 s, 7 s per phase, with a wave at every phase change, and a second ring when the first is blocked.
+  The crude bot (which never shoots the squires) wins 1 of 30 with a mean 66 s fight.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

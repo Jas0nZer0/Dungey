@@ -165,7 +165,8 @@ function summonMinions(e, ctx, type, count, maxMinions) {
   for (let i = 0; i < count && e.minions < maxMinions; i++) {
     const a = (i / count) * Math.PI * 2 + e.phase;
     const ring = e.type === 'boss' ? e.w / 2 + 22 : 24;
-    const m = ctx.spawn(type, e.x + Math.cos(a) * ring, e.y + Math.sin(a) * ring);
+    const m = ctx.spawn(type, e.x + Math.cos(a) * ring, e.y + Math.sin(a) * ring)
+      ?? (e.type === 'boss' ? ctx.spawn(type, e.x + Math.cos(a) * (ring + 44), e.y + Math.sin(a) * (ring + 44)) : null); // a second ring when the first is blocked
     if (!m) continue;
     m.owner = e;
     e.minions++;
@@ -296,10 +297,10 @@ function pickBossAttack(e, ctx) {
   return 'fan';
 }
 
-// The wave timer: from phase 2 the boss calls squires on a clock, besides any summon in its attack list.
+// The wave timer: the boss calls squires on a clock (a gap per phase), besides any summon in its attack list.
 function waveDue(e) {
   const B = e.def ?? BOSS;
-  return !!B.waveEvery && e.phase >= 2 && e.waveT <= 0 && e.minions < B.summon.maxMinions;
+  return !!B.waveEvery && e.waveT <= 0 && e.minions < B.summon.maxMinions;
 }
 
 // Bolts in one volley (a row of the wall).
@@ -383,7 +384,7 @@ function thinkBoss(e, ctx, dt) {
     e.atkIdx = 0;
     e.tell = 'enrage';
     e.tellMax = B.transitionTime;
-    if (B.waveEvery) e.waveT = Math.min(e.waveT, 2);
+    if (B.waveEvery) e.waveT = Math.min(e.waveT, 2.5); // every new phase opens with a wave
   }
 
   e.stateT -= dt;

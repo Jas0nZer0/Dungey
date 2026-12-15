@@ -120,10 +120,10 @@ export const BOSSES = {
     sweep: { range: 150, windup: 0.95, radius: 125, arc: 2.2, damage: 2, recover: 0.7 },
     fan: { windup: 0.7, bolts: 5, phase2Bolts: 7, phase3Bolts: 9, rows2: 1, rows3: 2, spread: 0.95, boltSpeed: 260, boltDamage: 1, boltLife: 3, boltRadius: 4, recover: 0.5 },
     charge: { windup: 0.9, speed: 380, time: 0.6, recover: 0.8, damage: 2, twice: true },
-    summon: { windup: 0.9, count: 3, lowCount: 5, maxMinions: 9, minion: 'swarmer', recover: 0.6 },
-    waveEvery: [1e9, 14, 8], // s between squire waves, per phase (none in phase 1)
+    summon: { windup: 0.9, count: 8, lowCount: 12, maxMinions: 20, minion: 'swarmer', recover: 0.6 }, // a wave of 8, 12 in the last phase
+    waveEvery: [16, 11, 7], // s between squire waves, per phase (none in phase 1)
     attacks: [
-      ['fan', 'sweep', 'slam', 'fan', 'sweep'],
+      ['fan', 'sweep', 'slam', 'fan', 'summon', 'sweep'],
       ['charge', 'sweep', 'fan', 'slam', 'fan', 'sweep'],
       ['charge', 'fan', 'slam', 'sweep', 'fan', 'charge', 'slam'],
     ],

@@ -116,7 +116,7 @@ test('T7 warden: in its last phase it calls a bigger wave, capped, and its minio
   b.invuln = false;
   run(2);
   const kids = game.enemies.filter((e) => e.owner === b);
-  assert.ok(kids.length > b.def.summon.count && kids.length <= b.def.summon.maxMinions, `${kids.length} minions`);
+  assert.ok(kids.length >= 10 && kids.length <= b.def.summon.maxMinions, `${kids.length} minions: a big wave`);
   assert.ok(kids.every((m) => m.w <= 30), 'minions keep the 30 px cap');
   void spawnEnemy;
 });
