@@ -1036,7 +1036,7 @@ colour (94 and 107); judge in play. The design sources were compiled by a scratc
 edit `src/art/enemies.js` directly (literal grids, one block per theme).
 
 ### T7. A boss per floor: arena fights
-Status: planned (after T6; owner 2026-12-04)
+Status: in progress (scope and checklist confirmed 2026-12-15)
 Decided: bosses are much bigger and badder than the regular enemies: about 3 times a normal mob's size (a regular
 sprite is about 28 px, so a boss is about 84 to 96 px, roughly 3x3 tiles), with a unique design and attack set per
 floor, themed to it. The fight is in an arena room about the size of the screen: once the player goes in, the doors
@@ -1059,8 +1059,36 @@ Proposed (to confirm before the session starts):
   Hell, a demon lord (fire rain, chain whips, tritone roar).
 - This replaces the walking boss (`BOSS` in `src/enemies.config.js`) and overlaps P4's boss items (sleeping boss in
   its lair, Trophies, stairs on boss death): agree which milestone owns them before building.
-- [ ] Done-when to be written and confirmed with the owner at the start of the session.
-- [ ] `needs human`: each boss feels like a spectacle, is fair (every hit readable), and fits its floor.
+**Confirmed with the owner (2026-12-15).**
+- P4 overlap: T7 builds the mechanics (the boss exists from floor generation, sleeps in its room, arena, stairs and pick
+  on death) with the FULL rules always on. P4 later adds only the tree gating (`live` flags, `rules.bossLair`,
+  `rules.trophies`, `rules.stairs`). T7 makes no tree edits.
+- No 2:00 timer. The run clock keeps running during the fight. Regular spawns pause in the arena; a boss may turn
+  spawning back on as one of its own attacks (minion waves), especially at low health.
+- Sign-off per boss, in floor order, as in T6: one boss per step, the owner judges it before the next starts.
+- Arena built outside `floorgen.js`, about 30x17 tiles. The boss hitbox is 60 to 80 px inside the arena only; the 30 px
+  cap stays for every other enemy (minions included). Boss art is appended to each sheet as new keys, so no existing
+  atlas rectangle moves.
+
+**Done-when.**
+Framework (T7.1)
+- [ ] Boss table in config (size, hitbox, HP formula, attacks, phase trigger) replaces `BOSS`; HP still grows with the director.
+- [ ] Arena map builder outside `floorgen.js`, deterministic; `floorgen.js`, its config, its test and the RNG order have no diff.
+- [ ] The boss sleeps in its room from floor generation (no 2:00 spawn); entry or damage starts the fight; entry and exit
+  use the floor-change fade at full black; doors lock until the boss or the player dies; death opens the door, unlocks
+  the stairs, queues the pick and gives embers.
+- [ ] Regular spawns pause in the arena; the clock runs; a boss attack may spawn minions.
+- [ ] HUD line no longer shows a countdown. The seeded simulation stays deterministic.
+Per boss (T7.2 Keep warden, T7.3 Sunken sea hag, T7.4 Crypt lich, T7.5 Caverns mother cap, T7.6 Forge golem, T7.7 Abyss eye, T7.8 Hell demon lord)
+- [ ] Unique 84 to 96 px design for the theme (walk, tell, hurt), appended atlas keys on every sheet.
+- [ ] 3 to 4 themed attacks plus a phase change; every attack has a tell that precedes damage (tested).
+- [ ] Boss sounds for roar, tells and death.
+Wrap-up (T7.9)
+- [ ] SHA-1 pins in `tests/art.test.mjs` and `tests/audio.test.mjs` move only on purpose, checked rect by rect and event by
+  event, with only boss rectangles and boss sounds changed.
+- [ ] `HANDOVER.md` and `assets/ORIGINS.md` describe the boss; T7 Handoff written; `npm test` green after every commit;
+  Chromium walk of floors 1 to 8 with no console errors.
+- [ ] `needs human`: each boss feels like a spectacle, is fair (every hit readable) and fits its floor.
 
 ## Out of scope for v1
 
