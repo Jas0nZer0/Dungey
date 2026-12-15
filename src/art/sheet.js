@@ -8,7 +8,7 @@ import {
 import { VIEW_W, VIEW_H } from '../config.js';
 import {
   CREATURES, SMALL, TELEGRAPH, CURSOR, ICONS, ICON_LEGEND, PANEL, SOCKET,
-  creatureLegend, creatureFrames, creatureDecals, tileEntries,
+  creatureLegend, creatureFrames, creatureDecals, tileEntries, designOf, BIG_BOSS,
 } from './data.js';
 
 export function parseColor(hex) {
@@ -54,11 +54,11 @@ function shadowRows(w, h) {
 }
 
 // Creature keys: `${name}:${anim}${i}` plus `:f` (flash silhouette), `:L` (facing left), `:Lf`.
-function creatureEntries(theme) {
+function creatureEntries(theme, names = Object.keys(CREATURES)) {
   const out = [];
-  for (const name of Object.keys(CREATURES)) {
+  for (const name of names) {
     const sz = SPRITE_SIZE[name];
-    const legend = creatureLegend(CREATURES[name].ramp);
+    const legend = creatureLegend(designOf(name, theme).ramp);
     const shadow = { rows: shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
     const flash = name === 'player' ? 'flashHurt' : 'white';
     const decals = creatureDecals(name, theme);
@@ -123,6 +123,7 @@ export function entries(propSet = 'keep', tileSet = 'classic', theme = 'keep') {
     ...groupEntries({ cursor: CURSOR }),
     ...groupEntries({ panel: PANEL, socket: SOCKET }),
     ...iconEntries(),
+    ...creatureEntries(theme, [BIG_BOSS]), // last, and packed last (layout), so no older rectangle moves
   ];
   entryCache.set(ck, list);
   return list;
@@ -138,7 +139,8 @@ export function layout() {
   let y = 0;
   let rowH = 0;
   // shelf packing, tallest first, so rows of mixed heights waste little space
-  const order = [...entries()].sort((a, b) => b.ph - a.ph);
+  const all = entries();
+  const order = [...all.filter((e) => !e.key.startsWith(`${BIG_BOSS}:`)).sort((a, b) => b.ph - a.ph), ...all.filter((e) => e.key.startsWith(`${BIG_BOSS}:`))];
   for (const e of order) {
     if (x + e.pw > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
     rects[e.key] = { x, y, w: e.pw, h: e.ph };

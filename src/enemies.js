@@ -39,13 +39,13 @@ export function makeEnemy(type, x, y, base) {
   return e;
 }
 
-export function makeBoss(x, y, base) {
-  const hp = Math.round(BOSS.hpBase + BOSS.hpPerDirectorHp * base.hp);
+export function makeBoss(x, y, base, def = BOSS) {
+  const hp = Math.round(def.hpBase + def.hpPerDirectorHp * base.hp);
   const n = serial++;
   return {
-    type: 'boss', x, y, w: BOSS.size, h: BOSS.size, vx: 0, vy: 0, hp, maxHp: hp, speed: BOSS.speed, flash: 0,
-    contact: BOSS.contact, knock: BOSS.knock,
-    state: 'wake', stateT: BOSS.wakeTime, cd: 0, tell: 'wake', tellMax: BOSS.wakeTime, aim: 0, attack: null, atkIdx: 0,
+    type: 'boss', x, y, w: def.size, h: def.size, vx: 0, vy: 0, hp, maxHp: hp, speed: def.speed, flash: 0,
+    contact: def.contact, knock: def.knock, def,
+    state: 'wake', stateT: def.wakeTime, cd: 0, tell: 'wake', tellMax: def.wakeTime, aim: 0, attack: null, atkIdx: 0,
     wpT: n % FLOW.repath, wpx: x, wpy: y, phase: 1, owner: null, minions: 0, invuln: false, stuckT: 0, unstick: 0,
   };
 }
@@ -164,7 +164,8 @@ function summonMinions(e, ctx, type, count, maxMinions) {
   let made = 0;
   for (let i = 0; i < count && e.minions < maxMinions; i++) {
     const a = (i / count) * Math.PI * 2 + e.phase;
-    const m = ctx.spawn(type, e.x + Math.cos(a) * 24, e.y + Math.sin(a) * 24);
+    const ring = e.type === 'boss' ? e.w / 2 + 22 : 24;
+    const m = ctx.spawn(type, e.x + Math.cos(a) * ring, e.y + Math.sin(a) * ring);
     if (!m) continue;
     m.owner = e;
     e.minions++;
@@ -270,16 +271,18 @@ function thinkSummoner(e, ctx, dt) {
 // ---------- boss ----------
 
 function bossSpeed(e) {
-  return e.phase === 2 ? BOSS.phase2Speed : BOSS.speed;
+  const B = e.def ?? BOSS;
+  return e.phase === 2 ? B.phase2Speed : B.speed;
 }
 
 function pickBossAttack(e, ctx) {
-  const list = e.phase === 2 ? BOSS.phase2Attacks : BOSS.phase1Attacks;
+  const B = e.def ?? BOSS;
+  const list = e.phase === 2 ? B.phase2Attacks : B.phase1Attacks;
   const d = Math.hypot(ctx.player.x - e.x, ctx.player.y - e.y);
   for (let i = 0; i < list.length; i++) {
     const name = list[(e.atkIdx + i) % list.length];
-    if (name === 'slam' && d > BOSS.slam.range) continue;
-    if (name === 'summon' && e.minions >= BOSS.summon.maxMinions) continue;
+    if ((name === 'slam' || name === 'sweep') && d > B[name].range) continue;
+    if (name === 'summon' && e.minions >= B.summon.maxMinions) continue;
     e.atkIdx = (e.atkIdx + i + 1) % list.length;
     return name;
   }
@@ -289,7 +292,7 @@ function pickBossAttack(e, ctx) {
 
 function resolveBossAttack(e, ctx) {
   const { player } = ctx;
-  const B = BOSS;
+  const B = e.def ?? BOSS;
   switch (e.attack) {
     case 'slam': {
       ctx.effect('slam', e.x, e.y, B.slam.radius, 0.3);
@@ -297,6 +300,17 @@ function resolveBossAttack(e, ctx) {
       if (d <= B.slam.radius) ctx.hurt(B.slam.damage);
       e.state = 'recover';
       e.stateT = B.slam.recover;
+      break;
+    }
+    case 'sweep': {
+      ctx.effect('sweep', e.x, e.y, B.sweep.radius, 0.3, e.aim);
+      const dx = player.x - e.x;
+      const dy = player.y - e.y;
+      let da = Math.atan2(dy, dx) - e.aim;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.hypot(dx, dy) <= B.sweep.radius + player.w / 2 && Math.abs(da) <= B.sweep.arc / 2) ctx.hurt(B.sweep.damage);
+      e.state = 'recover';
+      e.stateT = B.sweep.recover;
       break;
     }
     case 'fan': {
@@ -314,7 +328,7 @@ function resolveBossAttack(e, ctx) {
       e.stateT = B.charge.time;
       break;
     case 'summon':
-      summonMinions(e, ctx, B.summon.minion, B.summon.count, B.summon.maxMinions);
+      summonMinions(e, ctx, B.summon.minion, B.lowHpAt && e.hp <= e.maxHp * B.lowHpAt ? B.summon.lowCount : B.summon.count, B.summon.maxMinions);
       e.state = 'recover';
       e.stateT = B.summon.recover;
       break;
@@ -326,7 +340,7 @@ function resolveBossAttack(e, ctx) {
 }
 
 function thinkBoss(e, ctx, dt) {
-  const B = BOSS;
+  const B = e.def ?? BOSS;
   const { player } = ctx;
   const d = Math.hypot(player.x - e.x, player.y - e.y);
 

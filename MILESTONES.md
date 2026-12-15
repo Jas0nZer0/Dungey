@@ -1084,6 +1084,21 @@ Per boss (T7.2 Keep warden, T7.3 Sunken sea hag, T7.4 Crypt lich, T7.5 Caverns m
 - [ ] Unique 84 to 96 px design for the theme (walk, tell, hurt), appended atlas keys on every sheet.
 - [ ] 3 to 4 themed attacks plus a phase change; every attack has a tell that precedes damage (tested).
 - [ ] Boss sounds for roar, tells and death.
+**Progress.**
+- T7.1 (done): lair, arena, fade, door, spawns paused, HUD; commit `fdeb84c`.
+- T7.2 Keep warden (built, waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js` (hitbox 80 px, HP formula as
+  before, speed 62/88). Attacks, each with a windup tell: `fan` (crossbow volley, 5 bolts, 7 in phase 2), `sweep` (a cone of
+  2.3 rad and 140 px swung in front, hatched cone and dotted edges as the tell), `slam` (shield slam, ring of 115 px),
+  `charge` (phase 2, 340 px/s), `summon` (squires, 3, or 5 at 30% health or less, cap 8); phase 2 at 50% health with an
+  invulnerable roar. Art: `src/art/bosses.js` (`BOSS_DESIGNS.keep`, 44x48 native = 88x96 px, parts `top`, `legs0-2`,
+  `sword`, `swordUp`; atlas keys `big:walk0-3` and `big:tell0-1` with the usual `:f`, `:L`, `:Lf`), appended last and packed
+  last so no older rectangle moves (checked rect by rect on all seven sheets: 0 changed, 0 moved, 24 new `big:*` each; atlas
+  1024x658 to 1024x930, so the atlas size cap in the layout test went from 3 MB to 4 MB). Every other floor fights the warden
+  until its own boss lands (`bossDef(theme)` falls back to the Keep; the sheet falls back the same way). The old 30 px
+  `boss:*` art and `BOSS` config stay for now (tests spawn it; removal is a T7.9 decision). Sounds: the warden reuses the
+  existing `bossroar`, `slam` (the sweep lands with the same thump) and `bossdeath`; no audio pin moved.
+- T7.3 to T7.8: not started (one per floor, each after the owner's look at the one before).
+
 Wrap-up (T7.9)
 - [ ] SHA-1 pins in `tests/art.test.mjs` and `tests/audio.test.mjs` move only on purpose, checked rect by rect and event by
   event, with only boss rectangles and boss sounds changed.

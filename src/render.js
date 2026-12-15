@@ -12,7 +12,7 @@ import { mouse } from './input.js';
 import { game, runSummary, clockTime, fadeLevel, timeLeft } from './game.js';
 import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
-import { ENEMIES, BOSS } from './enemies.config.js';
+import { ENEMIES, BOSS, BOSSES } from './enemies.config.js';
 import { stairsArrow } from './arrow.js';
 import { build, xpForLevel, cardName, cardDesc, synergiesGained } from './build.js';
 import { UPGRADES } from './upgrades.config.js';
@@ -107,7 +107,7 @@ const frameAt = (anim, offset = 0) => Math.floor(T * anim.fps + offset) % anim.f
 // A creature sprite, centred on sx with its feet 2 px below the bottom of the hitbox (the atlas rect
 // has one more native row under the feet for the ground shadow). Heads rise above the hitbox, as
 // the view is 3/4 from above.
-const BODY = { player: PLAYER_SIZE, boss: BOSS.size, ...Object.fromEntries(Object.entries(ENEMIES).map(([k, v]) => [k, v.size])) };
+const BODY = { player: PLAYER_SIZE, boss: BOSS.size, big: BOSSES.keep.size, ...Object.fromEntries(Object.entries(ENEMIES).map(([k, v]) => [k, v.size])) };
 function blitCreature(key, name, sx, sy) {
   const sz = SPRITE_SIZE[name];
   blit(key, sx - (sz.w * SCALE) / 2, sy + BODY[name] / 2 + 2 - sz.h * SCALE);
@@ -286,9 +286,25 @@ function drawTell(e) {
   const sx = Math.round(e.x - camera.x);
   const sy = Math.round(e.y - camera.y);
   const p = 1 - Math.max(0, e.stateT) / e.tellMax; // 0 at the start of the windup, 1 at the strike
+  const B = e.def ?? BOSS;
   switch (e.tell) {
+    case 'sweep': { // the cone the blade will cover: it fills in as the strike nears
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.globalAlpha = 0.12 + 0.3 * p;
+      ctx.fillStyle = hatchPattern();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, B.sweep.radius, e.aim - B.sweep.arc / 2, e.aim + B.sweep.arc / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      dotLine(sx, sy, e.aim - B.sweep.arc / 2, B.sweep.radius, 0.9);
+      dotLine(sx, sy, e.aim + B.sweep.arc / 2, B.sweep.radius, 0.9);
+      break;
+    }
     case 'slam': {
-      const r = BOSS.slam.radius;
+      const r = B.slam.radius;
       ctx.save();
       ctx.globalAlpha = 0.12 + 0.3 * p;
       ctx.fillStyle = hatchPattern();
@@ -301,12 +317,12 @@ function drawTell(e) {
       break;
     }
     case 'fan': {
-      const n = e.phase === 2 ? BOSS.fan.phase2Bolts : BOSS.fan.bolts;
-      for (let i = 0; i < n; i++) dotLine(sx, sy, e.aim + BOSS.fan.spread * (n === 1 ? 0 : i / (n - 1) - 0.5), 260, 0.35 + 0.5 * p);
+      const n = e.phase === 2 ? B.fan.phase2Bolts : B.fan.bolts;
+      for (let i = 0; i < n; i++) dotLine(sx, sy, e.aim + B.fan.spread * (n === 1 ? 0 : i / (n - 1) - 0.5), 260, 0.35 + 0.5 * p);
       break;
     }
     case 'charge': {
-      const len = (e.type === 'boss' ? BOSS.charge.speed * BOSS.charge.time : ENEMIES.tank.chargeSpeed * ENEMIES.tank.chargeTime);
+      const len = (e.type === 'boss' ? B.charge.speed * B.charge.time : ENEMIES.tank.chargeSpeed * ENEMIES.tank.chargeTime);
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(e.aim);
@@ -350,17 +366,18 @@ function drawEnemies() {
     const sx = Math.round(e.x - camera.x);
     const sy = Math.round(e.y - camera.y);
     if (sx < -40 || sx > VIEW_W + 40 || sy < -40 || sy > VIEW_H + 40) continue;
-    const anims = CREATURE_ANIM[e.type];
+    const look = e.def?.look ?? e.type; // an arena boss draws its own big sprite
+    const anims = CREATURE_ANIM[look];
     const name = e.tell && anims.tell ? 'tell' : 'walk'; // the telegraph pose while an attack winds up
     const f = frameAt(anims[name], e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anims[name].frames);
     const white = e.flash > 0 || e.invuln || (e.tell && Math.floor(e.stateT * 16) % 2 === 0); // blink while telegraphing
     const left = facesLeft(e);
     const suffix = (left ? 'L' : '') + (white ? 'f' : '');
-    blitCreature(`${e.type}:${name}${f}${suffix ? `:${suffix}` : ''}`, e.type, sx, sy);
+    blitCreature(`${look}:${name}${f}${suffix ? `:${suffix}` : ''}`, look, sx, sy);
     if (e.type === 'boss' && e.phase === 2) { // enraged: embers circle the boss
       for (let i = 0; i < 6; i++) {
         const a = T * 3 + (i * Math.PI) / 3;
-        blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * 28, sy + Math.sin(a) * 28);
+        blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * (e.w * 0.9), sy + Math.sin(a) * (e.w * 0.9));
       }
     }
   }
@@ -384,6 +401,18 @@ function drawEffect(fx) {
       ctx.fill();
       ctx.restore();
       dotRing(sx, sy, fx.r, 36, k);
+      break;
+    case 'sweep':
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.globalAlpha = 0.55 * k;
+      ctx.fillStyle = hatchPattern();
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, fx.r, (fx.a ?? 0) - 1.15, (fx.a ?? 0) + 1.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       break;
     case 'bossdeath':
       for (let i = 0; i < 6; i++) {
@@ -485,7 +514,7 @@ function drawBossBar() {
   fill('#fff');
   TXT.size = TEXT.small;
   TXT.align = 'center';
-  txt('WARDEN', VIEW_W / 2, y - 7);
+  txt(b.def?.name ?? 'WARDEN', VIEW_W / 2, y - 7);
   TXT.align = 'left';
 }
 

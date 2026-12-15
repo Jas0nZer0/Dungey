@@ -12,7 +12,8 @@ import { DIFFICULTY } from './difficulty.config.js';
 import { directorAt, phaseAt } from './director.js';
 import { createGrid } from './spatial.js';
 import { createFlowField, boxClear } from './flowfield.js';
-import { SPAWN_TABLE, ENEMIES, STUCK } from './enemies.config.js';
+import { SPAWN_TABLE, ENEMIES, STUCK, bossDef } from './enemies.config.js';
+import { currentTheme } from './theme.js';
 import {
   makeEnemy, makeBoss, thinkEnemy, resetEnemySerial,
 } from './enemies.js';
@@ -176,7 +177,7 @@ export function enterArena() {
   placePlayer(a.spawn);
   clearCombat();
   syncView();
-  spawnBoss((a.boss.tx + 0.5) * TILE, (a.boss.ty + 0.5) * TILE);
+  spawnBoss((a.boss.tx + 0.5) * TILE, (a.boss.ty + 0.5) * TILE, bossDef(currentTheme(game.floor)));
 }
 
 // Swap the arena for the floor again at full black. The boss is dead (that is the only way out).
@@ -350,8 +351,8 @@ export function spawnEnemy(x, y, type = 'chaser') {
 }
 
 // Add the floor's boss at (x, y). It roars for a moment, then hunts the player.
-export function spawnBoss(x, y) {
-  const e = makeBoss(x, y, enemyStats(directorTime()));
+export function spawnBoss(x, y, def) {
+  const e = makeBoss(x, y, enemyStats(directorTime()), def);
   game.enemies.push(e);
   game.boss = e;
   emit('bossroar', { x, y });
@@ -706,9 +707,9 @@ function spawnMinion(type, x, y) {
 
 const aiCtx = {
   game, player, flow, hurt: hurtPlayer, spawn: spawnMinion, shoot: shootBolt,
-  effect: (kind, x, y, r, secs) => {
-    game.effects.push({ kind, x, y, r, t: secs, max: secs });
-    if (kind === 'slam') emit('slam', { x, y });
+  effect: (kind, x, y, r, secs, a = 0) => {
+    game.effects.push({ kind, x, y, r, t: secs, max: secs, a });
+    if (kind === 'slam' || kind === 'sweep') emit('slam', { x, y }); // the sweep lands with the slam's thump
   },
 };
 

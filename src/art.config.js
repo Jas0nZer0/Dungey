@@ -194,7 +194,8 @@ export const SPRITE_SIZE = {
   swarmer: { w: 10, h: 10 }, // 20x20, hitbox 12
   tank: { w: 18, h: 17 }, // 36x34, hitbox 28
   summoner: { w: 14, h: 18 }, // 28x36, hitbox 22
-  boss: { w: 18, h: 22 }, // 36x44, hitbox 30
+  boss: { w: 18, h: 22 }, // 36x44, hitbox 30 (the old walking boss; the arena bosses are `big`)
+  big: { w: 44, h: 48 }, // 88x96, every arena boss (T7): hitbox 80, at most hitbox + 8 wide and + 16 tall
 };
 
 // A soft ground shadow under every creature (baked into the atlas, no draw cost). Set false to drop it.
@@ -214,6 +215,7 @@ export const CREATURE_ANIM = {
   tank: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 12 } },
   summoner: { walk: { frames: 4, fps: 4 }, tell: { frames: 2, fps: 8 } },
   boss: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 6 } },
+  big: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 6 } },
 };
 export const ANIM = {
   orb: { frames: 4, fps: 8 },

@@ -101,3 +101,29 @@ export const FLOW = {
   sample: 8, // px between collision samples along a sight line
   repath: 6, // ticks between waypoint refreshes per enemy (staggered)
 };
+
+// T7: one boss per floor theme, fought only in the boss arena (src/bossarena.js), so its body may be far wider than the
+// 30 px cap that every other enemy keeps. `size` is its hitbox (a square, px) and `look` names its atlas keys. Attacks
+// are `fan` (bolts), `slam` (a ring round it), `sweep` (a cone swung in front), `charge` and `summon` (minions: the
+// "turn spawning back on" attack; `lowHpAt` of its health or less it calls `lowCount` at once). Every attack has a
+// windup, the tell, during which it does no damage. A theme without an entry here fights the Keep's warden until
+// its own boss is built (`bossDef`).
+export const BOSSES = {
+  keep: {
+    id: 'keep', name: 'WARDEN', look: 'big', size: 80, contact: 2, knock: 0,
+    hpBase: 60, hpPerDirectorHp: 12,
+    speed: 62, phase2Speed: 88,
+    wakeTime: 0.9, phase2At: 0.5, transitionTime: 1.2,
+    thinkTime: 1.3, phase2ThinkTime: 0.8,
+    slam: { range: 150, windup: 0.9, radius: 115, damage: 2, recover: 0.8 },
+    sweep: { range: 170, windup: 1.0, radius: 140, arc: 2.3, damage: 2, recover: 0.9 },
+    fan: { windup: 0.8, bolts: 5, phase2Bolts: 7, spread: 0.9, boltSpeed: 250, boltDamage: 1, boltLife: 3, boltRadius: 4, recover: 0.6 },
+    charge: { windup: 0.9, speed: 340, time: 0.6, recover: 1.1, damage: 2 },
+    summon: { windup: 1.0, count: 3, lowCount: 5, maxMinions: 8, minion: 'swarmer', recover: 0.8 },
+    lowHpAt: 0.3,
+    phase1Attacks: ['fan', 'sweep', 'slam', 'fan'],
+    phase2Attacks: ['charge', 'sweep', 'fan', 'summon', 'slam'],
+  },
+};
+
+export const bossDef = (theme) => BOSSES[theme] ?? BOSSES.keep;
