@@ -1073,10 +1073,9 @@ Proposed (to confirm before the session starts):
 **Done-when.**
 Framework (T7.1)
 - [ ] Boss table in config (size, hitbox, HP formula, attacks, phase trigger) replaces `BOSS`; HP still grows with the director.
-- [x] Arena map builder outside `floorgen.js` (`src/bossarena.js`, `src/bossarena.config.js`), deterministic from the seed, 3 layouts; `floorgen.js`, its config, its test and the RNG order have no diff.
-- [x] No 2:00 spawn. The lair is the floor's boss room (`layout.boss`): walking into it starts the fade, the arena swaps in at
-  full black, the door is shut until the boss or the player dies; death opens the door, unlocks the stairs, queues the
-  pick and gives embers; walking out through the door fades back to the floor. (A drawn sleeping boss in the lair comes
+- [x] The lair is built outside `floorgen.js` (`src/lair.js`): the floor's boss room grown into rock, deterministic; `floorgen.js`, its config, its test and the RNG order have no diff.
+- [x] No 2:00 spawn. Walking into the lair (the real boss room) seals its doorways until the boss or the player dies; death
+  opens them, unlocks the stairs, queues the pick and gives embers. No fade, no second map. (A drawn sleeping boss in the lair comes
   with each boss's art; until then the lair has no marker.)
 - [x] Regular spawns pause in the arena; the clock runs. (A boss attack that spawns minions, especially at low health, is part of each boss's attack set.)
 - [x] HUD line no longer shows a countdown ("Find the boss in its lair" / "Slay the boss: the door is shut"). The seeded simulation stays deterministic (tests green).
@@ -1084,19 +1083,36 @@ Per boss (T7.2 Keep warden, T7.3 Sunken sea hag, T7.4 Crypt lich, T7.5 Caverns m
 - [ ] Unique 84 to 96 px design for the theme (walk, tell, hurt), appended atlas keys on every sheet.
 - [ ] 3 to 4 themed attacks plus a phase change; every attack has a tell that precedes damage (tested).
 - [ ] Boss sounds for roar, tells and death.
+**Change of plan (owner, 2026-12-15, after trying the warden).** The separate arena map felt unnatural, and the fight was far too
+easy at level 1. So: (1) the boss room is part of the real map and the player is locked into it, no fade and no second map;
+(2) the fight is much harder. `src/bossarena.js` and its config and test are gone.
 **Progress.**
-- T7.1 (done): lair, arena, fade, door, spawns paused, HUD; commit `fdeb84c`.
-- T7.2 Keep warden (built, waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js` (hitbox 80 px, HP formula as
-  before, speed 62/88). Attacks, each with a windup tell: `fan` (crossbow volley, 5 bolts, 7 in phase 2), `sweep` (a cone of
-  2.3 rad and 140 px swung in front, hatched cone and dotted edges as the tell), `slam` (shield slam, ring of 115 px),
-  `charge` (phase 2, 340 px/s), `summon` (squires, 3, or 5 at 30% health or less, cap 8); phase 2 at 50% health with an
-  invulnerable roar. Art: `src/art/bosses.js` (`BOSS_DESIGNS.keep`, 44x48 native = 88x96 px, parts `top`, `legs0-2`,
-  `sword`, `swordUp`; atlas keys `big:walk0-3` and `big:tell0-1` with the usual `:f`, `:L`, `:Lf`), appended last and packed
-  last so no older rectangle moves (checked rect by rect on all seven sheets: 0 changed, 0 moved, 24 new `big:*` each; atlas
-  1024x658 to 1024x930, so the atlas size cap in the layout test went from 3 MB to 4 MB). Every other floor fights the warden
-  until its own boss lands (`bossDef(theme)` falls back to the Keep; the sheet falls back the same way). The old 30 px
-  `boss:*` art and `BOSS` config stay for now (tests spawn it; removal is a T7.9 decision). Sounds: the warden reuses the
-  existing `bossroar`, `slam` (the sweep lands with the same thump) and `bossdeath`; no audio pin moved.
+- T7.1 (done, reworked): `src/lair.js` and `src/lair.config.js`. After `generateFloor` (never inside it; no RNG, no change to
+  `floorgen.js`) `shapeLair(layout)` picks the boss room (floorgen's own room whenever it can be grown to a good size, which
+  was 174 of 300 floors; otherwise the best other room at least 60 walking steps from the spawn, never the spawn or exit
+  room), grows it into the surrounding rock toward 24x14 tiles (never into another room or corridor, always leaving a wall
+  ring and two tiles from the map edge; smallest result over 300 floors 13x9, median 21x14), clears its clutter, and lists its
+  doorways (corridor mouths). `layout.lair = { x, y, w, h, cx, cy, doors }`, `layout.boss` points at its centre. Tests:
+  `tests/lair.test.mjs` (deterministic, input untouched, fighting size, reachable with the exit still reachable, only rock
+  or clutter turned to floor). Walking 2 tiles into the lair seals every doorway (they become wall), dismisses enemies
+  outside, wakes the boss at the lair spot farthest from the player and gives 1.2 s of grace; spawns stay paused; the clock
+  runs. The boss's death opens the doorways again, unlocks the stairs, queues the pick and pays embers. HUD: "Find the boss
+  in its lair" / "Slay the boss: the doors are sealed".
+- T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
+  (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
+  speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
+  does no damage): `fan` (crossbow volley, 5/7/9 bolts, a second slower row in phase 3), `sweep` (a cone of 2.2 rad and 125 px,
+  hatched cone as the tell), `slam` (shield slam, ring of 112 px; from phase 2 a ring of 12 bolts with one gap leaves it),
+  `charge` (phase 2 and 3, twice in a row in phase 3), `summon` (squires: 3, 5 in phase 3, cap 9) and a squire wave on a clock
+  from phase 2 (every 14 s, 8 s in phase 3). All numbers sit in `BOSSES.keep` for tuning. Rough check with a crude dodging bot
+  (`level 1`, starter weapon, 5 hearts, strafes and sidesteps bolts): the first-pass tuning won 15 of 20 in 24 s; the new one
+  wins 2 of 40 with 1 heart left and fights last about 45 s (a person dodges better than the bot; this is the knob to turn).
+  Art: `src/art/bosses.js` (`BOSS_DESIGNS.keep`, 44x48 native = 88x96 px; atlas keys `big:walk0-3`, `big:tell0-1` with `:f`, `:L`,
+  `:Lf`), appended and packed last so no older rectangle moves (checked rect by rect on all seven sheets: 0 changed, 0
+  moved, 24 new `big:*` each; atlas 1024x658 to 1024x930, atlas size cap in the layout test 3 MB to 4 MB). Every other floor
+  fights the warden until its own boss lands (`bossDef(theme)`; the sheet falls back the same way). The old 30 px `boss:*` art
+  and `BOSS` config stay for now (tests spawn it; removal is a T7.9 decision). Sounds: the warden reuses `bossroar`, `slam`
+  (the sweep and the doors sealing land with the same thump) and `bossdeath`; no audio pin moved.
 - T7.3 to T7.8: not started (one per floor, each after the owner's look at the one before).
 
 Wrap-up (T7.9)

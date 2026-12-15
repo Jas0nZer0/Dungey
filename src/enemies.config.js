@@ -111,18 +111,22 @@ export const FLOW = {
 export const BOSSES = {
   keep: {
     id: 'keep', name: 'WARDEN', look: 'big', size: 80, contact: 2, knock: 0,
-    hpBase: 60, hpPerDirectorHp: 12,
-    speed: 62, phase2Speed: 88,
-    wakeTime: 0.9, phase2At: 0.5, transitionTime: 1.2,
-    thinkTime: 1.3, phase2ThinkTime: 0.8,
-    slam: { range: 150, windup: 0.9, radius: 115, damage: 2, recover: 0.8 },
-    sweep: { range: 170, windup: 1.0, radius: 140, arc: 2.3, damage: 2, recover: 0.9 },
-    fan: { windup: 0.8, bolts: 5, phase2Bolts: 7, spread: 0.9, boltSpeed: 250, boltDamage: 1, boltLife: 3, boltRadius: 4, recover: 0.6 },
-    charge: { windup: 0.9, speed: 340, time: 0.6, recover: 1.1, damage: 2 },
-    summon: { windup: 1.0, count: 3, lowCount: 5, maxMinions: 8, minion: 'swarmer', recover: 0.8 },
-    lowHpAt: 0.3,
-    phase1Attacks: ['fan', 'sweep', 'slam', 'fan'],
-    phase2Attacks: ['charge', 'sweep', 'fan', 'summon', 'slam'],
+    // T7 (owner, 2026-12-15: "much harder"): about four times the health of the first pass, three phases, quicker pacing.
+    hpBase: 100, hpPerDirectorHp: 30,
+    speeds: [66, 88, 110], // px/s walking, per phase
+    thinks: [1.1, 0.7, 0.45], // s of walking between attacks, per phase
+    wakeTime: 0.9, phase2At: 0.65, phase3At: 0.3, transitionTime: 1.2,
+    slam: { range: 140, windup: 0.8, radius: 112, damage: 2, recover: 0.6, ring: 12, ringSpeed: 180 },
+    sweep: { range: 150, windup: 0.95, radius: 125, arc: 2.2, damage: 2, recover: 0.7 },
+    fan: { windup: 0.7, bolts: 5, phase2Bolts: 7, phase3Bolts: 9, rows2: 1, rows3: 2, spread: 0.95, boltSpeed: 260, boltDamage: 1, boltLife: 3, boltRadius: 4, recover: 0.5 },
+    charge: { windup: 0.9, speed: 380, time: 0.6, recover: 0.8, damage: 2, twice: true },
+    summon: { windup: 0.9, count: 3, lowCount: 5, maxMinions: 9, minion: 'swarmer', recover: 0.6 },
+    waveEvery: [1e9, 14, 8], // s between squire waves, per phase (none in phase 1)
+    attacks: [
+      ['fan', 'sweep', 'slam', 'fan', 'sweep'],
+      ['charge', 'sweep', 'fan', 'slam', 'fan', 'sweep'],
+      ['charge', 'fan', 'slam', 'sweep', 'fan', 'charge', 'slam'],
+    ],
   },
 };
 

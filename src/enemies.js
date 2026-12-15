@@ -269,15 +269,21 @@ function thinkSummoner(e, ctx, dt) {
 }
 
 // ---------- boss ----------
+// A boss runs in up to three phases (src/enemies.config.js BOSSES): its health falls below `phase2At`, then `phase3At`
+// of the maximum. Per-phase numbers are arrays [phase 1, 2, 3]; the old walking boss (BOSS) has two phases and falls back.
 
-function bossSpeed(e) {
-  const B = e.def ?? BOSS;
-  return e.phase === 2 ? B.phase2Speed : B.speed;
-}
+const perPhase = (B, e, key, legacy) => {
+  const list = B[key];
+  if (list) return list[Math.min(e.phase, list.length) - 1];
+  return legacy(B, e);
+};
+const bossSpeed = (e) => { const B = e.def ?? BOSS; return perPhase(B, e, 'speeds', (b, x) => (x.phase >= 2 ? b.phase2Speed : b.speed)); };
+const bossThink = (e) => { const B = e.def ?? BOSS; return perPhase(B, e, 'thinks', (b, x) => (x.phase >= 2 ? b.phase2ThinkTime : b.thinkTime)); };
+const bossList = (e) => { const B = e.def ?? BOSS; return perPhase(B, e, 'attacks', (b, x) => (x.phase >= 2 ? b.phase2Attacks : b.phase1Attacks)); };
 
 function pickBossAttack(e, ctx) {
   const B = e.def ?? BOSS;
-  const list = e.phase === 2 ? B.phase2Attacks : B.phase1Attacks;
+  const list = bossList(e);
   const d = Math.hypot(ctx.player.x - e.x, ctx.player.y - e.y);
   for (let i = 0; i < list.length; i++) {
     const name = list[(e.atkIdx + i) % list.length];
@@ -290,6 +296,27 @@ function pickBossAttack(e, ctx) {
   return 'fan';
 }
 
+// The wave timer: from phase 2 the boss calls squires on a clock, besides any summon in its attack list.
+function waveDue(e) {
+  const B = e.def ?? BOSS;
+  return !!B.waveEvery && e.phase >= 2 && e.waveT <= 0 && e.minions < B.summon.maxMinions;
+}
+
+// Bolts in one volley (a row of the wall).
+export const fanBolts = (B, phase) => (phase >= 3 ? B.fan.phase3Bolts ?? B.fan.phase2Bolts : phase === 2 ? B.fan.phase2Bolts : B.fan.bolts);
+
+function fireFan(e, ctx, B) {
+  const n = fanBolts(B, e.phase);
+  const rows = e.phase >= 3 ? (B.fan.rows3 ?? 1) : e.phase === 2 ? (B.fan.rows2 ?? 1) : 1;
+  for (let r = 0; r < rows; r++) { // later rows are slower and offset by half a gap: a wall with moving holes
+    const step = n === 1 ? 0 : B.fan.spread / (n - 1);
+    for (let i = 0; i < n; i++) {
+      const a = e.aim + B.fan.spread * (n === 1 ? 0 : i / (n - 1) - 0.5) + (r % 2 ? step / 2 : 0);
+      ctx.shoot(e.x, e.y, a, B.fan.boltSpeed * (1 - 0.24 * r), B.fan.boltDamage, B.fan.boltLife, B.fan.boltRadius);
+    }
+  }
+}
+
 function resolveBossAttack(e, ctx) {
   const { player } = ctx;
   const B = e.def ?? BOSS;
@@ -298,6 +325,10 @@ function resolveBossAttack(e, ctx) {
       ctx.effect('slam', e.x, e.y, B.slam.radius, 0.3);
       const d = Math.hypot(player.x - e.x, player.y - e.y);
       if (d <= B.slam.radius) ctx.hurt(B.slam.damage);
+      if (B.slam.ring && e.phase >= 2) { // the shockwave: a ring of bolts leaves the slam, with one gap in it
+        const n = B.slam.ring;
+        for (let i = 0; i < n; i++) if (i !== 0) ctx.shoot(e.x, e.y, e.aim + (i / n) * Math.PI * 2, B.slam.ringSpeed, 1, 2.5, 4);
+      }
       e.state = 'recover';
       e.stateT = B.slam.recover;
       break;
@@ -313,22 +344,18 @@ function resolveBossAttack(e, ctx) {
       e.stateT = B.sweep.recover;
       break;
     }
-    case 'fan': {
-      const n = e.phase === 2 ? B.fan.phase2Bolts : B.fan.bolts;
-      for (let i = 0; i < n; i++) {
-        const a = e.aim + B.fan.spread * (n === 1 ? 0 : i / (n - 1) - 0.5);
-        ctx.shoot(e.x, e.y, a, B.fan.boltSpeed, B.fan.boltDamage, B.fan.boltLife, B.fan.boltRadius);
-      }
+    case 'fan':
+      fireFan(e, ctx, B);
       e.state = 'recover';
       e.stateT = B.fan.recover;
       break;
-    }
     case 'charge':
       e.state = 'attack';
       e.stateT = B.charge.time;
       break;
     case 'summon':
-      summonMinions(e, ctx, B.summon.minion, B.lowHpAt && e.hp <= e.maxHp * B.lowHpAt ? B.summon.lowCount : B.summon.count, B.summon.maxMinions);
+      summonMinions(e, ctx, B.summon.minion, e.phase >= 3 && B.summon.lowCount ? B.summon.lowCount : B.summon.count, B.summon.maxMinions);
+      if (B.waveEvery) e.waveT = B.waveEvery[Math.min(e.phase, B.waveEvery.length) - 1];
       e.state = 'recover';
       e.stateT = B.summon.recover;
       break;
@@ -343,16 +370,20 @@ function thinkBoss(e, ctx, dt) {
   const B = e.def ?? BOSS;
   const { player } = ctx;
   const d = Math.hypot(player.x - e.x, player.y - e.y);
+  if (e.waveT === undefined) e.waveT = B.waveEvery ? B.waveEvery[0] : 1e9;
+  e.waveT -= dt;
 
-  // Phase change: invulnerable roar, then faster with new attacks.
-  if (e.phase === 1 && e.hp <= e.maxHp * B.phase2At) {
-    e.phase = 2;
+  // Phase change: an invulnerable roar, then faster, with new attacks.
+  const want = B.phase3At && e.hp <= e.maxHp * B.phase3At ? 3 : e.hp <= e.maxHp * B.phase2At ? 2 : 1;
+  if (want > e.phase) {
+    e.phase = want;
     e.state = 'transition';
     e.stateT = B.transitionTime;
     e.invuln = true;
     e.atkIdx = 0;
     e.tell = 'enrage';
     e.tellMax = B.transitionTime;
+    if (B.waveEvery) e.waveT = Math.min(e.waveT, 2);
   }
 
   e.stateT -= dt;
@@ -360,19 +391,18 @@ function thinkBoss(e, ctx, dt) {
     case 'wake':
       e.vx = 0;
       e.vy = 0;
-      if (e.stateT <= 0) { e.state = 'walk'; e.stateT = B.thinkTime; endTell(e); }
+      if (e.stateT <= 0) { e.state = 'walk'; e.stateT = bossThink(e); endTell(e); }
       break;
     case 'transition':
       e.vx = 0;
       e.vy = 0;
-      if (e.stateT <= 0) { e.invuln = false; e.state = 'walk'; e.stateT = B.phase2ThinkTime; endTell(e); }
+      if (e.stateT <= 0) { e.invuln = false; e.state = 'walk'; e.stateT = bossThink(e); endTell(e); }
       break;
     case 'walk':
       chase(e, ctx, bossSpeed(e), dt);
       if (e.stateT <= 0) {
-        e.attack = pickBossAttack(e, ctx);
-        const w = B[e.attack].windup;
-        startWindup(e, e.attack, w, ctx);
+        e.attack = waveDue(e) ? 'summon' : pickBossAttack(e, ctx);
+        startWindup(e, e.attack, B[e.attack].windup, ctx);
         e.vx = 0;
         e.vy = 0;
       }
@@ -386,19 +416,29 @@ function thinkBoss(e, ctx, dt) {
     case 'attack': // the charge itself
       e.vx = Math.cos(e.aim) * B.charge.speed;
       e.vy = Math.sin(e.aim) * B.charge.speed;
-      if (e.stateT <= 0) { e.state = 'recover'; e.stateT = B.charge.recover; }
+      if (e.stateT <= 0) {
+        if (e.phase >= 3 && B.charge.twice && !e.charged) { // a second charge straight away, from where it stopped
+          e.charged = true;
+          startWindup(e, 'charge', B.charge.windup * 0.6, ctx);
+        } else {
+          e.charged = false;
+          e.state = 'recover';
+          e.stateT = B.charge.recover;
+        }
+      }
       break;
     case 'recover':
       e.vx = 0;
       e.vy = 0;
       if (e.stateT <= 0) {
         e.state = 'walk';
-        e.stateT = e.phase === 2 ? B.phase2ThinkTime : B.thinkTime;
+        e.stateT = bossThink(e);
       }
       break;
     default:
       break;
   }
+  void d;
 }
 
 // ---------- entry point ----------

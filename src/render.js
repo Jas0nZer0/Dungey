@@ -13,6 +13,7 @@ import { game, runSummary, clockTime, fadeLevel, timeLeft } from './game.js';
 import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { ENEMIES, BOSS, BOSSES } from './enemies.config.js';
+import { fanBolts } from './enemies.js';
 import { stairsArrow } from './arrow.js';
 import { build, xpForLevel, cardName, cardDesc, synergiesGained } from './build.js';
 import { UPGRADES } from './upgrades.config.js';
@@ -317,7 +318,7 @@ function drawTell(e) {
       break;
     }
     case 'fan': {
-      const n = e.phase === 2 ? B.fan.phase2Bolts : B.fan.bolts;
+      const n = fanBolts(B, e.phase);
       for (let i = 0; i < n; i++) dotLine(sx, sy, e.aim + B.fan.spread * (n === 1 ? 0 : i / (n - 1) - 0.5), 260, 0.35 + 0.5 * p);
       break;
     }
@@ -374,7 +375,7 @@ function drawEnemies() {
     const left = facesLeft(e);
     const suffix = (left ? 'L' : '') + (white ? 'f' : '');
     blitCreature(`${look}:${name}${f}${suffix ? `:${suffix}` : ''}`, look, sx, sy);
-    if (e.type === 'boss' && e.phase === 2) { // enraged: embers circle the boss
+    if (e.type === 'boss' && e.phase >= 2) { // enraged: embers circle the boss
       for (let i = 0; i < 6; i++) {
         const a = T * 3 + (i * Math.PI) / 3;
         blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * (e.w * 0.9), sy + Math.sin(a) * (e.w * 0.9));
@@ -506,7 +507,7 @@ function drawBossBar() {
   const y = 88; // top centre, under the timer (the level bar has the bottom)
   fill('rgba(0,0,0,0.6)');
   ctx.fillRect(x - 3, y - 3, w + 6, 20);
-  fill(b.phase === 2 ? '#d83a3a' : '#e0b030');
+  fill(b.phase >= 3 ? '#b01030' : b.phase === 2 ? '#d83a3a' : '#e0b030');
   ctx.fillRect(x, y, w * Math.max(0, b.hp / b.maxHp), 14);
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 1;
@@ -749,11 +750,11 @@ function drawHud(colors) {
     txt(`Floor ${game.floor}`, ex - 16, 22);
     blit('icon:stairs:2', ex - 16 - measureText(`Floor ${game.floor}`, 2) - 6 - 16, 8);
   }
-  if (game.layout.exit || game.arena) {
+  if (game.layout.exit) {
     let line = 'Boss slain: stairs open';
-    if (game.arena) line = game.arena.open ? 'Boss slain: leave by the door' : 'Slay the boss: the door is shut';
+    if (game.arena) line = 'Slay the boss: the doors are sealed';
     else if (!game.exitUnlocked) line = 'Find the boss in its lair';
-    fill(game.exitUnlocked || game.arena?.open ? '#8fe3ff' : text);
+    fill(game.exitUnlocked ? '#8fe3ff' : text);
     txt(line, VIEW_W - 12, 46);
     fill(text);
   }
@@ -825,7 +826,7 @@ function drawFade() {
   TXT.align = 'center';
   TXT.size = TEXT.title;
   TXT.color = '#ffffff';
-  txt(game.transition.kind === 'descend' ? `FLOOR ${game.transition.to}` : game.transition.kind === 'arena' ? 'BOSS' : '', VIEW_W / 2, VIEW_H / 2 - 20);
+  txt(`FLOOR ${game.transition.to}`, VIEW_W / 2, VIEW_H / 2 - 20);
   TXT.size = TEXT.body;
   TXT.align = 'left';
   ctx.globalAlpha = 1;

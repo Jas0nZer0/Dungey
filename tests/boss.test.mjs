@@ -7,24 +7,24 @@ import { SPRITE_SIZE, CREATURE_ANIM } from '../src/art.config.js';
 import * as D from '../src/art/data.js';
 import { BOSS_DESIGNS } from '../src/art/bosses.js';
 import { player } from '../src/entities.js';
-import { isFloor, mapWidth, mapHeight } from '../src/map.js';
+import { isFloor } from '../src/map.js';
 import { game, resetGame, updateGame, spawnEnemy } from '../src/game.js';
 
 const run = (ticks, each) => { for (let i = 0; i < ticks; i++) { updateGame(STEP); if (each) each(i); } };
 const secs = (s) => Math.round(s / STEP);
 const THEMES = ['keep', 'sunken', 'crypt', 'caverns', 'forge', 'abyss', 'hell'];
 
-// Walk into the boss room and wait out the fade: leaves the player in the arena with the boss awake.
-function toArena(seed = 5, theme = 'keep') {
+// Walk into the boss lair: leaves the player in the sealed room with the boss awake.
+function toArena(seed = 5) {
   resetGame({ seed });
   game.spawnCd = 1e9;
   game.fireCd = 1e9;
   game.iframes = 1e9;
-  const bt = game.layout.boss;
-  player.x = (bt.tx + 0.5) * TILE;
-  player.y = (bt.ty + 0.5) * TILE;
-  run(secs(2.6));
-  assert.ok(game.arena && game.boss, 'in the arena');
+  const r = game.layout.lair;
+  player.x = (r.x + 3.5) * TILE;
+  player.y = (r.cy + 0.5) * TILE;
+  run(secs(0.3));
+  assert.ok(game.arena && game.boss, 'locked in with the boss');
   game.iframes = 0;
   game.grace = 0;
   return game.boss;
@@ -46,23 +46,21 @@ test('T7: every theme has a boss definition (the Keep warden until its own exist
         assert.ok(rows.every((r) => r.length === sz.w));
       }
     }
-    for (const attack of [...def.phase1Attacks, ...def.phase2Attacks]) assert.ok(def[attack].windup > 0.5, `${id}: ${attack} has a tell of at least half a second`);
+    for (const attack of def.attacks.flat()) assert.ok(def[attack].windup > 0.5, `${id}: ${attack} has a tell of at least half a second`);
   }
   assert.ok(Object.keys(BOSS_DESIGNS.keep.parts).length >= 6);
 });
 
-test('T7: in the arena the boss has its definition (80 px body), wakes, and never leaves the room', () => {
+test('T7: in the arena the boss has its definition (80 px body), wakes, and never leaves the lair', () => {
   const b = toArena();
   assert.equal(b.def, BOSSES.keep);
   assert.equal(b.w, 80);
-  let worst = 0;
+  const r = game.layout.lair;
   const minions = () => game.enemies.filter((e) => e !== b);
   run(secs(40), () => {
     game.hp = 99;
     game.iframes = 1e9;
-    player.x = Math.min(Math.max(player.x, 3 * TILE), 27 * TILE);
-    worst = Math.max(worst, Math.abs(b.x - 15 * TILE), Math.abs(b.y - 8.5 * TILE));
-    assert.ok(b.x > TILE && b.x < (mapWidth - 1) * TILE && b.y > TILE && b.y < (mapHeight - 1) * TILE, 'inside the arena walls');
+    assert.ok(b.x > r.x * TILE && b.x < (r.x + r.w) * TILE && b.y > r.y * TILE && b.y < (r.y + r.h) * TILE, 'inside the lair walls');
     assert.ok(isFloor(Math.floor(b.x / TILE), Math.floor(b.y / TILE)), 'on open floor');
   });
   assert.ok(game.enemies.includes(b));
@@ -99,7 +97,7 @@ test('T7 warden: the sweep hits only inside its cone', () => {
     game.grace = 0;
     game.hp = 50;
     b.state = 'windup'; b.attack = 'sweep'; b.tell = 'sweep'; b.tellMax = 1; b.stateT = 0; b.aim = 0; b.invuln = false;
-    b.x = 12 * TILE; b.y = 8.5 * TILE;
+    b.x = (game.layout.lair.cx + 0.5) * TILE; b.y = (game.layout.lair.cy + 0.5) * TILE;
     player.x = b.x + dx; player.y = b.y + dy;
     updateGame(STEP);
     return game.hp < 50;
@@ -110,10 +108,10 @@ test('T7 warden: the sweep hits only inside its cone', () => {
   assert.ok(!strike(0, 110), 'beside it, outside the cone');
 });
 
-test('T7 warden: at low health it calls a bigger wave, capped, and its minions give no XP', () => {
+test('T7 warden: in its last phase it calls a bigger wave, capped, and its minions give no XP', () => {
   const b = toArena();
   b.hp = b.maxHp * 0.2;
-  b.phase = 2;
+  b.phase = 3;
   b.state = 'windup'; b.attack = 'summon'; b.tell = 'summon'; b.tellMax = 1; b.stateT = 0;
   b.invuln = false;
   run(2);

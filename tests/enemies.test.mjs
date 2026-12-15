@@ -427,70 +427,57 @@ test('boss attacks all show a tell first: every attack has a nonzero windup', ()
 
 // ---------- stairs unlock ----------
 
-// Walk the player to the middle of the floor's boss room and run until the fade has swapped in the arena.
+// Walk the player into the boss lair (past its doorway) and let the fight start.
 function enterLair() {
-  const bt = game.layout.boss;
-  player.x = (bt.tx + 0.5) * TILE;
-  player.y = (bt.ty + 0.5) * TILE;
-  run(secs(0.1));
-  run(secs(2.3));
+  const r = game.layout.lair;
+  player.x = (r.cx + 0.5) * TILE;
+  player.y = (r.cy + 0.5) * TILE;
+  run(secs(0.2));
 }
 
-test('T7: no timer spawns a boss; entering its lair fades into the arena, shuts the door and wakes it', () => {
+test('T7: no timer spawns a boss; entering the lair seals every doorway and wakes the boss, its death opens them', () => {
   resetGame({ seed: 13 });
   game.spawnCd = 1e9;
   game.fireCd = 1e9;
   game.iframes = 1e9;
-  const floorLayout = game.layout;
+  const lair = game.layout.lair;
+  assert.ok(lair.doors.length >= 1, 'the lair has doorways');
+  assert.ok(lair.w >= 12 && lair.h >= 8, `lair ${lair.w}x${lair.h}`);
   game.floorTime = 5000;
   run(secs(2));
   assert.equal(game.boss, null, 'no boss however long the floor runs');
   assert.equal(game.arena, null);
-  const bt = game.layout.boss;
-  player.x = (bt.tx + 0.5) * TILE;
-  player.y = (bt.ty + 0.5) * TILE;
-  run(2);
-  assert.ok(game.transition && game.transition.kind === 'arena', 'the fade starts');
-  run(secs(2.3));
-  assert.equal(game.transition, null);
-  assert.ok(game.arena && !game.arena.open, 'the door is shut');
-  assert.equal(mapWidth, 30);
-  assert.equal(mapHeight, 17);
-  assert.ok(!isFloor(game.arena.door.tx, game.arena.door.ty), 'the door tile is a wall');
+  for (const [x, y] of lair.doors) assert.ok(isFloor(x, y), 'doorways are open while the boss sleeps');
+  const outside = spawnEnemy((lair.x - 6) * TILE, (lair.y - 6) * TILE); // an enemy outside is dismissed when the doors shut
+  enterLair();
+  assert.ok(game.arena, 'the lair is locked');
+  for (const [x, y] of lair.doors) assert.ok(!isFloor(x, y), 'every doorway is a wall');
   const b = game.boss;
-  assert.ok(b && game.enemies.includes(b), 'the boss is in the arena');
+  assert.ok(b && game.enemies.includes(b), 'the boss woke in the lair');
+  assert.ok(!game.enemies.includes(outside), 'an enemy outside was dismissed');
   assert.equal(b.state, 'wake', 'it wakes with a roar');
-  assert.ok(isFloor(Math.floor(b.x / TILE), Math.floor(b.y / TILE)));
-  const spawns = game.enemies.length;
+  const tx = Math.floor(b.x / TILE);
+  const ty = Math.floor(b.y / TILE);
+  assert.ok(tx >= lair.x && tx < lair.x + lair.w && ty >= lair.y && ty < lair.y + lair.h && isFloor(tx, ty));
   game.spawnCd = 0;
   game.time += 120;
   run(secs(3));
-  assert.ok(game.enemies.every((e) => e === b || e.owner), 'regular spawns are paused in the arena');
-  assert.ok(game.enemies.length >= spawns);
+  assert.ok(game.enemies.every((e) => e === b || e.owner), 'regular spawns are paused while it is locked');
   b.hp = 0;
   run(2);
   assert.equal(game.boss, null);
+  assert.equal(game.arena, null, 'unlocked');
   assert.equal(game.exitUnlocked, 'boss');
-  assert.ok(game.arena.open && isFloor(game.arena.door.tx, game.arena.door.ty), 'the door opens');
+  for (const [x, y] of lair.doors) assert.ok(isFloor(x, y), 'the doorways open again');
   game.pick = null;
   game.pickQueue.length = 0;
-  player.x = (game.arena.door.tx + 0.5) * TILE;
-  player.y = (game.arena.door.ty + 0.5) * TILE;
-  run(2);
-  assert.ok(game.transition && game.transition.kind === 'leave');
-  run(secs(2.3));
-  assert.equal(game.arena, null);
-  assert.equal(game.layout, floorLayout, 'back on the same floor');
-  assert.equal(mapWidth, 120);
-  assert.ok(game.bossDefeated && !game.boss);
-  assert.equal(game.exitUnlocked, 'boss', 'the stairs stay open');
   run(secs(2));
-  assert.equal(game.arena, null, 'the lair does not fire twice');
+  assert.equal(game.arena, null, 'the lair does not lock twice');
   descend();
   assert.ok(!game.bossDefeated && game.arena === null);
 });
 
-test('T7: the arena fight also starts in overtime, and the player dying in it ends the run', () => {
+test('T7: the fight also starts in overtime, and the player dying in it ends the run', () => {
   resetGame({ seed: 14 });
   game.spawnCd = 1e9;
   game.fireCd = 1e9;
