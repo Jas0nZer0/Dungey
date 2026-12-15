@@ -57,3 +57,20 @@ test('lair: the growth only ever turned rock into floor or the lair\'s own clutt
     }
   }
 });
+
+test('lair: the trail map counts walking steps to the lair, 0 at its centre, -1 in rock, and grows by one per step', () => {
+  for (const f of floors.slice(0, 30)) {
+    const l = shapeLair(f);
+    const W = l.tiles[0].length;
+    const s = l.lairSteps;
+    assert.equal(s[l.lair.cx + l.lair.cy * W], 0);
+    assert.ok(s[l.spawn.tx + l.spawn.ty * W] > 0, 'the spawn is some steps away');
+    for (let y = 1; y < l.tiles.length - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const d = s[x + y * W];
+      assert.equal(d === -1, l.tiles[y][x] === '#', 'rock has no distance');
+      if (d <= 0) continue;
+      const near = [s[x + 1 + y * W], s[x - 1 + y * W], s[x + (y + 1) * W], s[x + (y - 1) * W]].filter((v) => v >= 0);
+      assert.equal(Math.min(...near), d - 1, 'every open tile has a neighbour one step closer');
+    }
+  }
+});

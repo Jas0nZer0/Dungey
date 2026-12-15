@@ -25,6 +25,7 @@ import {
   SCALE, SPRITE_SIZE, ANIM, CREATURE_ANIM, FLASH,
 } from './art.config.js';
 import { createArt, paletteOf } from './art/sheet.js';
+import { LAIR } from './lair.config.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
 import { rasterText, fontScale, measureText, wrapText, FONTS } from './art/font.js';
 import {
@@ -203,6 +204,7 @@ function drawMap() {
       ctx.drawImage(img, r.x, r.y, TILE, TILE, x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
     }
   }
+  drawLairTrail(x0, y0, x1, y1);
   drawLair();
   drawExit();
   // props one row below the view can rise into it
@@ -259,6 +261,34 @@ function drawLair() {
     ctx.fillStyle = `rgba(${rgb},${0.35 + 0.25 * pulse})`;
     for (const [x, y] of L.doors) ctx.fillRect(x * TILE - camera.x + 2, y * TILE - camera.y + 2, TILE - 4, TILE - 4);
   }
+}
+
+// The way to the boss: within LAIR.trail walking steps of the lair every open tile is washed in the theme's accent colour,
+// the more the closer it is, and the wash pulses inward, so following the glow leads to the room. It ends when the boss dies.
+const trailStyles = new Map();
+function drawLairTrail(x0, y0, x1, y1) {
+  const steps = game.layout.lairSteps;
+  if (!steps || game.bossDefeated || game.arena) return;
+  const c = paletteOf(themeNow).accent;
+  const rgb = `${c[0]},${c[1]},${c[2]}`;
+  const wave = T * 2.2;
+  ctx.globalCompositeOperation = 'lighter'; // additive: the floor glows toward the lair's colour on dark and bright floors alike
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const d = steps[y * mapWidth + x];
+      if (d < 0 || d > LAIR.trail) continue;
+      const k = 1 - d / LAIR.trail;
+      const a = 0.42 * k ** 1.5 * (0.75 + 0.25 * Math.sin(wave + d * 0.35));
+      const q = Math.round(a * 250); // 0.004 steps, so the strings are built once and reused
+      if (q < 1) continue;
+      const key = `${rgb}|${q}`;
+      let style = trailStyles.get(key);
+      if (!style) trailStyles.set(key, style = `rgba(${rgb},${(q / 250).toFixed(3)})`);
+      ctx.fillStyle = style;
+      ctx.fillRect(x * TILE - camera.x, y * TILE - camera.y, TILE, TILE);
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 // The stairs down: iron-grilled while the boss lives, glowing once it is dead.

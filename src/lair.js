@@ -122,5 +122,6 @@ export function shapeLair(layout) {
 
     boss: { tx: cx, ty: cy, room: i },
     lair: { ...grown, cx, cy, doors },
+    lairSteps: stepsFrom(tiles, cx, cy).dist, // walking steps to the lair from every open tile (-1: rock), for the trail that leads to it
   };
 }

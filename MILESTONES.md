@@ -1106,6 +1106,11 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   while sealed, with bars across the sealed doorways; (3) bigger waves: squires come 8 at a time (12 in phase 3), up to 20 alive,
   on a clock of 16 s, 11 s, 7 s per phase, with a wave at every phase change, and a second ring when the first is blocked.
   The crude bot (which never shoots the squires) wins 1 of 30 with a mean 66 s fight.
+- T7.1 trail (owner, 2026-12-15): the theming changes gradually toward the boss room. `shapeLair` also returns `lairSteps`
+  (walking steps to the lair from every open tile, -1 in rock; `LAIR.trail` = 70). `drawLairTrail` in `render.js` washes every
+  open tile within 70 steps in the theme's accent colour (additive, stronger the closer, pulsing inward) so following the glow
+  leads to the room; it stops when the boss is dead and while the doors are sealed. The wash strings are cached. Test in
+  `tests/lair.test.mjs`. `needs human`: is it strong enough to follow, and not too much on the bright forge and hell floors?
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
