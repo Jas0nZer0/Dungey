@@ -12,7 +12,7 @@ import { mouse } from './input.js';
 import { game, runSummary, clockTime, fadeLevel, timeLeft } from './game.js';
 import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
-import { ENEMIES, BOSS, BOSSES } from './enemies.config.js';
+import { ENEMIES, BOSS, BOSSES, bossDef } from './enemies.config.js';
 import { fanBolts } from './enemies.js';
 import { stairsArrow } from './arrow.js';
 import { build, xpForLevel, cardName, cardDesc, synergiesGained } from './build.js';
@@ -238,7 +238,7 @@ function drawLair() {
   const w = L.w * TILE;
   const h = L.h * TILE;
   if (sx > VIEW_W || sy > VIEW_H || sx + w < 0 || sy + h < 0) return;
-  const c = paletteOf(themeNow).accent;
+  const c = lairColor();
   const rgb = `${c[0]},${c[1]},${c[2]}`;
   const locked = !!game.arena;
   const pulse = 0.5 + 0.5 * Math.sin(T * (locked ? 5 : 1.5));
@@ -267,6 +267,17 @@ function drawLair() {
   ctx.restore();
 }
 
+// The lair's colour: its boss's own (a deep crimson for the warden), the theme's accent where a boss has none. [r, g, b].
+function lairColor() {
+  const s = bossDef(themeNow).fx?.lair;
+  return s ? s.split(',').map(Number) : paletteOf(themeNow).accent;
+}
+// A slow double heartbeat, 0 to 1, about one beat a second and a quarter.
+function heartbeat(t) {
+  const p = (t * 0.8) % 1;
+  return Math.exp(-(((p - 0.1) / 0.06) ** 2)) + 0.65 * Math.exp(-(((p - 0.3) / 0.07) ** 2));
+}
+
 // The way to the boss: a faint light in the theme's accent colour that seems to spill out of the lair along the halls, brightest next to it
 // and gone far away (a hint of which way to go, not a wash), with its pulse running outward from the room. The room itself glows.
 // The light is one pixel per tile in a small canvas that is stretched over the view with smoothing on, so it flows softly along the
@@ -287,8 +298,7 @@ function drawLairTrail(x0, y0, x1, y1) {
   }
   const cor = game.layout.lairCorridor;
   const L = game.layout.lair;
-  const c = paletteOf(themeNow).accent;
-  const wave = T * 2.2;
+  const c = lairColor();
   const edge = L ? (L.w + L.h) / 4 : 0; // about how far the room's edge is from its centre, in steps
   const data = glowImg.data;
   const gx0 = Math.max(0, x0 - 2);
@@ -298,21 +308,21 @@ function drawLairTrail(x0, y0, x1, y1) {
   const light = (i, x, y, k0) => { // 0..1 light of the open tile i
     const d = steps[i];
     if (d < 0) return 0;
-    if (L && x >= L.x - 1 && x <= L.x + L.w && y >= L.y - 1 && y <= L.y + L.h) return k0 * 1.35 * (0.9 + 0.1 * Math.sin(T * 1.6)); // the room is the source: it glows, evenly and steadily
+    if (L && x >= L.x - 1 && x <= L.x + L.w && y >= L.y - 1 && y <= L.y + L.h) return k0 * 1.3 * (0.62 + 0.38 * heartbeat(T)); // the room is the source: it glows and throbs like a slow heartbeat
     const e = Math.max(0, d - edge); // measured from the room's edge, so the light is at full strength in the doorway and fades down the halls
     if (e > LAIR.trail) return 0;
     const k = 1 - e / LAIR.trail;
     // brightest at the lair and gone far from it; the pulse runs outward from the room (the phase grows with the distance), so the light
     // seems to spill out of it
-    return k0 * k ** 1.35 * (cor?.[i] ? 1.3 : 1) * (0.7 + 0.3 * Math.sin(e * 0.3 - wave));
+    return k0 * k ** 1.35 * (cor?.[i] ? 1.3 : 1) * (0.62 + 0.38 * heartbeat(T - e * 0.035)); // each beat travels out along the halls
   };
   for (let y = gy0; y <= gy1; y++) {
     for (let x = gx0; x <= gx1; x++) {
       const i = y * mapWidth + x;
       let a = 0;
-      if (steps[i] >= 0) a = light(i, x, y, 0.24);
+      if (steps[i] >= 0) a = light(i, x, y, 0.34);
       else { // rock: a fainter share of its brightest open neighbour's light
-        for (const j of [i - 1, i + 1, i - mapWidth, i + mapWidth]) if (steps[j] >= 0) a = Math.max(a, light(j, x, y, 0.15));
+        for (const j of [i - 1, i + 1, i - mapWidth, i + mapWidth]) if (steps[j] >= 0) a = Math.max(a, light(j, x, y, 0.2));
       }
       const o = i * 4;
       data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2];
@@ -346,7 +356,7 @@ function drawLairMood() {
   const wipe = Math.min(1, age / LAIR.wipe);
   const out = fx.endT === null ? 1 : Math.max(0, 1 - (T - fx.endT) / LAIR.release);
   if (out <= 0) return;
-  const c = paletteOf(themeNow).accent;
+  const c = lairColor();
   const rgb = `${c[0]},${c[1]},${c[2]}`;
   const ox = fx.ox - camera.x;
   const oy = fx.oy - camera.y;
@@ -391,7 +401,8 @@ function drawGates() {
   const fx = game.lairFx;
   if (!fx) return;
   const P = paletteOf(themeNow);
-  const rgb = `${P.accent[0]},${P.accent[1]},${P.accent[2]}`;
+  const lc = lairColor();
+  const rgb = `${lc[0]},${lc[1]},${lc[2]}`;
   const col = (t) => `rgb(${t[0]},${t[1]},${t[2]})`;
   const closeStart = fx.t0 + 0.12;
   const closeEnd = fx.t0 + LAIR.doorClose;
