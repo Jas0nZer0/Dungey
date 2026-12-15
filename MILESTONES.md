@@ -996,7 +996,7 @@ priest) is redrawn and signed off (the fish-man made angrier at the owner's ask)
 skull, plague bat, death knight, necromancer) is redrawn and signed off; floor 4 (Fungal Caverns: sporeling, spore
 puffball, glow moth, rhinoceros beetle, myconid shaman) is redrawn and signed off; floor 5 (Ember Forge: salamander in
 profile, magma orb, spark-fly, iron golem, forge cultist) is redrawn and signed off; floor 6 (The Abyss: void lurker,
-watcher, eye-bat, hollow colossus; the lantern wraith kept) is redrawn and signed off; floor 7 (Hell: horned devil, damned soul, hell-fly, demon brute, demon priest) is redrawn and awaits sign-off.
+watcher, eye-bat, hollow colossus; the lantern wraith kept) is redrawn and signed off; floor 7 (Hell: brimstone toad, damned soul, hell-fly, demon brute, demon priest) is redrawn and awaits sign-off.
 Then (2026-12-06) the owner tried the Keep at 1x native (no 2x scaling; branch `claude/keep-1x`, behind `?hires`,
 player and five enemies drawn, not merged) and chose to generate the art with PixelLab instead:
 `art-prompts/PIXELLAB_PROMPTS.md` lists every asset with size, frames, palette and a prompt. Importing PNGs

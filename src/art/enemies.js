@@ -963,36 +963,32 @@ const abyss = {
 
 // Hell: a horned devil, a damned soul, a hell-fly, a demon brute and a demon priest.
 const hell = {
-  // Chaser: a horned devil. Curling bone horns, a scowl over red eyes, a wide fanged grin, small bat wings, gold hide and cloven hooves.
+  // Chaser: a brimstone toad. Bulging red eyes with slit pupils, a huge maw of fangs, a pale belly, dark spots on gold hide and splayed legs that crouch and spring.
   chaser: {
     ramp: 'chaser',
     parts: {
-      wings: ['oo..........oo', 'obo........obo', 'oabo......obao', '.oao......oao.', '..o........o..'],
       top: [
-        '.oo........oo.',
-        'oyvo......ovuo',
-        'oyvoooooooovuo',
-        '.ouo455543ouo.',
-        '..o45554443o..',
-        '..o3oo44oo3o..',
-        '..o3eo33oe2o..',
-        '..o3oooooo2o..',
-        '..o2owwwwo1o..',
-        '...o2oooo1o...',
-        '..o23444432o..',
-        '...o233332o...',
+        '.oooo....oooo.',
+        'oweeo....oweeo',
+        'oeoeoo44ooeoeo',
+        '.o4444444443o.',
+        'o444244442443o',
+        'o3oooooooooo2o',
+        'o3owHHHHHHwo2o',
+        'o33oooooooo22o',
+        'o355555555552o',
+        '.o3442442432o.',
+        '..oooooooooo..',
       ],
-      armsA: ['.o4o......o3o.', 'o3o........o2o', 'oyo........oyo'],
-      armsB: ['..o4o....o3o..', '.o3o......o2o.', '.oyo......oyo.'],
-      legs0: ['...o2o..o2o...', '..o2o....o1o..', '..oao....oao..'],
-      legs1: ['....o2oo1o....', '....o2oo1o....', '...oao..oao...'],
+      crouch: ['.o3o......o2o.', 'oyyo......oyyo'],
+      spring: ['..o3o....o2o..', '..o3o....o2o..', '.oyyo....oyyo.'],
     },
     anims: {
       walk: [
-        [['wings', 0, 6], ['legs0', 0, 13], ['top', 0, 1], ['armsA', 0, 10]],
-        [['wings', 0, 5], ['legs1', 0, 13], ['top', 0, 0], ['armsB', 0, 9]],
-        [['wings', 0, 6], ['legs0', 0, 13], ['top', 0, 1], ['armsA', 0, 10]],
-        [['wings', 0, 5], ['legs1', 0, 13], ['top', 0, 0], ['armsB', 0, 9]],
+        [['crouch', 0, 14], ['top', 0, 3]],
+        [['spring', 0, 12], ['top', 0, 1]],
+        [['spring', 0, 13], ['top', 0, 2]],
+        [['crouch', 0, 14], ['top', 0, 3]],
       ],
     },
   },
