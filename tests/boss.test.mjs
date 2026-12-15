@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TILE, STEP } from '../src/config.js';
 import { BOSSES, bossDef } from '../src/enemies.config.js';
-import { SPRITE_SIZE, CREATURE_ANIM } from '../src/art.config.js';
+import { BOSS_SLOTS } from '../src/art.config.js';
 import * as D from '../src/art/data.js';
-import { BOSS_DESIGNS } from '../src/art/bosses.js';
+import { BOSS_DESIGNS, BOSS_CANVAS } from '../src/art/bosses.js';
 import { player } from '../src/entities.js';
 import { isFloor } from '../src/map.js';
 import { game, resetGame, updateGame, spawnEnemy } from '../src/game.js';
@@ -30,25 +30,27 @@ function toArena(seed = 5) {
   return game.boss;
 }
 
-test('T7: every theme has a boss definition (the Keep warden until its own exists), at most 80 px, and its sprite follows the size rules', () => {
+test('T7: every theme has a boss definition (the Keep warden until its own exists), at most 80 px, and its rig fits the size rules', () => {
   for (const id of THEMES) {
     const def = bossDef(id);
     assert.ok(def.size >= 60 && def.size <= 80, `${id}: hitbox 60 to 80 px`);
-    const sz = SPRITE_SIZE[def.look];
-    assert.ok(sz.w * 2 <= def.size + 8, `${id}: sprite at most hitbox + 8 wide`);
-    assert.ok(sz.h * 2 <= def.size + 16 + 16, `${id}: sprite at most hitbox + 16 tall (a 3/4 view crown may rise)`);
-    assert.ok(sz.h * 2 >= 84 && sz.h * 2 <= 96, `${id}: about three times a regular mob (84 to 96 px)`);
-    const frames = D.creatureFrames(def.look, id);
-    for (const [anim, list] of Object.entries(CREATURE_ANIM[def.look])) {
-      assert.equal(frames[anim].length, list.frames, `${id}: ${anim} frame count`);
-      for (const rows of frames[anim]) {
-        assert.equal(rows.length, sz.h);
-        assert.ok(rows.every((r) => r.length === sz.w));
-      }
+    const design = D.bossDesignOf(id);
+    let x0 = 99; let y0 = 99; let x1 = 0; let y1 = 0;
+    for (const [name, slot] of Object.entries(BOSS_SLOTS)) {
+      const p = design.parts[name];
+      assert.ok(p.rows.length <= slot.h && p.rows.every((r) => r.length <= slot.w), `${id}: ${name} fits its atlas slot`);
+      x0 = Math.min(x0, p.ox); y0 = Math.min(y0, p.oy);
+      x1 = Math.max(x1, p.ox + Math.max(...p.rows.map((r) => r.length))); y1 = Math.max(y1, p.oy + p.rows.length);
     }
+    assert.ok(x1 <= BOSS_CANVAS.w && y1 <= BOSS_CANVAS.h, `${id}: inside the 44x48 canvas`);
+    assert.ok((x1 - x0) * 2 <= def.size + 8, `${id}: at most hitbox + 8 wide (${(x1 - x0) * 2} px)`);
+    const tall = (y1 - y0) * 2;
+    assert.ok(tall >= 84 && tall <= 96, `${id}: about three times a regular mob (${tall} px tall)`);
+    for (const piv of ['body', 'offhand', 'weapon']) assert.equal(design.pivots[piv].length, 2);
     for (const attack of def.attacks.flat()) assert.ok(def[attack].windup > 0.5, `${id}: ${attack} has a tell of at least half a second`);
+    assert.equal(def.looks.length, 3, `${id}: a look per phase`);
   }
-  assert.ok(Object.keys(BOSS_DESIGNS.keep.parts).length >= 6);
+  assert.deepEqual(Object.keys(BOSS_DESIGNS.keep.parts).sort(), Object.keys(BOSS_SLOTS).sort());
 });
 
 test('T7: in the arena the boss has its definition (80 px body), wakes, and never leaves the lair', () => {
@@ -128,6 +130,6 @@ test('T7: every theme sheet carries the same big:* keys', async () => {
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const lay = Sheet.layout();
   const keys = Object.keys(lay.rects).filter((k) => k.startsWith('big:'));
-  assert.equal(keys.length, 24);
+  assert.equal(keys.length, 12, '6 parts, each with a flash silhouette');
   for (const id of THEMES) assert.ok(art.rawPixels(id).data.length > 0);
 });

@@ -195,7 +195,13 @@ export const SPRITE_SIZE = {
   tank: { w: 18, h: 17 }, // 36x34, hitbox 28
   summoner: { w: 14, h: 18 }, // 28x36, hitbox 22
   boss: { w: 18, h: 22 }, // 36x44, hitbox 30 (the old walking boss; the arena bosses are `big`)
-  big: { w: 44, h: 48 }, // 88x96, every arena boss (T7): hitbox 80, at most hitbox + 8 wide and + 16 tall
+};
+
+// T7: the arena bosses are rigs (src/art/bosses.js, src/bossrig.js): parts moved and turned at draw time. Each part has a fixed
+// atlas slot (native pixels, x2 on the sheet; a design's part grid is padded into it), so every theme's boss shares one layout.
+// The assembled boss is 44x48 native = 88x96 px (about three times a regular mob), hitbox 80 px.
+export const BOSS_SLOTS = {
+  body: { w: 40, h: 44 }, offhand: { w: 18, h: 30 }, weapon: { w: 14, h: 30 }, legs0: { w: 24, h: 12 }, legs1: { w: 24, h: 12 }, legs2: { w: 24, h: 12 },
 };
 
 // A soft ground shadow under every creature (baked into the atlas, no draw cost). Set false to drop it.
@@ -215,7 +221,6 @@ export const CREATURE_ANIM = {
   tank: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 12 } },
   summoner: { walk: { frames: 4, fps: 4 }, tell: { frames: 2, fps: 8 } },
   boss: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 6 } },
-  big: { walk: { frames: 4, fps: 5 }, tell: { frames: 2, fps: 6 } },
 };
 export const ANIM = {
   orb: { frames: 4, fps: 8 },

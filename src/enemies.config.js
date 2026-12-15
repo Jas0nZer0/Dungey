@@ -121,7 +121,14 @@ export const BOSSES = {
     fan: { windup: 0.7, bolts: 5, phase2Bolts: 7, phase3Bolts: 9, rows2: 1, rows3: 2, spread: 0.95, boltSpeed: 260, boltDamage: 1, boltLife: 3, boltRadius: 4, recover: 0.5 },
     charge: { windup: 0.9, speed: 380, time: 0.6, recover: 0.8, damage: 2, twice: true },
     summon: { windup: 0.9, count: 8, lowCount: 12, maxMinions: 20, minion: 'swarmer', recover: 0.6 }, // a wave of 8, 12 in the last phase
-    waveEvery: [16, 11, 7], // s between squire waves, per phase (none in phase 1)
+    waveEvery: [16, 11, 7],
+    // how it looks as it grows stronger (draw-time only, src/render.js drawBoss): a colour wash `tint` (r,g,b) of strength `a`,
+    // an additive `glow` colour for the eyes, the blade's flames and the aura, and `cracks` of light across the chest.
+    looks: [
+      null,
+      { tint: '255,110,40', a: 0.24, glow: '255,160,60', flames: 1, aura: 5 },
+      { tint: '190,20,20', a: 0.38, glow: '255,70,50', flames: 2, aura: 10, cracks: true },
+    ], // s between squire waves, per phase (none in phase 1)
     attacks: [
       ['fan', 'sweep', 'slam', 'fan', 'summon', 'sweep'],
       ['charge', 'sweep', 'fan', 'slam', 'fan', 'sweep'],

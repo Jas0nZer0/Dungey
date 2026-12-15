@@ -26,6 +26,9 @@ import {
 } from './art.config.js';
 import { createArt, paletteOf } from './art/sheet.js';
 import { LAIR } from './lair.config.js';
+import { bossPose, partPoint } from './bossrig.js';
+import { bossDesignOf } from './art/data.js';
+import { BOSS_CANVAS } from './art/bosses.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
 import { rasterText, fontScale, measureText, wrapText, FONTS } from './art/font.js';
 import {
@@ -417,6 +420,153 @@ function drawTell(e) {
   }
 }
 
+// ---------- the boss rig ----------
+// An arena boss is drawn part by part (legs, body, off-hand, weapon) from `big:*` atlas rects, each moved and turned by the pose
+// (src/bossrig.js), with its phase look on top: a colour wash (cached per part), glowing eyes, flames on the blade, an ember aura and,
+// in the last phase, cracks of light across the chest. Everything is drawn straight onto the canvas; only the washes are cached.
+const washed = new Map();
+function washedPart(key, tint, a) {
+  const id = `${themeNow}|${key}|${tint}|${a}`;
+  let c = washed.get(id);
+  if (!c) {
+    const r = R[key];
+    c = makeCanvas(r.w, r.h);
+    const g = c.getContext('2d');
+    g.drawImage(S.canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    g.globalCompositeOperation = 'source-atop'; // only where the part has pixels
+    g.fillStyle = `rgba(${tint},${a})`;
+    g.fillRect(0, 0, r.w, r.h);
+    washed.set(id, c);
+  }
+  return c;
+}
+
+function drawRigParts(design, pose, white, look, oxs, oys) {
+  const part = (name, fn) => {
+    const p = design.parts[name];
+    const key = `big:${name}${white ? ':f' : ''}`;
+    const r = R[key];
+    const src = look && !white ? washedPart(key, look.tint, look.a) : S.canvas;
+    const sx = look && !white ? 0 : r.x;
+    const sy = look && !white ? 0 : r.y;
+    ctx.save();
+    if (fn) fn();
+    ctx.drawImage(src, sx, sy, r.w, r.h, p.ox * 2, p.oy * 2, r.w, r.h);
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.translate(oxs, oys);
+  const turn = (name) => {
+    const q = pose.parts[name];
+    const pv = design.pivots[name];
+    ctx.translate((pv[0] + q.dx) * 2, (pv[1] + q.dy) * 2);
+    ctx.rotate(q.rot);
+    ctx.translate(-pv[0] * 2, -pv[1] * 2);
+  };
+  part(`legs${pose.leg}`);
+  ctx.save();
+  turn('body');
+  part('body');
+  part('offhand', () => turn('offhand'));
+  ctx.restore();
+  return () => ctx.restore(); // the caller draws the weapon (it needs ghost copies), then calls this
+}
+
+function drawBoss(e, sx, sy, left, white) {
+  const design = bossDesignOf(themeNow);
+  const B = e.def;
+  const pose = bossPose(e, T);
+  const ox = Math.round(sx - BOSS_CANVAS.w);
+  const oy = Math.round(sy + e.w / 2 + 2 - BOSS_CANVAS.h * 2);
+  const k = e.state === 'transition' ? 1 - Math.max(0, e.stateT) / (e.tellMax || 1) : 1;
+  const to = e.phase - 1;
+  const from = e.state === 'transition' ? (e.prevPhase ?? e.phase) - 1 : to;
+  const lookOf = (i) => B.looks?.[i] ?? null;
+  // the ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + e.w / 2 - 1, 36, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  if (left) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
+  const passes = from === to ? [[to, 1]] : [[from, 1], [to, k]];
+  for (const [i, alpha] of passes) {
+    const lk = lookOf(i);
+    ctx.globalAlpha = alpha;
+    const end = drawRigParts(design, pose, white, lk, ox, oy);
+    // weapon, with a ghost trail while it swings
+    const w = design.parts.weapon;
+    const key = `big:weapon${white ? ':f' : ''}`;
+    const r = R[key];
+    const src = lk && !white ? washedPart(key, lk.tint, lk.a) : S.canvas;
+    const wx = lk && !white ? 0 : r.x;
+    const wy = lk && !white ? 0 : r.y;
+    const q = pose.parts.weapon;
+    const pv = design.pivots.weapon;
+    ctx.save();
+    ctx.translate((design.pivots.body[0] + pose.parts.body.dx) * 2, (design.pivots.body[1] + pose.parts.body.dy) * 2);
+    ctx.rotate(pose.parts.body.rot);
+    ctx.translate(-design.pivots.body[0] * 2, -design.pivots.body[1] * 2);
+    const ghosts = pose.swing > 0.05 && e.attack === 'sweep' ? [0.9, 0.45] : [];
+    for (const g of ghosts) { // earlier positions of the blade, fading
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.28 * pose.swing * (g === 0.9 ? 0.6 : 1);
+      ctx.translate((pv[0] + q.dx) * 2, (pv[1] + q.dy) * 2);
+      ctx.rotate(q.rot + g * 1.4);
+      ctx.translate(-pv[0] * 2, -pv[1] * 2);
+      ctx.drawImage(src, wx, wy, r.w, r.h, w.ox * 2, w.oy * 2, r.w, r.h);
+      ctx.restore();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.translate((pv[0] + q.dx) * 2, (pv[1] + q.dy) * 2);
+    ctx.rotate(q.rot);
+    ctx.translate(-pv[0] * 2, -pv[1] * 2);
+    ctx.drawImage(src, wx, wy, r.w, r.h, w.ox * 2, w.oy * 2, r.w, r.h);
+    ctx.restore();
+    end();
+  }
+  ctx.globalAlpha = 1;
+  // light effects, in the same mirrored space
+  const look = lookOf(to);
+  const P = (part, pt) => { const p = partPoint(design, pose, part, pt); return [ox + p[0] * 2, oy + p[1] * 2]; };
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = look?.glow ?? '255,226,140';
+  if (look) { // eyes
+    for (const eye of design.eyes) { const [x, y] = P('body', eye); ctx.fillStyle = `rgba(${glow},0.28)`; ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.3); ctx.fill(); ctx.fillStyle = `rgba(${glow},0.7)`; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 6.3); ctx.fill(); }
+    if (look.flames) { // the blade burns
+      const [gx, gy, len] = design.blade;
+      const n = 4 + look.flames * 3;
+      for (let i = 0; i < n; i++) {
+        const d = 4 + (i / (n - 1)) * (len - 4);
+        const [x, y] = P('weapon', [gx, gy + d]);
+        const f = 0.5 + 0.5 * Math.sin(T * 17 + i * 1.9);
+        ctx.fillStyle = `rgba(${glow},${0.28 + 0.3 * f})`;
+        ctx.beginPath(); ctx.arc(x + Math.sin(T * 9 + i) * 1.5, y - 2 - f * (3 + look.flames * 2), 3 + look.flames + f * 2, 0, 6.3); ctx.fill();
+      }
+    }
+    if (look.cracks) { // light splits the armour
+      const [cx, cy] = design.chest;
+      const pulse = 0.45 + 0.35 * Math.sin(T * 6);
+      ctx.strokeStyle = `rgba(${glow},${pulse})`;
+      ctx.lineWidth = 2;
+      for (const path of [[[0, 0], [-3, 4], [-1, 8], [-5, 12]], [[0, 0], [3, 3], [2, 8], [6, 11]], [[0, 0], [0, -4], [-3, -8]]]) {
+        ctx.beginPath();
+        path.forEach(([dx, dy], i) => { const [x, y] = P('body', [cx + dx, cy + dy]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+      }
+    }
+  }
+  if (pose.cast > 0.02) { // power gathering at the blade tip
+    const [gx, gy, len] = design.blade;
+    const [x, y] = P('weapon', [gx, gy + len]);
+    const c = pose.cast;
+    ctx.fillStyle = `rgba(${glow},${0.18 + 0.3 * c})`;
+    ctx.beginPath(); ctx.arc(x, y, 5 + 11 * c * (0.8 + 0.2 * Math.sin(T * 24)), 0, 6.3); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+}
+
 // ---------- enemies and effects ----------
 // Enemies face the player, with a few pixels of dead zone so one standing right above or below the
 // player does not flicker. Render-only state, kept out of the entity.
@@ -442,16 +592,28 @@ function drawEnemies() {
     const sy = Math.round(e.y - camera.y);
     if (sx < -40 || sx > VIEW_W + 40 || sy < -40 || sy > VIEW_H + 40) continue;
     const look = e.def?.look ?? e.type; // an arena boss draws its own big sprite
-    const anims = CREATURE_ANIM[look];
-    const name = e.tell && anims.tell ? 'tell' : 'walk'; // the telegraph pose while an attack winds up
-    const f = frameAt(anims[name], e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anims[name].frames);
-    const white = e.flash > 0 || e.invuln || (e.tell && Math.floor(e.stateT * 16) % 2 === 0); // blink while telegraphing
+    const anims = look === 'big' ? null : CREATURE_ANIM[look];
+    const name = e.tell && anims?.tell ? 'tell' : 'walk'; // the telegraph pose while an attack winds up
+    const f = anims ? frameAt(anims[name], e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anims[name].frames) : 0;
+    const blink = Math.floor(e.stateT * 16) % 2 === 0;
+    // a rig boss tells with its pose; it only flashes white in the last third of a windup, when it hurts it and in the phase roar
+    const white = look === 'big'
+      ? e.flash > 0 || (e.invuln && blink) || (!!e.tell && e.tellMax > 0 && e.stateT < e.tellMax * 0.33 && blink)
+      : e.flash > 0 || e.invuln || (e.tell && blink); // blink while telegraphing
     const left = facesLeft(e);
     const suffix = (left ? 'L' : '') + (white ? 'f' : '');
-    blitCreature(`${look}:${name}${f}${suffix ? `:${suffix}` : ''}`, look, sx, sy);
-    if (e.type === 'boss' && e.phase >= 2) { // enraged: embers circle the boss
-      for (let i = 0; i < 6; i++) {
-        const a = T * 3 + (i * Math.PI) / 3;
+    if (look === 'big') {
+      if (e.state === 'attack' && e.attack === 'charge') for (const g of [1, 2]) { // afterimages trail the charge
+        ctx.globalAlpha = 0.22 / g;
+        drawBoss(e, sx - Math.sign(e.vx) * g * 16, sy - Math.sign(e.vy) * g * 10, left, true);
+        ctx.globalAlpha = 1;
+      }
+      drawBoss(e, sx, sy, left, white);
+    } else blitCreature(`${look}:${name}${f}${suffix ? `:${suffix}` : ''}`, look, sx, sy);
+    const aura = e.type === 'boss' ? (e.def?.looks?.[e.phase - 1]?.aura ?? (e.phase >= 2 ? 6 : 0)) : 0;
+    if (aura > 0) { // grown stronger: embers circle the boss
+      for (let i = 0; i < aura; i++) {
+        const a = T * 3 + (i * Math.PI * 2) / aura;
         blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * (e.w * 0.9), sy + Math.sin(a) * (e.w * 0.9));
       }
     }

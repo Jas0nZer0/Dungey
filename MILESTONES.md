@@ -1111,6 +1111,20 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   open tile within 70 steps in the theme's accent colour (additive, stronger the closer, pulsing inward) so following the glow
   leads to the room; it stops when the boss is dead and while the doors are sealed. The wash strings are cached. Test in
   `tests/lair.test.mjs`. `needs human`: is it strong enough to follow, and not too much on the bright forge and hell floors?
+- T7.3 animation rig and phase looks (owner, 2026-12-15: "more animations ... and change the palette / sprites at the health
+  thresholds"): the boss is now a rig. `src/art/bosses.js` holds parts (`body`, `offhand`, `weapon`, `legs0-2`) with pivots, each
+  fitting a fixed slot (`BOSS_SLOTS` in `art.config.js`), so every theme's boss shares one atlas layout; atlas keys `big:<part>` and
+  `big:<part>:f` (12 rects, replacing the 24 whole-frame ones; atlas 1024x784). `src/bossrig.js` (pure) gives the pose from the boss's
+  state: keyframes per attack (`POSES`: sweep = blade raised back then a wide slash with a ghost trail; slam = shield drawn back then
+  bashed forward; fan = blade up and shield raised to aim, then recoil; summon = both arms raised then slammed down; charge = crouch
+  then a hard lean with afterimages), a roar between phases (blade up, shaking), a rising wake, and a walk bob; a boss may bring its
+  own `poses` and `roar` in its definition. The boss counts `strikeT` since an attack landed (strike over 0.22 s, settle over
+  0.45 s). Phase looks, at draw time only (`BOSSES.keep.looks`): phase 2 a hot wash, glowing eyes, a burning blade and 5 orbiting
+  embers; phase 3 a crimson wash, brighter flames, 10 embers and cracks of light across the chest; the wash fades in over the roar.
+  The wash is cached per part. A rig boss flashes white only in the last third of a windup (the pose is the tell now), when hit and in
+  the roar. Tests: `tests/bossrig.test.mjs`. Rect by rect against the previous commit: no rectangle outside `big:*` changed or moved on
+  any of the seven sheets; the seven pins moved on purpose. `needs human`: do the swings, bash and casting read, and do the phases
+  look stronger? Each later boss draws its own parts into the same slots and may set its own poses.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

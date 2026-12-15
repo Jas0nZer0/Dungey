@@ -395,13 +395,13 @@ const CREATURE_DECALS = {
 
 // T6: a theme can draw its own design of a creature (src/art/enemies.js ENEMY_DESIGNS); otherwise
 // the shared grid above is used. Own designs carry their own decals (none by default).
-export const BIG_BOSS = 'big';
-// The boss of `theme` (src/art/bosses.js), the Keep's warden where a theme has none yet.
-const bossOf = (theme) => BOSS_DESIGNS[theme] ?? BOSS_DESIGNS.keep;
-export const designOf = (name, theme) => (name === BIG_BOSS ? bossOf(theme) : ENEMY_DESIGNS[theme]?.[name] ?? CREATURES[name]);
+export const designOf = (name, theme) => ENEMY_DESIGNS[theme]?.[name] ?? CREATURES[name];
+
+// The boss rig of `theme` (src/art/bosses.js), the Keep's warden where a theme has none yet.
+export const bossDesignOf = (theme) => BOSS_DESIGNS[theme] ?? BOSS_DESIGNS.keep;
 
 function buildFrames(name, decals, theme) {
-  const own = name === BIG_BOSS ? bossOf(theme) : ENEMY_DESIGNS[theme]?.[name];
+  const own = ENEMY_DESIGNS[theme]?.[name];
   const c = own ?? CREATURES[name];
   const { w, h } = SPRITE_SIZE[name];
   const deco = (own ? own.decals : CREATURE_DECALS[name]) ?? {};

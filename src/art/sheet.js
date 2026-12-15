@@ -3,12 +3,12 @@
 // per thing from a single source. Pure of the DOM except the injected `makeCanvas(w, h)`, so tests
 // pass a fake canvas and Node can build the atlas without a browser.
 import {
-  PALETTE, SCALE, SPRITE_SIZE, THEMES, CREATURE_SHADOW, PLAYER_LOOK,
+  PALETTE, SCALE, SPRITE_SIZE, THEMES, CREATURE_SHADOW, PLAYER_LOOK, BOSS_SLOTS,
 } from '../art.config.js';
 import { VIEW_W, VIEW_H } from '../config.js';
 import {
   CREATURES, SMALL, TELEGRAPH, CURSOR, ICONS, ICON_LEGEND, PANEL, SOCKET,
-  creatureLegend, creatureFrames, creatureDecals, tileEntries, designOf, BIG_BOSS,
+  creatureLegend, creatureFrames, creatureDecals, tileEntries, bossDesignOf,
 } from './data.js';
 
 export function parseColor(hex) {
@@ -54,11 +54,11 @@ function shadowRows(w, h) {
 }
 
 // Creature keys: `${name}:${anim}${i}` plus `:f` (flash silhouette), `:L` (facing left), `:Lf`.
-function creatureEntries(theme, names = Object.keys(CREATURES)) {
+function creatureEntries(theme) {
   const out = [];
-  for (const name of names) {
+  for (const name of Object.keys(CREATURES)) {
     const sz = SPRITE_SIZE[name];
-    const legend = creatureLegend(designOf(name, theme).ramp);
+    const legend = creatureLegend(CREATURES[name].ramp);
     const shadow = { rows: shadowRows(sz.w, sz.h), legend: SHADOW_LEGEND, noSil: true };
     const flash = name === 'player' ? 'flashHurt' : 'white';
     const decals = creatureDecals(name, theme);
@@ -73,6 +73,20 @@ function creatureEntries(theme, names = Object.keys(CREATURES)) {
         out.push({ key: `${key}:Lf`, ...base, flip: true, silhouette: flash });
       });
     }
+  }
+  return out;
+}
+
+// The boss rig's parts (T7): `big:<part>` and the white flash silhouette `big:<part>:f`, each padded into its slot (BOSS_SLOTS).
+function bossEntries(theme) {
+  const design = bossDesignOf(theme);
+  const legend = creatureLegend(design.ramp);
+  const out = [];
+  for (const [part, slot] of Object.entries(BOSS_SLOTS)) {
+    const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part].rows[y] ?? '').padEnd(slot.w, '.'));
+    const base = { pw: slot.w * SCALE, ph: slot.h * SCALE, layers: [{ rows, legend }] };
+    out.push({ key: `big:${part}`, ...base });
+    out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' });
   }
   return out;
 }
@@ -123,7 +137,7 @@ export function entries(propSet = 'keep', tileSet = 'classic', theme = 'keep') {
     ...groupEntries({ cursor: CURSOR }),
     ...groupEntries({ panel: PANEL, socket: SOCKET }),
     ...iconEntries(),
-    ...creatureEntries(theme, [BIG_BOSS]), // last, and packed last (layout), so no older rectangle moves
+    ...bossEntries(theme), // last, and packed last (layout), so no older rectangle moves
   ];
   entryCache.set(ck, list);
   return list;
@@ -140,7 +154,7 @@ export function layout() {
   let rowH = 0;
   // shelf packing, tallest first, so rows of mixed heights waste little space
   const all = entries();
-  const order = [...all.filter((e) => !e.key.startsWith(`${BIG_BOSS}:`)).sort((a, b) => b.ph - a.ph), ...all.filter((e) => e.key.startsWith(`${BIG_BOSS}:`))];
+  const order = [...all.filter((e) => !e.key.startsWith('big:')).sort((a, b) => b.ph - a.ph), ...all.filter((e) => e.key.startsWith('big:'))];
   for (const e of order) {
     if (x + e.pw > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
     rects[e.key] = { x, y, w: e.pw, h: e.ph };

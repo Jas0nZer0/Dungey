@@ -331,6 +331,7 @@ function resolveBossAttack(e, ctx) {
         for (let i = 0; i < n; i++) if (i !== 0) ctx.shoot(e.x, e.y, e.aim + (i / n) * Math.PI * 2, B.slam.ringSpeed, 1, 2.5, 4);
       }
       e.state = 'recover';
+      e.strikeT = 0;
       e.stateT = B.slam.recover;
       break;
     }
@@ -342,12 +343,14 @@ function resolveBossAttack(e, ctx) {
       da = Math.atan2(Math.sin(da), Math.cos(da));
       if (Math.hypot(dx, dy) <= B.sweep.radius + player.w / 2 && Math.abs(da) <= B.sweep.arc / 2) ctx.hurt(B.sweep.damage);
       e.state = 'recover';
+      e.strikeT = 0;
       e.stateT = B.sweep.recover;
       break;
     }
     case 'fan':
       fireFan(e, ctx, B);
       e.state = 'recover';
+      e.strikeT = 0;
       e.stateT = B.fan.recover;
       break;
     case 'charge':
@@ -358,6 +361,7 @@ function resolveBossAttack(e, ctx) {
       summonMinions(e, ctx, B.summon.minion, e.phase >= 3 && B.summon.lowCount ? B.summon.lowCount : B.summon.count, B.summon.maxMinions);
       if (B.waveEvery) e.waveT = B.waveEvery[Math.min(e.phase, B.waveEvery.length) - 1];
       e.state = 'recover';
+      e.strikeT = 0;
       e.stateT = B.summon.recover;
       break;
     default:
@@ -377,6 +381,7 @@ function thinkBoss(e, ctx, dt) {
   // Phase change: an invulnerable roar, then faster, with new attacks.
   const want = B.phase3At && e.hp <= e.maxHp * B.phase3At ? 3 : e.hp <= e.maxHp * B.phase2At ? 2 : 1;
   if (want > e.phase) {
+    e.prevPhase = e.phase;
     e.phase = want;
     e.state = 'transition';
     e.stateT = B.transitionTime;
@@ -388,6 +393,7 @@ function thinkBoss(e, ctx, dt) {
   }
 
   e.stateT -= dt;
+  if (e.strikeT !== undefined) e.strikeT += dt; // how long since the last attack landed (the rig's strike and settle)
   switch (e.state) {
     case 'wake':
       e.vx = 0;
@@ -403,6 +409,7 @@ function thinkBoss(e, ctx, dt) {
       chase(e, ctx, bossSpeed(e), dt);
       if (e.stateT <= 0) {
         e.attack = waveDue(e) ? 'summon' : pickBossAttack(e, ctx);
+        e.strikeT = undefined;
         startWindup(e, e.attack, B[e.attack].windup, ctx);
         e.vx = 0;
         e.vy = 0;
@@ -423,6 +430,7 @@ function thinkBoss(e, ctx, dt) {
           startWindup(e, 'charge', B.charge.windup * 0.6, ctx);
         } else {
           e.charged = false;
+          e.strikeT = 0;
           e.state = 'recover';
           e.stateT = B.charge.recover;
         }
