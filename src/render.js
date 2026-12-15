@@ -610,7 +610,8 @@ function drawEnemies() {
     if (look === 'big') {
       if (e.state === 'attack' && e.attack === 'charge') for (const g of [1, 2]) { // afterimages trail the charge
         ctx.globalAlpha = 0.22 / g;
-        drawBoss(e, sx - Math.sign(e.vx) * g * 16, sy - Math.sign(e.vy) * g * 10, left, true);
+        const sp = Math.hypot(e.vx, e.vy) || 1;
+        drawBoss(e, sx - (e.vx / sp) * g * 24, sy - (e.vy / sp) * g * 24, left, true);
         ctx.globalAlpha = 1;
       }
       if (e.state === 'attack' && e.attack === 'charge') drawDash(ctx, e, sx, sy, T, e.def);

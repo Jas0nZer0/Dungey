@@ -433,6 +433,7 @@ function thinkBoss(e, ctx, dt) {
         } else {
           e.charged = false;
           e.strikeT = 0;
+          ctx.effect('stomp', e.x, e.y, e.w * 0.9, 0.7); // it lands in a burst of dust
           e.state = 'recover';
           e.stateT = B.charge.recover;
         }

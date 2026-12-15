@@ -1139,6 +1139,13 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   Colours per boss in `fx` (`danger`, `light`, `dust`). Hit areas, damage and timings did not change. The render tests' fake
   canvas learned gradients. Tests: `tests/bossfx.test.mjs` (every effect draws over its whole life; telegraph geometry equals the
   attack's; same seed, same picture). `needs human`: do they look right and stay readable?
+- T7.4 follow-up (owner, 2026-12-15): a better charge and a round summon circle. The charge now has a wind-up at the boss's
+  feet (a pulsing glow, dust kicked up behind, cracks), a lane with an energy band racing down it faster as the strike nears, dashed
+  rails, double chevrons that fade in and out, and a dotted ring plus a bar where it will stand when it stops; the dash itself
+  has a scorched path behind, dust sprayed off both sides, embers, speed streaks, nested pressure arcs ahead of the shield and
+  afterimages along the real heading; it lands in a burst of dust and chips (`stomp`, no ring, since nothing is hit there). The
+  summon rune is now a true circle centred on the boss, at the radius the squires arrive at (`e.w / 2 + 24`), two rings turning
+  against each other with sigils, a star and sparks lifting toward the boss.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
