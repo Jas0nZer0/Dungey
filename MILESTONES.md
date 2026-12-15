@@ -995,7 +995,7 @@ distinct-hue and readability test stays). Floor 2 (Sunken Halls: fish-man, jelly
 priest) is redrawn and signed off (the fish-man made angrier at the owner's ask); floor 3 (Crypt: ghoul, floating
 skull, plague bat, death knight, necromancer) is redrawn and signed off; floor 4 (Fungal Caverns: sporeling, spore
 puffball, glow moth, rhinoceros beetle, myconid shaman) is redrawn and signed off; floor 5 (Ember Forge: salamander in
-profile, magma orb, spark-fly, iron golem, forge cultist) is redrawn and signed off; floor 6 (The Abyss: void hound,
+profile, magma orb, spark-fly, iron golem, forge cultist) is redrawn and signed off; floor 6 (The Abyss: void spawn,
 watcher, eye-bat, hollow colossus; the lantern wraith kept) is redrawn and awaits sign-off; floor 7 is still the first pass.
 Then (2026-12-06) the owner tried the Keep at 1x native (no 2x scaling; branch `claude/keep-1x`, behind `?hires`,
 player and five enemies drawn, not merged) and chose to generate the art with PixelLab instead:
