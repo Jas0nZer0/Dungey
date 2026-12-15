@@ -781,37 +781,32 @@ const forge = {
 
 // The Abyss: a void hound, an eyestalk watcher, an eye-bat, a hollow colossus and a lantern wraith.
 const abyss = {
-  // Chaser: a void spawn. Horns sweeping out, a glowing third eye on its brow over two glowing angry eyes, a huge jagged maw of interlocking fangs on a red throat, long clawed arms and crouched legs.
+  // Chaser: a void hound in profile. Pricked ear, hackles along its back, a red eye under a heavy brow, a long snout with jaws open on fangs, a deep chest and tucked waist, a raised tail and a loping gait.
   chaser: {
     ramp: 'chaser',
     parts: {
       top: [
-        'o............o',
-        'o4o........o3o',
-        '.o4o.oooo.o3o.',
-        '..o4o5444o3o..',
-        '..o44oeeo43o..',
-        '.o4oo4444oo3o.',
-        '.o4ppo33opp2o.',
-        '.o3oooooooo2o.',
-        '.o2wHwHHwHw2o.',
-        '.o2HwHwwHwH2o.',
-        '..o2oooooo2o..',
-        '..o22333322o..',
-        '...o122221o...',
+        '..........o...',
+        '.........o4o..',
+        'o.......o443o.',
+        'o3o.o.oo44oe3o',
+        '.o3o4o4443333o',
+        '..o4444433oHwo',
+        '..o3333333oHHo',
+        '..o2333332owo.',
+        '..o2222222oo..',
+        '..o211oo221o..',
       ],
-      armsA: ['.o3o......o2o.', 'o3o........o2o', 'o2o........o1o', 'yoy........yoy'],
-      armsB: ['..o3o....o2o..', '.o3o......o2o.', '.o2o......o1o.', '.yoy......yoy.'],
-      legs0: ['...o2o..o2o...', '..o2o....o1o..', '.oyo......oyo.'],
-      legs1: ['....o2oo1o....', '....o2oo1o....', '...oyo..oyo...'],
-      legs2: ['....o2o.o1o...', '...o2o...o1o..', '..oyo....oyo..'],
+      legs0: ['..o2o....o2o..', '..o2o.....o2o.', '.o2o......o2o.', 'oco........oco'],
+      legs1: ['..o2o...o2o...', '...o2o..o2o...', '...o2o..o2o...', '..oco..oco....'],
+      legs2: ['..o2o...o2o...', '..o2o....o2o..', '...o2o...o2o..', '...oco...oco..'],
     },
     anims: {
       walk: [
-        [['legs0', 0, 13], ['top', 0, 1], ['armsA', 0, 10]],
-        [['legs1', 0, 13], ['top', 0, 0], ['armsB', 0, 9]],
-        [['legs2', 0, 13], ['top', 0, 1], ['armsA', 0, 10]],
-        [['legs1', 0, 13], ['top', 0, 0], ['armsB', 0, 9]],
+        [['legs0', 0, 11], ['top', 0, 2]],
+        [['legs2', 0, 11], ['top', 0, 1]],
+        [['legs1', 0, 11], ['top', 0, 2]],
+        [['legs2', 0, 11], ['top', 0, 1]],
       ],
     },
   },
