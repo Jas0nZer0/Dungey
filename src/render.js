@@ -27,6 +27,7 @@ import {
 import { createArt, paletteOf } from './art/sheet.js';
 import { LAIR } from './lair.config.js';
 import { bossPose, partPoint } from './bossrig.js';
+import { drawBossTell, drawBossEffect, drawBossBolt, drawDash } from './bossfx.js';
 import { bossDesignOf } from './art/data.js';
 import { BOSS_CANVAS } from './art/bosses.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
@@ -365,6 +366,10 @@ function drawTell(e) {
   const sy = Math.round(e.y - camera.y);
   const p = 1 - Math.max(0, e.stateT) / e.tellMax; // 0 at the start of the windup, 1 at the strike
   const B = e.def ?? BOSS;
+  if (e.type === 'boss') {
+    const rows = e.phase >= 3 ? (B.fan.rows3 ?? 1) : e.phase === 2 ? (B.fan.rows2 ?? 1) : 1;
+    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: fanBolts(B, e.phase), rows })) return;
+  }
   switch (e.tell) {
     case 'sweep': { // the cone the blade will cover: it fills in as the strike nears
       ctx.save();
@@ -596,9 +601,9 @@ function drawEnemies() {
     const name = e.tell && anims?.tell ? 'tell' : 'walk'; // the telegraph pose while an attack winds up
     const f = anims ? frameAt(anims[name], e.type === 'boss' ? 0 : (e.phase / (Math.PI * 2)) * anims[name].frames) : 0;
     const blink = Math.floor(e.stateT * 16) % 2 === 0;
-    // a rig boss tells with its pose; it only flashes white in the last third of a windup, when it hurts it and in the phase roar
+    // a rig boss tells with its pose; it only flashes white in the last fifth of a windup, when it hurts it and in the phase roar
     const white = look === 'big'
-      ? e.flash > 0 || (e.invuln && blink) || (!!e.tell && e.tellMax > 0 && e.stateT < e.tellMax * 0.33 && blink)
+      ? e.flash > 0 || (e.invuln && blink) || (!!e.tell && e.tellMax > 0 && e.stateT < e.tellMax * 0.18 && blink)
       : e.flash > 0 || e.invuln || (e.tell && blink); // blink while telegraphing
     const left = facesLeft(e);
     const suffix = (left ? 'L' : '') + (white ? 'f' : '');
@@ -608,6 +613,7 @@ function drawEnemies() {
         drawBoss(e, sx - Math.sign(e.vx) * g * 16, sy - Math.sign(e.vy) * g * 10, left, true);
         ctx.globalAlpha = 1;
       }
+      if (e.state === 'attack' && e.attack === 'charge') drawDash(ctx, e, sx, sy, T, e.def);
       drawBoss(e, sx, sy, left, white);
     } else blitCreature(`${look}:${name}${f}${suffix ? `:${suffix}` : ''}`, look, sx, sy);
     const aura = e.type === 'boss' ? (e.def?.looks?.[e.phase - 1]?.aura ?? (e.phase >= 2 ? 6 : 0)) : 0;
@@ -626,6 +632,7 @@ function drawEffect(fx) {
   const sy = Math.round(fx.y - camera.y);
   if (sx < -200 || sx > VIEW_W + 200 || sy < -200 || sy > VIEW_H + 200) return;
   const k = fx.t / fx.max; // 1 at the start, 0 at the end
+  if (drawBossEffect(ctx, fx, sx, sy, k, T, fx.def ?? game.boss?.def ?? BOSSES.keep, VIEW_W, VIEW_H)) return;
   switch (fx.kind) {
     case 'spark': blitC(`spark:${Math.min(ANIM.spark.frames - 1, Math.floor((1 - k) * ANIM.spark.frames))}`, sx, sy, 1.4); break;
     case 'puff': blitC(`puff:${Math.min(ANIM.puff.frames - 1, Math.floor((1 - k) * ANIM.puff.frames))}`, sx, sy, Math.max(1, fx.r / 16)); break;
@@ -668,7 +675,8 @@ function drawEnemyProjectiles() {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
     if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20) continue;
-    blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale((b.r + 2) * 2, 12));
+    if (b.style) drawBossBolt(ctx, b, x, y, T, game.boss?.def ?? BOSSES.keep);
+    else blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale((b.r + 2) * 2, 12));
   }
 }
 

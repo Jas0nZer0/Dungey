@@ -7,6 +7,7 @@ export function installFakeCanvas() {
   const ctx = new Proxy({}, {
     get(_t, k) {
       if (k === 'measureText') return () => ({ width: 10 });
+      if (k === 'createRadialGradient' || k === 'createLinearGradient') return (...a) => { rec.calls.push({ k, a }); return { addColorStop() {} }; };
       // save and restore keep the translate offset and the style properties, like a real context
       if (k === 'save') return () => { stack.push([rec.tx, rec.ty, { ...rec.sets }]); rec.calls.push({ k }); };
       if (k === 'restore') return () => { const [x, y, sets] = stack.pop() ?? [0, 0, {}]; rec.tx = x; rec.ty = y; rec.sets = sets; rec.calls.push({ k }); };
@@ -26,6 +27,8 @@ export function installFakeCanvas() {
     getContext: () => ({
       createImageData: (cw, ch) => ({ data: new Uint8ClampedArray(cw * ch * 4), width: cw, height: ch }),
       putImageData() {},
+      drawImage() {},
+      fillRect() {},
     }),
   });
   globalThis.document = {

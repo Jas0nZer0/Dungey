@@ -111,6 +111,7 @@ export const FLOW = {
 export const BOSSES = {
   keep: {
     id: 'keep', name: 'WARDEN', look: 'big', size: 80, contact: 2, knock: 0,
+    fx: { danger: '255,84,48', light: '255,236,170', dust: '160,150,140' }, // attack effect colours (src/bossfx.js)
     // T7 (owner, 2026-12-15: "much harder"): about four times the health of the first pass, three phases, quicker pacing.
     hpBase: 100, hpPerDirectorHp: 30,
     speeds: [66, 88, 110], // px/s walking, per phase

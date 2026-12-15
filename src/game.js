@@ -540,7 +540,7 @@ function reapDead() {
     if (e === game.boss) {
       game.boss = null;
       game.bossDefeated = true;
-      game.effects.push({ kind: 'bossdeath', x: e.x, y: e.y, r: 90, t: 0.6, max: 0.6 });
+      game.effects.push({ kind: 'bossdeath', x: e.x, y: e.y, r: e.def ? 150 : 90, t: e.def ? 1.7 : 0.6, max: e.def ? 1.7 : 0.6, seed: 5, def: e.def });
       emit('bossdeath', { x: e.x, y: e.y });
       if (!game.exitUnlocked) unlockExit('boss');
       unlockLair();
@@ -668,11 +668,11 @@ function hurtPlayer(dmg) {
   return true;
 }
 
-function shootBolt(x, y, angle, speed, damage, life, r) {
+function shootBolt(x, y, angle, speed, damage, life, r, style) {
   if (game.grace > 0) return;
   emit('ebolt');
   game.enemyProjectiles.push({
-    x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, damage, r,
+    x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, damage, r, style,
   });
 }
 
@@ -685,11 +685,13 @@ function spawnMinion(type, x, y) {
   return spawnEnemy(x, y, type);
 }
 
+let fxSeed = 1;
 const aiCtx = {
   game, player, flow, hurt: hurtPlayer, spawn: spawnMinion, shoot: shootBolt,
-  effect: (kind, x, y, r, secs, a = 0) => {
-    game.effects.push({ kind, x, y, r, t: secs, max: secs, a });
-    if (kind === 'slam' || kind === 'sweep') emit('slam', { x, y }); // the sweep lands with the slam's thump
+  effect: (kind, x, y, r, secs, a = 0, w = 0) => {
+    game.effects.push({ kind, x, y, r, t: secs, max: secs, a, w, seed: fxSeed++, def: game.boss?.def }); // render-only; the seed only shapes the sparks
+    if (kind === 'slam' || kind === 'sweep' || kind === 'slamHit' || kind === 'sweepHit') emit('slam', { x, y }); // the sweep lands with the slam's thump
+    if (kind === 'roar') emit('bossroar', { x, y });
   },
 };
 

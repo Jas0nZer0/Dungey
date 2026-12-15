@@ -1125,6 +1125,20 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   the roar. Tests: `tests/bossrig.test.mjs`. Rect by rect against the previous commit: no rectangle outside `big:*` changed or moved on
   any of the seven sheets; the seven pins moved on purpose. `needs human`: do the swings, bash and casting read, and do the phases
   look stronger? Each later boss draws its own parts into the same slots and may set its own poses.
+- T7.4 attack effects (owner, 2026-12-15: "they look very placeholder, they need to look really good"): `src/bossfx.js`, drawing
+  only (gradients and strokes on the canvas, no atlas art, no particle pool; every particle is a function of the effect's seed and
+  progress, so a pause freezes it and nothing touches the simulation). Telegraphs use exactly the attack's own geometry: the sweep
+  cone fills from one edge to the other with a scan line and tick marks; the slam is a disc growing out to the real radius with
+  rune ticks turning on the rim and cracks creeping out; the volley shows one glowing ray per bolt (every row) with pulses running
+  down it and a muzzle flare; the charge is the whole lane (as long as the dash, as wide as the boss) with marching chevrons and a
+  stop bar; the summon is a turning rune circle with rising motes; the roar and the wake draw power rings in. Impacts: a white-hot
+  crescent slash with sparks and a faint shock beyond the reach; a slam shockwave with a flash, dust, flying chips and cracks that
+  stay and fade (0.9 s); a column of light where each squire arrives; a phase roar with rings, streaks and a flash across the view;
+  a death with a flash, rings, a column of light, a fountain of sparks and embers (1.7 s). The boss's own bolts are drawn as
+  quarrels with trails, and the slam's ring as glowing orbs (`style` on the projectile). Dust and speed streaks while it charges.
+  Colours per boss in `fx` (`danger`, `light`, `dust`). Hit areas, damage and timings did not change. The render tests' fake
+  canvas learned gradients. Tests: `tests/bossfx.test.mjs` (every effect draws over its whole life; telegraph geometry equals the
+  attack's; same seed, same picture). `needs human`: do they look right and stay readable?
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

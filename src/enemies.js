@@ -168,6 +168,7 @@ function summonMinions(e, ctx, type, count, maxMinions) {
     const m = ctx.spawn(type, e.x + Math.cos(a) * ring, e.y + Math.sin(a) * ring)
       ?? (e.type === 'boss' ? ctx.spawn(type, e.x + Math.cos(a) * (ring + 44), e.y + Math.sin(a) * (ring + 44)) : null); // a second ring when the first is blocked
     if (!m) continue;
+    if (e.type === 'boss') ctx.effect('portal', m.x, m.y, 20, 0.7); // each squire arrives in a column of light
     m.owner = e;
     e.minions++;
     made++;
@@ -313,7 +314,7 @@ function fireFan(e, ctx, B) {
     const step = n === 1 ? 0 : B.fan.spread / (n - 1);
     for (let i = 0; i < n; i++) {
       const a = e.aim + B.fan.spread * (n === 1 ? 0 : i / (n - 1) - 0.5) + (r % 2 ? step / 2 : 0);
-      ctx.shoot(e.x, e.y, a, B.fan.boltSpeed * (1 - 0.24 * r), B.fan.boltDamage, B.fan.boltLife, B.fan.boltRadius);
+      ctx.shoot(e.x, e.y, a, B.fan.boltSpeed * (1 - 0.24 * r), B.fan.boltDamage, B.fan.boltLife, B.fan.boltRadius, 'quarrel');
     }
   }
 }
@@ -323,12 +324,12 @@ function resolveBossAttack(e, ctx) {
   const B = e.def ?? BOSS;
   switch (e.attack) {
     case 'slam': {
-      ctx.effect('slam', e.x, e.y, B.slam.radius, 0.3);
+      ctx.effect('slamHit', e.x, e.y, B.slam.radius, 0.9);
       const d = Math.hypot(player.x - e.x, player.y - e.y);
       if (d <= B.slam.radius) ctx.hurt(B.slam.damage);
       if (B.slam.ring && e.phase >= 2) { // the shockwave: a ring of bolts leaves the slam, with one gap in it
         const n = B.slam.ring;
-        for (let i = 0; i < n; i++) if (i !== 0) ctx.shoot(e.x, e.y, e.aim + (i / n) * Math.PI * 2, B.slam.ringSpeed, 1, 2.5, 4);
+        for (let i = 0; i < n; i++) if (i !== 0) ctx.shoot(e.x, e.y, e.aim + (i / n) * Math.PI * 2, B.slam.ringSpeed, 1, 2.5, 4, 'orb');
       }
       e.state = 'recover';
       e.strikeT = 0;
@@ -336,7 +337,7 @@ function resolveBossAttack(e, ctx) {
       break;
     }
     case 'sweep': {
-      ctx.effect('sweep', e.x, e.y, B.sweep.radius, 0.3, e.aim);
+      ctx.effect('sweepHit', e.x, e.y, B.sweep.radius, 0.7, e.aim, B.sweep.arc);
       const dx = player.x - e.x;
       const dy = player.y - e.y;
       let da = Math.atan2(dy, dx) - e.aim;
@@ -390,6 +391,7 @@ function thinkBoss(e, ctx, dt) {
     e.tell = 'enrage';
     e.tellMax = B.transitionTime;
     if (B.waveEvery) e.waveT = Math.min(e.waveT, 2.5); // every new phase opens with a wave
+    ctx.effect('roar', e.x, e.y, 250, 1.1);
   }
 
   e.stateT -= dt;

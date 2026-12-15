@@ -1,0 +1,82 @@
+// T7: the boss attack effects (drawing only). A recording canvas checks that every effect draws for the whole of its life without
+// error, that the telegraphs use exactly the attack's own geometry, and that the particles are a pure function of the seed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { drawBossTell, drawBossEffect, drawBossBolt, drawDash, rnd } from '../src/bossfx.js';
+import { BOSSES } from '../src/enemies.config.js';
+
+const B = BOSSES.keep;
+function rec() {
+  const calls = [];
+  const ctx = new Proxy({}, {
+    get(_t, k) {
+      if (k === 'createRadialGradient' || k === 'createLinearGradient') return (...a) => { calls.push({ k, a }); return { addColorStop() {} }; };
+      return (...a) => { calls.push({ k, a }); };
+    },
+    set() { return true; },
+  });
+  return { ctx, calls };
+}
+const boss = (o) => ({ x: 0, y: 0, w: 80, aim: 0.4, phase: 1, vx: 100, vy: 20, ...o });
+
+test('fx: every tell draws at every point of its windup, and only the tells this module owns', () => {
+  for (const tell of ['sweep', 'slam', 'fan', 'charge', 'summon', 'enrage', 'wake']) {
+    for (const p of [0, 0.3, 0.7, 1]) {
+      const { ctx, calls } = rec();
+      assert.ok(drawBossTell(ctx, boss({ tell }), B, 300, 200, p, 1.7, { n: 7, rows: 2 }), tell);
+      assert.ok(calls.length > 4, `${tell} drew something`);
+    }
+  }
+  assert.equal(drawBossTell(rec().ctx, boss({ tell: 'shot' }), B, 0, 0, 0.5, 0, { n: 1, rows: 1 }), false);
+});
+
+test('fx: the telegraphs show the attack\'s real area (same radius, arc, lane and bolt count)', () => {
+  let { ctx, calls } = rec();
+  drawBossTell(ctx, boss({ tell: 'slam' }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
+  assert.ok(calls.some((c) => c.k === 'arc' && c.a[2] === B.slam.radius), 'the slam ring is the slam radius');
+  ({ ctx, calls } = rec());
+  drawBossTell(ctx, boss({ tell: 'sweep', aim: 0 }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
+  const arcs = calls.filter((c) => c.k === 'arc' && c.a[2] === B.sweep.radius);
+  assert.ok(arcs.length >= 2);
+  assert.ok(arcs.some((c) => Math.abs(c.a[3] + B.sweep.arc / 2) < 1e-9 && Math.abs(c.a[4] - B.sweep.arc / 2) < 1e-9), 'the cone spans the sweep arc');
+  ({ ctx, calls } = rec());
+  drawBossTell(ctx, boss({ tell: 'charge', aim: 0 }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
+  const lane = calls.find((c) => c.k === 'fillRect');
+  assert.equal(lane.a[2], B.charge.speed * B.charge.time, 'the lane is as long as the dash');
+  assert.equal(lane.a[3], 80, 'and as wide as the boss');
+  ({ ctx, calls } = rec());
+  drawBossTell(ctx, boss({ tell: 'fan' }), B, 300, 200, 1, 0, { n: 7, rows: 2 });
+  assert.equal(calls.filter((c) => c.k === 'lineTo').length, 14, 'one ray per bolt, in every row');
+});
+
+test('fx: every impact draws through its whole life, and the death and roar fill the view', () => {
+  const kinds = [['sweepHit', { r: 125, a: 0.5, w: 2.2 }], ['slamHit', { r: 112 }], ['portal', { r: 20 }], ['roar', { r: 250 }], ['bossdeath', { r: 150 }]];
+  for (const [kind, extra] of kinds) {
+    for (const k of [1, 0.8, 0.5, 0.2, 0.01]) {
+      const { ctx, calls } = rec();
+      assert.ok(drawBossEffect(ctx, { kind, x: 0, y: 0, seed: 3, ...extra }, 300, 200, k, 2.2, B, 960, 540), kind);
+      assert.ok(calls.length > 2, `${kind} at ${k}`);
+    }
+  }
+  assert.equal(drawBossEffect(rec().ctx, { kind: 'spark' }, 0, 0, 0.5, 0, B, 960, 540), false);
+  const { ctx, calls } = rec();
+  drawBossEffect(ctx, { kind: 'roar', r: 250 }, 300, 200, 0.9, 0, B, 960, 540);
+  assert.ok(calls.some((c) => c.k === 'fillRect' && c.a[2] === 960 && c.a[3] === 540), 'the roar flashes the whole view');
+});
+
+test('fx: bolts and the dash draw, and a particle is a pure function of its seed', () => {
+  for (const style of ['quarrel', 'orb']) {
+    const { ctx, calls } = rec();
+    drawBossBolt(ctx, { x: 5, y: 5, vx: 200, vy: -80, style }, 100, 100, 1.1, B);
+    assert.ok(calls.length > 4);
+  }
+  const { ctx, calls } = rec();
+  drawDash(ctx, boss({ vx: -300, vy: 0 }), 300, 200, 0.7, B);
+  assert.ok(calls.length > 10);
+  for (let i = 0; i < 50; i++) { assert.equal(rnd(7, i), rnd(7, i)); assert.ok(rnd(7, i) >= 0 && rnd(7, i) < 1); }
+  assert.notEqual(rnd(7, 1), rnd(8, 1));
+  const a = rec(); const b = rec();
+  drawBossEffect(a.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540);
+  drawBossEffect(b.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540);
+  assert.deepEqual(a.calls, b.calls, 'same seed, same picture');
+});

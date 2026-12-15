@@ -9,6 +9,7 @@ const log = { calls: {}, sets: {} };
 const ctx = new Proxy({}, {
   get(_t, k) {
     if (k === 'measureText') return () => ({ width: 10 });
+    if (k === 'createRadialGradient' || k === 'createLinearGradient') return () => ({ addColorStop() {} });
     return (...a) => { log.calls[k] = (log.calls[k] ?? 0) + 1; return a[0]; };
   },
   set(_t, k, v) { log.sets[k] = (log.sets[k] ?? 0) + 1; return true; },
@@ -21,6 +22,8 @@ const fakeOffscreen = (w, h) => ({
   getContext: () => ({
     createImageData: (cw, ch) => ({ data: new Uint8ClampedArray(cw * ch * 4), width: cw, height: ch }),
     putImageData() {},
+    drawImage() {},
+    fillRect() {},
   }),
 });
 globalThis.document = {
