@@ -179,3 +179,62 @@ test('lich pose: his casts raise the arms and the staff, and the poses are finit
   const rest = bossPose({ ...b, state: 'walk', attack: null }, 1);
   assert.ok(bossPose(b, 1).lift > rest.lift, 'he rises as he gathers a nova');
 });
+
+test('lich hands are pixel-art sprites: five atlas frames drawn at the grave, and the damage circle is the ring that is drawn', () => {
+  const d = bossDesignOf('crypt');
+  for (let i = 0; i < 5; i++) {
+    const p = d.parts[`hand${i}`];
+    assert.ok(p && p.rows.length === 60 && p.rows.every((r) => r.length === 48), `hand${i} fills its 48x60 slot`);
+    assert.ok(p.rows.some((r) => /[uvy]/.test(r)), `hand${i} has bone in it`);
+  }
+  // the animation: later frames are taller than earlier ones (it rises) up to the full hand
+  const top = (rows) => rows.findIndex((r) => /[uvy]/.test(r));
+  assert.ok(top(d.parts.hand0.rows) > top(d.parts.hand1.rows) && top(d.parts.hand1.rows) > top(d.parts.hand2.rows), 'it rises');
+  // drawing: the frame is picked by the time since the burst and drawn with the sprite's ground point at the grave
+  const rects = Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`big:hand${i}`, { x: i * 100, y: 0, w: 96, h: 120 }]));
+  const img = {};
+  const frameAt = (t) => {
+    const calls = [];
+    const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
+    drawHazards(ctx, [{ kind: 'hand', x: 300, y: 200, r: L.hands.radius, delay: 0, erupt: L.hands.erupt, linger: L.hands.linger, t, seed: 1 }], 0, 0, 1, L, { img, rects });
+    const di = calls.find((c) => c.k === 'drawImage');
+    return di ? { sx: di.a[1], dx: di.a[5], dy: di.a[6] } : null;
+  };
+  const E = L.hands.erupt;
+  assert.equal(frameAt(0.05 * E).sx, 0, 'frame 0 first');
+  assert.equal(frameAt(0.35 * E).sx, 100);
+  assert.equal(frameAt(0.65 * E).sx, 200);
+  assert.equal(frameAt(0.9 * E).sx, 300);
+  assert.equal(frameAt(E + 0.2).sx, 400, 'the closed hand holds');
+  const f = frameAt(E + 0.2);
+  assert.equal(f.dx, 300 - 48, 'centred on the grave');
+  assert.equal(f.dy, 200 - 112, 'its ground point (native 24, 56) on the grave');
+  assert.equal(frameAt(-0 + 0.01) !== null, true);
+});
+
+test('lich hands: the hand grabs exactly the circle that is drawn, at the moment the closing frame starts', () => {
+  const b = toLich(12);
+  game.hp = 50;
+  game.hazards.length = 0;
+  const R = L.hands.radius;
+  const gx = player.x + 200;
+  const gy = player.y;
+  const mk = () => ({ kind: 'hand', x: gx, y: gy, r: R, delay: 0, erupt: L.hands.erupt, linger: L.hands.linger, damage: 2, t: 0, fired: false, hit: false, seed: 1 });
+  // just inside the ring (reach = radius + half the player): hurt
+  player.x = gx - (R + player.w / 2 - 3); player.y = gy;
+  game.hazards.push(mk());
+  game.iframes = 0;
+  const hp0 = game.hp;
+  run(secs(L.hands.erupt - 0.1));
+  assert.equal(game.hp, hp0, 'nothing before the hand is up');
+  run(secs(0.25));
+  assert.ok(game.hp < hp0, 'inside the ring: grabbed');
+  // just outside: safe
+  game.hazards.length = 0;
+  player.x = gx - (R + player.w / 2 + 6); player.y = gy;
+  game.hazards.push(mk());
+  game.iframes = 0;
+  const hp1 = game.hp;
+  run(secs(L.hands.erupt + 0.3));
+  assert.equal(game.hp, hp1, 'outside the ring: safe');
+});

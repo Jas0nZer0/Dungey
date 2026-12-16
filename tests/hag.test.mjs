@@ -54,7 +54,7 @@ test('hag: she is the Sunken Halls boss, with her own attacks, tell for every on
   assert.equal(d.ramp, 'hag');
   for (const [name, slot] of Object.entries(BOSS_SLOTS)) {
     const p = d.parts[name];
-    if (!p) { assert.ok(d.tentacles && /^legs/.test(name), `${name}: only the legs are left out (her tentacles are procedural)`); continue; }
+    if (!p) { assert.ok((d.tentacles && /^legs/.test(name)) || /^hand/.test(name), `${name}: only the legs are left out (her tentacles are procedural)`); continue; }
     assert.ok(p.rows.length <= slot.h && p.rows.every((r) => r.length <= slot.w), `${name} fits its slot`);
   }
   for (const a of ['tide', 'whirl', 'eel', 'slam', 'summon', 'lash']) assert.ok(HAG_POSES[a].wind && HAG_POSES[a].strike, `${a} has a pose`);

@@ -86,7 +86,7 @@ function bossEntries(theme) {
     const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part]?.rows[y] ?? '').padEnd(slot.w, '.')); // a design may leave a part out (the hag has procedural tentacles, no legs)
     const base = { pw: slot.w * SCALE, ph: slot.h * SCALE, layers: [{ rows, legend }] };
     out.push({ key: `big:${part}`, ...base });
-    out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' });
+    if (!/^hand/.test(part)) out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' }); // the grave hands never flash
   }
   return out;
 }
@@ -154,7 +154,7 @@ export function layout() {
   let rowH = 0;
   // shelf packing, tallest first, so rows of mixed heights waste little space
   const all = entries();
-  const order = [...all.filter((e) => !e.key.startsWith('big:')).sort((a, b) => b.ph - a.ph), ...all.filter((e) => e.key.startsWith('big:'))];
+  const order = [...all.filter((e) => !e.key.startsWith('big:')).sort((a, b) => b.ph - a.ph), ...all.filter((e) => e.key.startsWith('big:')).sort((a, b) => b.ph - a.ph)]; // the boss parts last, tallest first so the shelves waste little
   for (const e of order) {
     if (x + e.pw > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
     rects[e.key] = { x, y, w: e.pw, h: e.ph };

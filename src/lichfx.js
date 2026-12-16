@@ -122,97 +122,11 @@ export function blinkTell(ctx, sx, sy, e, B, p, T) {
 
 // ---------- the grave hands (hazards) ----------
 
-// A skeletal hand rising from the grave, drawn bone by bone: two forearm bones, a wrist, a rounded palm with a row of knuckles, four jointed fingers that fan out
-// and curl in as it closes, a thumb at the side and a claw on every tip. `kk` 0..1 is how far it has risen (it also grasps as it rises), `fade` its opacity.
-function bonyHand(ctx, x, y, r, kk, fade, T, F, seed) {
-  const sc = (r / 46) * 1.5; // a hand bigger than its circle is wide, reaching up out of it
-  const bone = F.bone ?? '236,226,196';
-  const sway = Math.sin(T * 3 + seed) * 2 * sc;
-  // a bone: a tapered stroke with a dark edge, the bone body and a pale highlight along its lit side
-  const seg = (ax, ay, bx, by, w0, w1) => {
-    const n = 4;
-    for (let k = 0; k < n; k++) {
-      const t0 = k / n; const t1 = (k + 1) / n;
-      const x0 = ax + (bx - ax) * t0; const y0 = ay + (by - ay) * t0; const x1 = ax + (bx - ax) * t1; const y1 = ay + (by - ay) * t1;
-      const w = w0 + (w1 - w0) * (t0 + t1) / 2;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = rgba('8,24,16', 0.6 * fade); ctx.lineWidth = w + 2.4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.strokeStyle = rgba(bone, 0.95 * fade); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.strokeStyle = rgba('255,252,235', 0.7 * fade); ctx.lineWidth = Math.max(1, w * 0.3); ctx.beginPath(); ctx.moveTo(x0 - w * 0.2, y0); ctx.lineTo(x1 - w * 0.2, y1); ctx.stroke();
-    }
-  };
-  const joint = (jx, jy, rad) => { ctx.fillStyle = rgba('8,24,16', 0.6 * fade); ctx.beginPath(); ctx.arc(jx, jy, rad + 1.2, 0, TAU); ctx.fill(); ctx.fillStyle = rgba('250,244,222', 0.95 * fade); ctx.beginPath(); ctx.arc(jx - rad * 0.2, jy - rad * 0.2, rad, 0, TAU); ctx.fill(); };
-  const forearm = 30 * sc * kk;
-  const wx = x + sway;
-  const wy = y + 6 - forearm; // the wrist
-  // the shadow in the grave, and a glow behind the hand
-  ctx.fillStyle = rgba('4,14,10', 0.6 * fade);
-  ctx.beginPath(); ctx.ellipse(x, y + 4, 16 * sc, 6 * sc, 0, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'lighter';
-  const gl = ctx.createRadialGradient(wx, wy - 18 * sc * kk, 0, wx, wy - 18 * sc * kk, 46 * sc * kk + 4);
-  gl.addColorStop(0, rgba(F.soul ?? F.light, 0.28 * fade));
-  gl.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = gl;
-  ctx.beginPath(); ctx.arc(wx, wy - 18 * sc * kk, 46 * sc * kk + 4, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  // the forearm: two long bones side by side, joined at the wrist
-  seg(x - 3 * sc, y + 4, wx - 2.8 * sc, wy, 3.4 * sc, 2.8 * sc);
-  seg(x + 3 * sc, y + 4, wx + 2.8 * sc, wy, 3 * sc, 2.4 * sc);
-  joint(wx, wy, 3.4 * sc);
-  if (kk < 0.2) return;
-  // the palm: a rounded block of bone above the wrist with a row of knuckle bumps
-  const ph = 17 * sc * kk;
-  const pw = 10.5 * sc;
-  const py = wy - ph;
-  ctx.fillStyle = rgba('8,24,16', 0.6 * fade);
-  ctx.beginPath(); ctx.ellipse(wx, py + ph / 2, pw + 1.4, ph / 2 + 1.4, 0, 0, TAU); ctx.fill();
-  const pg = ctx.createLinearGradient(wx - pw, 0, wx + pw, 0);
-  pg.addColorStop(0, rgba('250,244,222', 0.98 * fade));
-  pg.addColorStop(1, rgba('176,166,134', 0.98 * fade));
-  ctx.fillStyle = pg;
-  ctx.beginPath(); ctx.ellipse(wx, py + ph / 2, pw, ph / 2, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = rgba('90,84,66', 0.5 * fade); ctx.lineWidth = 1; // the bones of the palm, faintly
-  for (const d of [-0.6, -0.2, 0.2, 0.6]) { ctx.beginPath(); ctx.moveTo(wx + d * pw * 0.5, wy - 2); ctx.lineTo(wx + d * pw * 1.2, py + 3); ctx.stroke(); }
-  // four fingers: each three bones, fanning out and curling in as the hand closes; the middle ones are longest
-  const grab = clamp01((kk - 0.4) / 0.6);
-  const lens = [36, 46, 42, 32];
-  for (let i = 0; i < 4; i++) {
-    const u = (i - 1.5) / 1.5; // -1 .. 1
-    const bx = wx + u * pw * 0.78;
-    let a = -Math.PI / 2 + u * 0.5; // the direction of the first bone: up and fanned
-    let px = bx;
-    let pyy = py + 3;
-    const L = lens[i] * sc * kk;
-    const curl = (0.1 + 0.3 * grab) * (u >= 0 ? -1 : 1) * 0.8 + Math.sin(T * 5 + seed + i) * 0.05;
-    for (let k = 0; k < 3; k++) {
-      const l = L * (k === 0 ? 0.45 : k === 1 ? 0.33 : 0.27);
-      a += curl * (k + 0.5);
-      const nx = px + Math.cos(a) * l;
-      const ny = pyy + Math.sin(a) * l;
-      seg(px, pyy, nx, ny, (2.6 - k * 0.4) * sc, (2.3 - k * 0.4) * sc);
-      joint(nx, ny, (1.6 - k * 0.25) * sc);
-      px = nx; pyy = ny;
-    }
-    ctx.fillStyle = rgba('250,244,222', 0.95 * fade); // the claw
-    ctx.beginPath(); ctx.moveTo(px - 1.6 * sc, pyy); ctx.lineTo(px + Math.cos(a) * 6 * sc, pyy + Math.sin(a) * 6 * sc); ctx.lineTo(px + 1.6 * sc, pyy); ctx.fill();
-  }
-  // the thumb, out to the side with two bones
-  const tx = wx - pw * 0.95;
-  const ty = wy - 6 * sc;
-  const ta = -Math.PI / 2 - 1.0 + 0.4 * grab;
-  const t1x = tx + Math.cos(ta) * 16 * sc * kk;
-  const t1y = ty + Math.sin(ta) * 16 * sc * kk;
-  seg(tx, ty, t1x, t1y, 3 * sc, 2.5 * sc);
-  joint(t1x, t1y, 2 * sc);
-  const t2x = t1x + Math.cos(ta + 0.5 * grab + 0.25) * 14 * sc * kk;
-  const t2y = t1y + Math.sin(ta + 0.5 * grab + 0.25) * 14 * sc * kk;
-  seg(t1x, t1y, t2x, t2y, 2.4 * sc, 1.8 * sc);
-  // the knuckles on top of the palm
-  for (let i = 0; i < 4; i++) joint(wx + ((i - 1.5) / 1.5) * pw * 0.78, py + 3, 2.2 * sc);
-}
-
-// Called from drawHazards (src/hagfx.js) for a `hand` hazard. Until its delay is up it shows its circle (the same as the telegraph); then it bursts out.
-export function handHazard(ctx, h, camX, camY, T, def) {
+// Called from drawHazards (src/hagfx.js) for a `hand` hazard. Until its delay is up it shows its circle (the same as the telegraph); then a pixel-art hand
+// (the atlas frames `big:hand0..4`, painted in src/art/bosses.js) rises out of the grave, opens, and closes on whatever is in the circle. The rune ring
+// stays drawn, fainter, for as long as the hand is out: it is the area the hand grabs (radius h.r round the grave), so what is shown is what hurts.
+const HAND_FRAMES = 5;
+export function handHazard(ctx, h, camX, camY, T, def, sprites) {
   const F = fxOf(def);
   const x = h.x - camX;
   const y = h.y - camY;
@@ -224,27 +138,31 @@ export function handHazard(ctx, h, camX, camY, T, def) {
   }
   const total = h.erupt + h.linger;
   const fade = h.t < total - 0.3 ? 1 : clamp01((total - h.t) / 0.3);
-  const rise = easeOut(clamp01(h.t / (h.erupt * 0.8)));
-  // the grave: a pool of darkness with a ragged green rim
-  const g = ctx.createRadialGradient(x, y, 0, x, y, h.r);
-  g.addColorStop(0, rgba('4,14,10', 0.85 * fade));
-  g.addColorStop(0.75, rgba(F.void ?? '8,24,16', 0.55 * fade));
-  g.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(x, y, h.r, 0, TAU); ctx.fill();
+  // the ring: the grave's reach
+  ctx.globalAlpha = (h.t < h.erupt ? 0.9 : 0.55) * fade;
+  runeCircle(ctx, x, y, h.r, h.t < h.erupt ? 1 : 0.6, T, F, h.seed);
+  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'lighter';
-  soft(ctx, F.danger, 8, 0.5 * fade * (h.t < h.erupt ? 1 : 0.6), (c) => c.arc(x, y, h.r * 0.95, 0, TAU));
-  if (h.t < h.erupt + 0.12) { // the burst: a ring flying out and sparks
+  if (h.t < h.erupt + 0.12) { // the burst: a ring flying out
     const f = clamp01(h.t / (h.erupt + 0.12));
     soft(ctx, F.light, 6 * (1 - f) + 2, (1 - f) * 0.7, (c) => c.arc(x, y, h.r * (0.5 + 0.7 * f), 0, TAU));
   }
   ctx.globalCompositeOperation = 'source-over';
-  bonyHand(ctx, x, y, h.r, rise, fade, T, F, h.seed);
+  // the hand: one of five frames by how far the burst has got; the last frame (closed) holds for the linger, then it sinks and fades
+  const E = h.erupt;
+  const idx = h.t < 0.2 * E ? 0 : h.t < 0.5 * E ? 1 : h.t < 0.8 * E ? 2 : h.t < E ? 3 : 4;
+  const r = sprites?.rects?.[`big:hand${Math.min(HAND_FRAMES - 1, idx)}`];
+  if (r && sprites.img) {
+    const sink = fade < 1 ? (1 - fade) * 22 : 0;
+    ctx.globalAlpha = fade;
+    ctx.drawImage(sprites.img, r.x, r.y, r.w, r.h, Math.round(x - 24 * 2), Math.round(y - 56 * 2 + sink), r.w, r.h); // the sprite's ground point is its native (24, 56)
+    ctx.globalAlpha = 1;
+  }
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 6; i++) { // soul motes drifting up
     const f = (T * 0.8 + rnd(h.seed, i)) % 1;
     ctx.fillStyle = rgba(F.soul ?? F.light, 0.6 * (1 - f) * fade);
-    ctx.beginPath(); ctx.arc(x + (rnd(h.seed + 4, i) - 0.5) * h.r * 1.2, y - f * 60, 2.2 * (1 - f) + 0.6, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + (rnd(h.seed + 4, i) - 0.5) * h.r * 1.2, y - f * 70, 2.2 * (1 - f) + 0.6, 0, TAU); ctx.fill();
   }
   ctx.restore();
 }

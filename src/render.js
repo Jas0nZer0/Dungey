@@ -1333,7 +1333,7 @@ function drawOvertime() {
 function drawWorld() {
   drawMap();
   drawOrbs();
-  if (game.hazards.length) drawHazards(ctx, game.hazards, camera.x, camera.y, T, game.boss?.def ?? bossDef(themeNow));
+  if (game.hazards.length) drawHazards(ctx, game.hazards, camera.x, camera.y, T, game.boss?.def ?? bossDef(themeNow), { img: S.canvas, rects: R });
   drawUnderEffects();
   drawEnemies();
   drawProjectiles();

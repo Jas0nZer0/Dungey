@@ -505,26 +505,26 @@ test('T3: the Keep sheet is pixel-identical to T2; Crypt differs only where the 
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('keep'), '4886962282f1e507ee16c19b8e7543571387d868'); // T7.2 appended the boss's `big:*` rectangles (was bd7e1c43...); T7.3 (the rig) replaced them with 12 part rects (was c5be3054...); the Sea Hag steps drew the Sunken boss and sized the part slots for her (the second design, the drowned witch-octopus, replaced the first; was c98ef5fb... before either; only big:* rectangles changed, rect by rect, each time). Checked rect by rect each time: no other rectangle changed or moved
+  assert.equal(sha('keep'), 'e03c12fbf9e4a93e017af285fa12eefe424f144b'); // T7.2 appended the boss's `big:*` rectangles (was bd7e1c43...); T7.3 (the rig) replaced them with 12 part rects (was c5be3054...); the Sea Hag steps drew the Sunken boss and sized the part slots for her (the second design, the drowned witch-octopus, replaced the first; was c98ef5fb... before either; only big:* rectangles changed, rect by rect, each time). Checked rect by rect each time: no other rectangle changed or moved
   // T2's 62052e92... with the player, mage, shots and reticle in the Keep look became b5db2c88... in T3; T6 gave the
   // Crypt its own five enemy designs (only chaser, shooter, swarmer, tank and summoner rectangles changed, checked rect by rect)
-  assert.equal(sha('crypt'), '1e74dd68b68b70e689d965c3752ca5b7b4365104'); // T7.2: big:* appended (was 92584aea...)
+  assert.equal(sha('crypt'), '146eb5ff4106949a0769937658e6d1a94726b094'); // T7.2: big:* appended (was 92584aea...)
 });
 
 test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (SHA-1)', async () => {
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('sunken'), '779ebe2609f0039fe1949fe8095f9f0af6032022'); // T7.2: big:* appended (was c8db4296...). Earlier notes: T6 redraw (was 9b403d24... in T5, 2dc12804... in the first T6 pass; only enemy rects changed)
-  assert.equal(sha('caverns'), 'a27684ff503c492b4e45da4a6c2dadea56c44b3a'); // T7.2: big:* appended (was 7dba76aa...). Earlier: T6: own enemy designs (was e423cb52...; only enemy rects changed)
+  assert.equal(sha('sunken'), '5b33e12555bfa65155b49f6bc9b85ce6f8776240'); // T7.2: big:* appended (was c8db4296...). Earlier notes: T6 redraw (was 9b403d24... in T5, 2dc12804... in the first T6 pass; only enemy rects changed)
+  assert.equal(sha('caverns'), '8570665050ad39e0f2a9734be2138da74e559dbc'); // T7.2: big:* appended (was 7dba76aa...). Earlier: T6: own enemy designs (was e423cb52...; only enemy rects changed)
 });
 
 test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can prove it leaves them alone', async () => {
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('forge'), '4eee7f021be715990cfbc8367361263e88f637e6'); // T7.2: big:* appended (was f5c4d2fb...). Earlier: T6: own enemy designs (was c03bf18a...; only enemy rects changed)
-  assert.equal(sha('abyss'), '7014d14ef2043d46f613f5febc0965ae56323158'); // T7.2: big:* appended (was eb5af594...). Earlier: T6: own enemy designs (was 288245b7...; only enemy rects changed)
+  assert.equal(sha('forge'), '525d5abbc51578c198e5f4ea867f5f209ac047b9'); // T7.2: big:* appended (was f5c4d2fb...). Earlier: T6: own enemy designs (was c03bf18a...; only enemy rects changed)
+  assert.equal(sha('abyss'), 'ddc979e8c0cdfd1f238275a7c54707e5bc633e4b'); // T7.2: big:* appended (was eb5af594...). Earlier: T6: own enemy designs (was 288245b7...; only enemy rects changed)
 });
 
 test('T4 theme data: forge and abyss draw their own tiles, props and music; since T5 no theme borrows', () => {
@@ -677,7 +677,7 @@ test('T5: the Hell sheet is pinned (SHA-1); the six earlier pins above still hol
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('hell'), '7fbd95f1288cb92d0bd4c0948a6665f4cc6c7f3e'); // T7.2: big:* appended (was d2c8758b...). Earlier: T6: own enemy designs (was 748e5d90...; only enemy rects changed)
+  assert.equal(sha('hell'), '4edd9dd52f8ff592d102e2e30030f034284d2b74'); // T7.2: big:* appended (was d2c8758b...). Earlier: T6: own enemy designs (was 748e5d90...; only enemy rects changed)
 });
 
 // ---------- T6: enemy designs per theme ----------

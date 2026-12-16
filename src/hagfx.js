@@ -157,7 +157,7 @@ export function eelTell(ctx, sx, sy, e, B, p, T, n) {
 // ---------- the water and the lash on the floor ----------
 
 // The lasting dangers, drawn under the creatures: tides (a wall of water with a soft foaming crest, gaps left clear) and whirlpools.
-export function drawHazards(ctx, list, camX, camY, T, def) {
+export function drawHazards(ctx, list, camX, camY, T, def, sprites = null) {
   const F = fxOf(def);
   const W = F.water ?? F.danger;
   const foam = F.foam ?? '235,255,250';
@@ -228,7 +228,7 @@ export function drawHazards(ctx, list, camX, camY, T, def) {
     } else if (h.kind === 'whirl') {
       whirlpool(ctx, h, camX, camY, T, F, W, foam);
     } else if (h.kind === 'hand') {
-      handHazard(ctx, h, camX, camY, T, def); // the lich's grave hands
+      handHazard(ctx, h, camX, camY, T, def, sprites); // the lich's grave hands (pixel-art sprites from the atlas)
     }
   }
 }
