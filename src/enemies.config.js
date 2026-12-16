@@ -155,7 +155,7 @@ BOSSES.sunken = {
   // slows down to `slowFloor` of her speed with none. `speeds` is therefore for a hag with all nine. The rest is shape: where they leave her (`originDy` above her feet),
   // their length (centre to outer), how far the outer ones splay and curl, the wave that runs down them, the slow sway, how much moving drags the tips, their radius at
   // the base and tip, and how much forgiveness a shot gets.
-  tentacle: { count: 9, hp: 3, hpPerDirectorHp: 2, originDy: 42, length: [84, 128], splay: 1.25, curl: 0.55, waveRate: 2.6, waveLength: 4.2, waveAmp: 0.34, sway: 0.1, drag: 0.55, radius: [7, 2], forgive: 5, slowFloor: 0.42 },
+  tentacle: { count: 9, hp: 10, hpPerDirectorHp: 4, originDy: 42, length: [84, 128], splay: 1.25, curl: 0.55, waveRate: 2.6, waveLength: 4.2, waveAmp: 0.34, sway: 0.1, drag: 0.55, radius: [7, 2], forgive: 5, slowFloor: 0.42 },
   // Where a shot can hit her body: the whole upper body, the mantle down to the tentacle roots (the sprite is drawn up and out of her ground position; `dy` lifts the box to it).
   hurt: { w: 92, h: 112, dy: -92 },
   keep: { keepMin: 210, keepMax: 330, cornerClose: true, cornerRelease: 1.4 },

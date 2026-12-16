@@ -184,10 +184,10 @@ export function eelTell(ctx, sx, sy, e, B, p, T, n) {
 export function drawHazards(ctx, list, camX, camY, T, def) {
   const F = fxOf(def);
   const W = F.water ?? F.danger;
-  const foam = F.foam ?? F.light;
+  const foam = F.foam ?? '235,255,250';
   for (const h of list) {
     if (h.kind === 'tide') {
-      if (h.delay > 0) continue;
+      if (h.delay > 0) continue; // not yet moving: the surge is shown by the telegraph's last frames and the first frames of the band at the edge
       const horiz = h.axis === 'x';
       const lo = h.dir > 0 ? h.pos - h.thick : h.pos;
       const gaps = [...h.gaps].sort((a, b) => a[0] - b[0]);
@@ -196,7 +196,8 @@ export function drawHazards(ctx, list, camX, camY, T, def) {
       for (const [g0, g1] of gaps) { if (g0 > c) spans.push([c, g0]); c = g1; }
       if (c < h.to) spans.push([c, h.to]);
       ctx.save();
-      const roomLo = Math.min(h.e0 ?? h.pos, h.e1); // it comes out of the wall: clipped to the room
+      // keep it inside the room: it comes out of the wall
+      const roomLo = Math.min(h.e0 ?? h.pos, h.e1);
       const roomHi = Math.max(h.e0 ?? h.pos, h.e1);
       ctx.beginPath();
       if (horiz) ctx.rect(roomLo - camX, h.from - camY, roomHi - roomLo, h.to - h.from); else ctx.rect(h.from - camX, roomLo - camY, h.to - h.from, roomHi - roomLo);
@@ -207,56 +208,129 @@ export function drawHazards(ctx, list, camX, camY, T, def) {
         const w = horiz ? h.thick : s1 - s0;
         const hh = horiz ? s1 - s0 : h.thick;
         const g = horiz ? ctx.createLinearGradient(h.dir > 0 ? x : x + w, 0, h.dir > 0 ? x + w : x, 0) : ctx.createLinearGradient(0, h.dir > 0 ? y : y + hh, 0, h.dir > 0 ? y + hh : y);
-        g.addColorStop(0, rgba(W, 0));
-        g.addColorStop(0.55, rgba(W, 0.5));
-        g.addColorStop(0.9, rgba(foam, 0.5));
-        g.addColorStop(1, rgba(foam, 0.2));
+        g.addColorStop(0, rgba(W, 0.1));
+        g.addColorStop(0.7, rgba(W, 0.62));
+        g.addColorStop(1, rgba(foam, 0.9));
         ctx.fillStyle = g;
         ctx.fillRect(x, y, w, hh);
         ctx.globalCompositeOperation = 'lighter';
-        const cg = horiz ? ctx.createLinearGradient(h.pos - camX - 22 * h.dir, 0, h.pos - camX + 14 * h.dir, 0) : ctx.createLinearGradient(0, h.pos - camY - 22 * h.dir, 0, h.pos - camY + 14 * h.dir); // a soft foaming crest
-        cg.addColorStop(0, rgba(foam, 0));
-        cg.addColorStop(0.6, rgba(foam, 0.42));
-        cg.addColorStop(1, rgba(foam, 0));
-        ctx.fillStyle = cg;
-        if (horiz) ctx.fillRect(h.pos - camX - 22, y, 36, hh); else ctx.fillRect(x, h.pos - camY - 22, w, 36);
-        for (let k = 0; k < Math.floor((s1 - s0) / 16); k++) { // spray
-          const f = (T * 1.8 + rnd(s0 | 0, k)) % 1;
-          ctx.fillStyle = rgba(foam, 0.4 * (1 - f));
-          const ac = s0 + (s1 - s0) * rnd((s0 | 0) + 3, k + 40);
-          const al = h.pos + h.dir * (4 + 20 * f);
-          ctx.beginPath(); ctx.arc((horiz ? al : ac) - camX, (horiz ? ac : al) - camY - f * 8, 2.6 * (1 - f) + 0.8, 0, TAU); ctx.fill();
+        ctx.strokeStyle = rgba(F.light, 0.5); // glints running through the water
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 6; k++) {
+          const f = (T * 0.8 + rnd((s0 | 0) + 5, k)) % 1;
+          const al = lo + f * h.thick;
+          const ac = s0 + (s1 - s0) * rnd((s0 | 0) + 9, k + 20);
+          ctx.beginPath();
+          if (horiz) { ctx.moveTo(al - camX, ac - camY); ctx.lineTo(al - camX + 10 * h.dir, ac - camY); } else { ctx.moveTo(ac - camX, al - camY); ctx.lineTo(ac - camX, al - camY + 10 * h.dir); }
+          ctx.stroke();
         }
         ctx.globalCompositeOperation = 'source-over';
+        // the foaming crest at the leading edge, with spray
+        ctx.strokeStyle = rgba(foam, 0.95);
+        ctx.lineWidth = 4;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let k = 0; k <= s1 - s0; k += 4) {
+          const wob = Math.sin(k * 0.35 + T * 9) * 3;
+          const al = h.pos + wob * h.dir;
+          const ac = s0 + k;
+          if (k === 0) ctx.moveTo(horiz ? al - camX : ac - camX, horiz ? ac - camY : al - camY); else ctx.lineTo(horiz ? al - camX : ac - camX, horiz ? ac - camY : al - camY);
+        }
+        ctx.stroke();
+        for (let k = 0; k < Math.floor((s1 - s0) / 14); k++) {
+          const f = (T * 2.2 + rnd(s0 | 0, k)) % 1;
+          ctx.fillStyle = rgba(foam, 0.8 * (1 - f));
+          const ac = s0 + (s1 - s0) * rnd((s0 | 0) + 3, k + 40);
+          const al = h.pos + h.dir * (4 + 18 * f);
+          ctx.beginPath(); ctx.arc((horiz ? al : ac) - camX, (horiz ? ac : al) - camY - f * 8, 2.4 * (1 - f) + 0.6, 0, TAU); ctx.fill();
+        }
       }
       ctx.restore();
     } else if (h.kind === 'whirl') {
-      const grow = Math.min(1, h.t / 0.6);
-      const fade = Math.min(1, h.life / 0.6);
-      const R = h.pullR * (0.25 + 0.75 * easeOut(grow));
-      const x = h.x - camX;
-      const y = h.y - camY;
-      ctx.save();
-      ctx.globalAlpha = fade;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-      g.addColorStop(0, 'rgba(2,12,20,0.85)');
-      g.addColorStop(Math.min(0.9, h.core / R + 0.08), rgba(W, 0.32));
-      g.addColorStop(1, rgba(W, 0));
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
-      ctx.globalCompositeOperation = 'lighter';
-      for (let k = 0; k < 5; k++) { // the arms, spiralling in, as soft as the water
-        soft(ctx, k % 2 ? W : foam, 7, 0.34 * fade, (c) => {
-          for (let r = h.core * 0.6; r <= R; r += 6) {
-            const a = k * (TAU / 5) + r * 0.05 - T * 3.2;
-            if (r <= h.core * 0.6 + 0.01) c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-          }
-        });
-      }
-      soft(ctx, foam, 9, 0.28 * fade, (c) => c.arc(x, y, h.core, 0, TAU));
-      ctx.restore();
+      whirlpool(ctx, h, camX, camY, T, F, W, foam);
     }
   }
+}
+
+// A whirlpool as water: a deep blue eye with a lit rim, tapering swirls of water turning into it with foam along their leading edges, ripples
+// closing in, and foam flecks and glints carried round on the swirls.
+function whirlpool(ctx, h, camX, camY, T, F, W, foam) {
+  const grow = Math.min(1, h.t / 0.6);
+  const fade = Math.min(1, h.life / 0.6);
+  const R = h.pullR * (0.25 + 0.75 * easeOut(grow));
+  const x = h.x - camX;
+  const y = h.y - camY;
+  const core = h.core;
+  const ARMS = 4;
+  const spin = T * 2.6;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  // the body of water: deep blue in the middle, clear teal at the edge, a soft ragged shore
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, 'rgba(3,30,58,0.92)');
+  g.addColorStop(Math.min(0.9, core / R + 0.06), rgba(W, 0.5));
+  g.addColorStop(0.75, rgba(W, 0.3));
+  g.addColorStop(1, rgba(W, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  // ripples closing in on the eye
+  ctx.lineWidth = 1.6;
+  for (let k = 0; k < 4; k++) {
+    const f = (T * 0.55 + k / 4) % 1;
+    const rr = core + (R - core) * (1 - f);
+    ctx.strokeStyle = rgba(F.light, 0.38 * Math.sin(f * Math.PI));
+    ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.94, 0, 0, TAU); ctx.stroke();
+  }
+  // the swirls: each is a tapering band of water between two spirals, wider and brighter toward the eye
+  for (let k = 0; k < ARMS; k++) {
+    const a0 = k * (TAU / ARMS) - spin;
+    const edge = (r, side) => a0 + r * 0.052 + side * (0.5 * (1 - r / R) + 0.06);
+    const steps = [];
+    for (let r = core * 0.7; r <= R; r += 5) steps.push(r);
+    ctx.beginPath();
+    steps.forEach((r, i) => { const a = edge(r, 1); const px = x + Math.cos(a) * r; const py = y + Math.sin(a) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+    for (let i = steps.length - 1; i >= 0; i--) { const r = steps[i]; const a = edge(r, -1); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    ctx.closePath();
+    const sg = ctx.createRadialGradient(x, y, core * 0.7, x, y, R);
+    sg.addColorStop(0, rgba(F.light, 0.5));
+    sg.addColorStop(0.5, rgba(W, 0.32));
+    sg.addColorStop(1, rgba(W, 0));
+    ctx.fillStyle = sg;
+    ctx.fill();
+    // foam along the leading edge, thinner and fainter as it spirals out
+    ctx.lineCap = 'round';
+    for (let i = 1; i < steps.length; i++) {
+      const t = i / steps.length;
+      const r0 = steps[i - 1];
+      const r1 = steps[i];
+      const a_0 = edge(r0, 1);
+      const a_1 = edge(r1, 1);
+      ctx.strokeStyle = rgba(foam, 0.7 * (1 - t) ** 1.2);
+      ctx.lineWidth = 3.2 * (1 - t) + 0.6;
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a_0) * r0, y + Math.sin(a_0) * r0); ctx.lineTo(x + Math.cos(a_1) * r1, y + Math.sin(a_1) * r1); ctx.stroke();
+    }
+    // flecks of foam carried round on the swirl
+    for (let d = 0; d < 6; d++) {
+      const f = (T * 0.5 + rnd(h.x | 0, k * 7 + d)) % 1; // 0 at the rim, 1 at the eye
+      const r = core + (R - core) * (1 - f);
+      const a = edge(r, rnd(h.y | 0, k * 7 + d) * 2 - 1);
+      ctx.fillStyle = rgba(foam, 0.7 * Math.sin(f * Math.PI));
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.6 + 1.6 * f, 0, TAU); ctx.fill();
+    }
+  }
+  // the eye: a dark funnel with a wobbling lit rim
+  const eg = ctx.createRadialGradient(x, y, 0, x, y, core);
+  eg.addColorStop(0, 'rgba(1,10,24,0.95)');
+  eg.addColorStop(0.75, 'rgba(4,34,62,0.85)');
+  eg.addColorStop(1, rgba(W, 0.4));
+  ctx.fillStyle = eg;
+  ctx.beginPath(); ctx.arc(x, y, core, 0, TAU); ctx.fill();
+  ctx.strokeStyle = rgba(foam, 0.75);
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  for (let a = 0; a <= TAU + 0.01; a += 0.2) { const rr = core + Math.sin(a * 5 - T * 6) * 2; const px = x + Math.cos(a) * rr; const py = y + Math.sin(a) * rr; if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+  ctx.stroke();
+  ctx.restore();
 }
 
 // ---------- impacts ----------
