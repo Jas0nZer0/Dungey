@@ -230,93 +230,124 @@ export function drawHazards(ctx, list, camX, camY, T, def) {
   }
 }
 
-// A whirlpool as heavy, moving water: a wide funnel (deep in the middle, clear and lit at the rim) with a steep spiral of water running into the eye. The
-// inside turns much faster than the outside (the angle falls off with 1/r), so it reads as a real vortex. Many bands of alternating dark and bright water,
-// foam racing along their leading edges, ripples at the rim, a ring of foam on the shore, and a roiling dark eye. `tel` is the telegraph's strength
-// (0..1) when this draws the warning; the pull radius is then marked by a soft dashed shore.
+// A whirlpool as heavy, moving water, drawn from SPRITES: the layers are painted once per (colours, size) into small offscreen canvases and then only
+// rotated, scaled and faded each frame (a handful of drawImage calls), instead of building thousands of path segments and gradients every frame, which cost
+// real frame time. The look: a wide funnel, deep in the middle and lit at the rim, with a steep spiral of dark and bright water bands running into the eye,
+// foam along their leading edges, ripples closing in, a wobbling foam shore and a dark eye. The inner swirl turns fast and the outer one slowly, and the two
+// fade into each other, so the water seems to turn faster toward the middle. `tel` is the telegraph's strength when this draws the warning (the shore is dashed).
+const whirlCache = new Map();
+const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+function buildWhirl(F, W, foam, R, core) {
+  const S = Math.ceil(R * 2 + 8);
+  const C = S / 2;
+  const dark = '2,22,46';
+  const layer = (draw) => { const cv = mkCanvas(S, S); const c = cv.getContext('2d'); c.translate(C, C); draw(c); return cv; };
+  const ARMS = 6;
+  const arms = (c, phase) => { // the spiral bands with their foam, at rest
+    const steps = [];
+    for (let r = core * 0.55; r <= R; r += 3) steps.push(r);
+    const ang = (a0, r) => a0 + phase + r * 0.075;
+    for (let k = 0; k < ARMS; k++) {
+      const a0 = k * (TAU / ARMS);
+      const wid = (r) => 0.3 * (1 - r / R) + 0.1;
+      c.beginPath();
+      steps.forEach((r, i) => { const a = ang(a0, r) + wid(r); if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r); else c.lineTo(Math.cos(a) * r, Math.sin(a) * r); });
+      for (let i = steps.length - 1; i >= 0; i--) { const r = steps[i]; const a = ang(a0, r) - wid(r); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      c.closePath();
+      const sg = c.createRadialGradient(0, 0, core * 0.55, 0, 0, R);
+      if (k % 2) { sg.addColorStop(0, rgba(F.light, 0.55)); sg.addColorStop(0.5, rgba(W, 0.55)); sg.addColorStop(1, rgba(W, 0)); } else { sg.addColorStop(0, rgba(dark, 0.7)); sg.addColorStop(0.6, rgba(dark, 0.32)); sg.addColorStop(1, rgba(dark, 0)); }
+      c.fillStyle = sg;
+      c.fill();
+      c.lineCap = 'round';
+      for (let i = 1; i < steps.length; i++) { // foam along the leading edge, finer and fainter toward the rim
+        const t = i / steps.length;
+        const a_0 = ang(a0, steps[i - 1]) + wid(steps[i - 1]);
+        const a_1 = ang(a0, steps[i]) + wid(steps[i]);
+        c.strokeStyle = rgba(foam, (k % 2 ? 0.85 : 0.5) * (1 - t) ** 1.1);
+        c.lineWidth = (k % 2 ? 3.6 : 2.2) * (1 - t) + 0.6;
+        c.beginPath(); c.moveTo(Math.cos(a_0) * steps[i - 1], Math.sin(a_0) * steps[i - 1]); c.lineTo(Math.cos(a_1) * steps[i], Math.sin(a_1) * steps[i]); c.stroke();
+      }
+      for (let d = 0; d < 9; d++) { // bubbles and flecks of foam
+        const f = rnd(k * 5 + 1, d);
+        const r = core + (R - core) * f;
+        const a = ang(a0, r) + (rnd(k * 5 + 2, d) * 2 - 1) * wid(r);
+        c.fillStyle = rgba(foam, 0.7 * Math.sin(f * Math.PI));
+        c.beginPath(); c.arc(Math.cos(a) * r, Math.sin(a) * r, 1.4 + 1.8 * (1 - f), 0, TAU); c.fill();
+      }
+    }
+  };
+  const masked = (phase, from, to, fadeIn) => layer((c) => { // the arms, faded out toward one end so two of them can overlap
+    arms(c, phase);
+    c.globalCompositeOperation = 'destination-in';
+    const m = c.createRadialGradient(0, 0, R * from, 0, 0, R * to);
+    m.addColorStop(0, rgba('0,0,0', fadeIn ? 0 : 1));
+    m.addColorStop(1, rgba('0,0,0', fadeIn ? 1 : 0));
+    c.fillStyle = m;
+    c.fillRect(-C, -C, S, S);
+  });
+  const base = layer((c) => {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, R);
+    g.addColorStop(0, 'rgba(1,10,24,0.96)');
+    g.addColorStop(Math.min(0.8, core / R + 0.05), rgba(dark, 0.82));
+    g.addColorStop(0.55, rgba(W, 0.62));
+    g.addColorStop(0.9, rgba(W, 0.4));
+    g.addColorStop(1, rgba(W, 0));
+    c.fillStyle = g;
+    c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+  });
+  const shore = (dashed) => layer((c) => {
+    c.strokeStyle = rgba(foam, 0.5);
+    c.lineWidth = 3;
+    if (dashed) c.setLineDash([14, 10]);
+    c.beginPath();
+    for (let a = 0; a <= TAU + 0.05; a += 0.15) { const rr = R * 0.97 + Math.sin(a * 9) * 2.5; if (a === 0) c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    c.stroke();
+  });
+  const eye = layer((c) => {
+    const eg = c.createRadialGradient(0, 0, 0, 0, 0, core);
+    eg.addColorStop(0, 'rgba(0,6,16,0.98)');
+    eg.addColorStop(0.7, 'rgba(2,24,48,0.9)');
+    eg.addColorStop(1, rgba(W, 0.5));
+    c.fillStyle = eg;
+    c.beginPath(); c.arc(0, 0, core, 0, TAU); c.fill();
+    c.strokeStyle = rgba(foam, 0.85);
+    c.lineWidth = 2.6;
+    c.beginPath();
+    for (let a = 0; a <= TAU + 0.01; a += 0.2) { const rr = core + Math.sin(a * 5) * 2.4; if (a === 0) c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    c.stroke();
+  });
+  return { S, base, inner: masked(0, 0.3, 0.72, false), outer: masked(0.6, 0.25, 0.6, true), shoreSolid: shore(false), shoreDash: shore(true), eye };
+}
+
 function whirlpool(ctx, h, camX, camY, T, F, W, foam, tel = null) {
+  if (typeof document === 'undefined') return; // no canvas to paint the sprites on (a test without a DOM)
+  const key = `${W}|${foam}|${F.light}|${Math.round(h.pullR)}|${Math.round(h.core)}`;
+  let sp = whirlCache.get(key);
+  if (!sp) { sp = buildWhirl(F, W, foam, h.pullR, h.core); whirlCache.set(key, sp); }
   const grow = Math.min(1, h.t / 0.6);
   const fade = Math.min(1, h.life / 0.6);
-  const R = h.pullR * (0.25 + 0.75 * easeOut(grow));
+  const k = 0.25 + 0.75 * easeOut(grow); // the pool swells from a quarter of its size
   const x = h.x - camX;
   const y = h.y - camY;
-  const core = h.core;
-  const ARMS = 6;
-  const turn = (r) => T * (1.4 + 46 / (r + 26)); // inner water turns faster
-  const ang = (a0, r) => a0 + r * 0.075 - turn(r);
-  const dark = '2,22,46';
+  const half = sp.S / 2;
   ctx.save();
   ctx.globalAlpha = fade;
-  // the funnel
-  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
-  g.addColorStop(0, 'rgba(1,10,24,0.96)');
-  g.addColorStop(Math.min(0.8, core / R + 0.05), rgba(dark, 0.82));
-  g.addColorStop(0.55, rgba(W, 0.62));
-  g.addColorStop(0.9, rgba(W, 0.4));
-  g.addColorStop(1, rgba(W, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
-  // the swirl: bands of alternating dark and bright water, each spiralling in
-  const steps = [];
-  for (let r = core * 0.55; r <= R; r += 4) steps.push(r);
-  for (let k = 0; k < ARMS; k++) {
-    const a0 = k * (TAU / ARMS);
-    const wid = (r) => 0.3 * (1 - r / R) + 0.1;
-    ctx.beginPath();
-    steps.forEach((r, i) => { const a = ang(a0, r) + wid(r); const px = x + Math.cos(a) * r; const py = y + Math.sin(a) * r; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
-    for (let i = steps.length - 1; i >= 0; i--) { const r = steps[i]; const a = ang(a0, r) - wid(r); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
-    ctx.closePath();
-    const sg = ctx.createRadialGradient(x, y, core * 0.55, x, y, R);
-    if (k % 2) { sg.addColorStop(0, rgba(F.light, 0.55)); sg.addColorStop(0.5, rgba(W, 0.55)); sg.addColorStop(1, rgba(W, 0)); } else { sg.addColorStop(0, rgba(dark, 0.7)); sg.addColorStop(0.6, rgba(dark, 0.32)); sg.addColorStop(1, rgba(dark, 0)); }
-    ctx.fillStyle = sg;
-    ctx.fill();
-    // foam racing along the leading edge, finer and fainter toward the rim
-    ctx.lineCap = 'round';
-    for (let i = 1; i < steps.length; i++) {
-      const t = i / steps.length;
-      const r0 = steps[i - 1];
-      const r1 = steps[i];
-      const a_0 = ang(a0, r0) + wid(r0);
-      const a_1 = ang(a0, r1) + wid(r1);
-      ctx.strokeStyle = rgba(foam, (k % 2 ? 0.85 : 0.5) * (1 - t) ** 1.1);
-      ctx.lineWidth = (k % 2 ? 3.6 : 2.2) * (1 - t) + 0.6;
-      ctx.beginPath(); ctx.moveTo(x + Math.cos(a_0) * r0, y + Math.sin(a_0) * r0); ctx.lineTo(x + Math.cos(a_1) * r1, y + Math.sin(a_1) * r1); ctx.stroke();
-    }
-    for (let d = 0; d < 7; d++) { // foam and bubbles carried in toward the eye
-      const f = (T * 0.45 + rnd(h.x | 0, k * 11 + d)) % 1;
-      const r = core + (R - core) * (1 - f);
-      const a = ang(a0, r) + (rnd(h.y | 0, k * 11 + d) * 2 - 1) * wid(r);
-      ctx.fillStyle = rgba(foam, 0.75 * Math.sin(f * Math.PI));
-      ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.4 + 1.8 * f, 0, TAU); ctx.fill();
-    }
-  }
-  // ripples running in, and the shore: a ring of foam round the rim
-  ctx.lineWidth = 1.6;
-  for (let k = 0; k < 4; k++) {
-    const f = (T * 0.6 + k / 4) % 1;
-    const rr = core + (R - core) * (1 - f);
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.drawImage(sp.base, -half, -half);
+  ctx.save(); ctx.rotate(-T * 2.4); ctx.drawImage(sp.inner, -half, -half); ctx.restore(); // the inside turns fast
+  ctx.save(); ctx.rotate(-T * 0.9); ctx.drawImage(sp.outer, -half, -half); ctx.restore(); // the outside slowly
+  ctx.lineWidth = 1.6 / k;
+  for (let i = 0; i < 4; i++) { // ripples running in
+    const f = (T * 0.6 + i / 4) % 1;
+    const rr = h.core + (h.pullR - h.core) * (1 - f);
     ctx.strokeStyle = rgba(F.light, 0.4 * Math.sin(f * Math.PI));
-    ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke();
   }
-  ctx.strokeStyle = rgba(foam, 0.5);
-  ctx.lineWidth = 3;
-  if (tel != null) ctx.setLineDash([14, 10]);
-  ctx.beginPath();
-  for (let a = 0; a <= TAU + 0.05; a += 0.15) { const rr = R * 0.97 + Math.sin(a * 9 + T * 3) * 2.5; const px = x + Math.cos(a) * rr; const py = y + Math.sin(a) * rr; if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // the eye: a roiling dark funnel with a lit rim that wobbles
-  const eg = ctx.createRadialGradient(x, y, 0, x, y, core);
-  eg.addColorStop(0, 'rgba(0,6,16,0.98)');
-  eg.addColorStop(0.7, 'rgba(2,24,48,0.9)');
-  eg.addColorStop(1, rgba(W, 0.5));
-  ctx.fillStyle = eg;
-  ctx.beginPath(); ctx.arc(x, y, core, 0, TAU); ctx.fill();
-  ctx.strokeStyle = rgba(foam, 0.85);
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  for (let a = 0; a <= TAU + 0.01; a += 0.2) { const rr = core + Math.sin(a * 5 - T * 7) * 2.4; const px = x + Math.cos(a) * rr; const py = y + Math.sin(a) * rr; if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-  ctx.stroke();
+  ctx.save(); ctx.rotate(T * 0.5); ctx.drawImage(tel != null ? sp.shoreDash : sp.shoreSolid, -half, -half); ctx.restore();
+  ctx.rotate(T * 1.3);
+  ctx.drawImage(sp.eye, -half, -half);
   ctx.restore();
 }
 
