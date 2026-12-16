@@ -1260,6 +1260,13 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   up with her arms flung wide and her tentacles thrash at 3.2 times their idle rate (`legRate` in the pose), then drops as they slam. It is in all three phase lists (once, twice, three times).
   Engine: a `lash` hazard with a delay (`updateHazards` does the hit test when its delay is up and leaves the effect). Tests in `tests/hag.test.mjs` (strips drawn = strips struck; gap safe, ray hurts,
   past the tips safe; the second sweep lands on the old gap; the effect draws over its life; the thrash rate). Rect by rect against the previous commit only `big:*` changed on all seven sheets.
+- T7.8 follow-up 3 (owner, 2026-12-16): five points on the hag, all built, look and feel `needs human`.
+  1. Lash tentacles are drawn under her sprite (`drawUnderEffects` / `underPass`).
+  2. Idle tentacles are now procedural (`src/tentacles.js`): a 16-segment chain per tentacle with a travelling wave, sway and drag, so they flow; they thrash harder during the lash and the phase roar. The old painted leg parts are gone (atlas 1024x804).
+  3. Her effects moved to `src/hagfx.js` in the warden's soft style (`src/fxkit.js`): gradient fills, stacked translucent strokes, no hard outlines, no pure white.
+  4. `def.hurt` is a hurtbox over the whole drawn sprite, lifted by `dy` (hag 92x112, warden 80x98).
+  5. Secret mechanic: 9 tentacles, each with its own HP (`def.tentacle`). Shots that touch one hurt only it; 0 hp severs it. Fewer tentacles = fewer lash rays and slam bolts, none = no lash or slam, and speed falls to `slowFloor` (0.42); base speeds raised to 100/124/148 to compensate.
+  Pins: only `big:*` rectangles changed (checked rect by rect), the four sheet pins were moved on purpose. Crude bot: hag at 57-76% when it dies (was 40-55%).
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

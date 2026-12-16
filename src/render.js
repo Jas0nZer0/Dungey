@@ -13,7 +13,7 @@ import { game, runSummary, clockTime, fadeLevel, timeLeft } from './game.js';
 import { overtimeCue } from './overtime.js';
 import { DIFFICULTY } from './difficulty.config.js';
 import { ENEMIES, BOSS, BOSSES, bossDef } from './enemies.config.js';
-import { fanBolts } from './enemies.js';
+import { fanBolts, lashRays } from './enemies.js';
 import { stairsArrow } from './arrow.js';
 import { build, xpForLevel, cardName, cardDesc, synergiesGained } from './build.js';
 import { UPGRADES } from './upgrades.config.js';
@@ -27,6 +27,7 @@ import {
 import { createArt, paletteOf } from './art/sheet.js';
 import { LAIR } from './lair.config.js';
 import { bossPose, partPoint } from './bossrig.js';
+import { tentaclePoints, tentacleEnergy, tentacleRadius, SEGMENTS } from './tentacles.js';
 import { drawBossTell, drawBossEffect, drawBossBolt, drawDash, drawHazards } from './bossfx.js';
 import { bossDesignOf } from './art/data.js';
 import { BOSS_CANVAS } from './art/bosses.js';
@@ -581,7 +582,7 @@ function drawTell(e) {
   const B = e.def ?? BOSS;
   if (e.type === 'boss') {
     const rows = !B.fan ? 1 : e.phase >= 3 ? (B.fan.rows3 ?? 1) : e.phase === 2 ? (B.fan.rows2 ?? 1) : 1;
-    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: B.fan ? fanBolts(B, e.phase) : 0, rows, eels: B.eel ? B.eel.count[Math.min(e.phase, B.eel.count.length) - 1] : 0 })) return;
+    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: B.fan ? fanBolts(B, e.phase) : 0, rows, eels: B.eel ? B.eel.count[Math.min(e.phase, B.eel.count.length) - 1] : 0, lash: B.lash ? lashRays(e, B) : 0 })) return;
   }
   switch (e.tell) {
     case 'sweep': { // the cone the blade will cover: it fills in as the strike nears
@@ -681,13 +682,60 @@ function drawRigParts(design, pose, white, look, oxs, oys) {
     ctx.rotate(q.rot);
     ctx.translate(-pv[0] * 2, -pv[1] * 2);
   };
-  part(`legs${pose.leg}`);
+  if (design.parts[`legs${pose.leg}`]) part(`legs${pose.leg}`); // a boss with procedural tentacles (the hag) has no legs part
   ctx.save();
   turn('body');
   part('body');
   part('offhand', () => turn('offhand'));
   ctx.restore();
   return () => ctx.restore(); // the caller draws the weapon (it needs ghost copies), then calls this
+}
+
+// The hag's tentacles, drawn from the very curves the damage code tests (src/tentacles.js): a dark outline, the body in her violet ramp, a shaded underside, a wet
+// highlight along the top and suckers. A tentacle that was just hit flashes; a shot-off one is gone. Drawn under her body.
+const tentPts = [];
+function drawTentacles(e, pose, white) {
+  const P = paletteOf(themeNow);
+  const look = e.def.looks?.[e.phase - 1] ?? null;
+  const tint = look ? look.tint.split(',').map(Number) : null;
+  const mix = (c, a) => (tint ? `rgb(${Math.round(c[0] + (tint[0] - c[0]) * a)},${Math.round(c[1] + (tint[1] - c[1]) * a)},${Math.round(c[2] + (tint[2] - c[2]) * a)})` : `rgb(${c[0]},${c[1]},${c[2]})`);
+  const ta = look ? Math.min(0.5, look.a) : 0;
+  const energy = tentacleEnergy(e, pose);
+  const ink = P.ink;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // far (outer) ones first so the middle ones overlap them
+  const order = e.tentacles.map((_, i) => i).sort((a, b) => Math.abs(b - 4) - Math.abs(a - 4));
+  for (const i of order) {
+    const t = e.tentacles[i];
+    if (!t.alive) continue;
+    const pts = tentaclePoints(e, i, T, pose.lift * 2, energy, tentPts);
+    const hit = white || t.flash > 0;
+    const seg = (width, color, dx, dy, from = 0) => {
+      ctx.strokeStyle = color;
+      for (let k = from; k < SEGMENTS; k++) {
+        ctx.lineWidth = Math.max(1.5, width * (tentacleRadius(e, k) * 2));
+        ctx.beginPath();
+        ctx.moveTo(pts[k].x - camera.x + dx, pts[k].y - camera.y + dy);
+        ctx.lineTo(pts[k + 1].x - camera.x + dx, pts[k + 1].y - camera.y + dy);
+        ctx.stroke();
+      }
+    };
+    ctx.globalAlpha = 1;
+    seg(1, `rgb(${ink[0]},${ink[1]},${ink[2]})`, 0, 0); // the outline (a wider stroke underneath)
+    seg(0.82, hit ? 'rgb(255,248,236)' : mix(P.hagB2, ta), 0, 0);
+    seg(0.42, hit ? 'rgb(255,255,255)' : mix(P.hagB1, ta), 1.2, 1.6); // the shaded underside
+    seg(0.3, hit ? 'rgb(255,255,255)' : mix(P.hagB3, ta), -1.3, -1.8); // the wet highlight along the top
+    for (let k = 3; k < SEGMENTS; k += 2) { // suckers
+      const r = tentacleRadius(e, k);
+      ctx.fillStyle = hit ? 'rgb(255,255,255)' : `rgb(${P.bone3[0]},${P.bone3[1]},${P.bone3[2]})`;
+      ctx.beginPath();
+      ctx.arc(pts[k].x - camera.x + 1.5, pts[k].y - camera.y + r * 0.45 + 1, Math.max(1, r * 0.22), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function drawBoss(e, sx, sy, left, white) {
@@ -707,6 +755,7 @@ function drawBoss(e, sx, sy, left, white) {
   ctx.fillStyle = `rgba(0,0,0,${(0.28 * gr).toFixed(3)})`;
   ctx.ellipse(sx, sy + e.w / 2 - 1, (design.shadow ?? 36) * gr, (design.shadow ?? 36) * 0.25 * gr, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (e.tentacles) drawTentacles(e, pose, white); // under her body, in world coordinates (the curves the shots are tested against)
   ctx.save();
   if (left) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
   const passes = from === to ? [[to, 1]] : [[from, 1], [to, k]];
@@ -843,7 +892,16 @@ function drawEnemies() {
   for (const fx of game.effects) drawEffect(fx);
 }
 
+// Effects that belong on the floor, under the creatures: the hag's tentacle lash slams along the ground and must pass beneath her.
+let underPass = false;
+function drawUnderEffects() {
+  underPass = true;
+  for (const fx of game.effects) if (fx.kind === 'lashHit') drawEffect(fx);
+  underPass = false;
+}
+
 function drawEffect(fx) {
+  if (fx.kind === 'lashHit' && !underPass) return; // drawn by drawUnderEffects
   const sx = Math.round(fx.x - camera.x);
   const sy = Math.round(fx.y - camera.y);
   if (sx < -200 || sx > VIEW_W + 200 || sy < -200 || sy > VIEW_H + 200) return;
@@ -1271,6 +1329,7 @@ function drawWorld() {
   drawMap();
   drawOrbs();
   if (game.hazards.length) drawHazards(ctx, game.hazards, camera.x, camera.y, T, game.boss?.def ?? bossDef(themeNow));
+  drawUnderEffects();
   drawEnemies();
   drawProjectiles();
   drawEnemyProjectiles();

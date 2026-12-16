@@ -9,6 +9,7 @@
 import { ENEMIES, BOSS, MAX_WALK_SPEED, FLOW } from './enemies.config.js';
 import { TILE } from './config.js';
 import { lineOfSight, waypoint, boxClear } from './flowfield.js';
+import { aliveCount, tentacleSpeed } from './tentacles.js';
 
 const MODE_HOLD = 0.4; // s a ranged unit keeps its retreat, chase or hold mode before it may switch
 const AIM_LOCK = 0.2; // s before a windup ends at which the aim stops tracking the player
@@ -42,7 +43,10 @@ export function makeEnemy(type, x, y, base) {
 export function makeBoss(x, y, base, def = BOSS) {
   const hp = Math.round(def.hpBase + def.hpPerDirectorHp * base.hp);
   const n = serial++;
+  const tc = def.tentacle;
+  const th = tc ? Math.round(tc.hp + tc.hpPerDirectorHp * base.hp) : 0;
   return {
+    tentacles: tc ? Array.from({ length: tc.count }, () => ({ hp: th, max: th, alive: true, flash: 0 })) : null,
     type: 'boss', x, y, w: def.size, h: def.size, vx: 0, vy: 0, hp, maxHp: hp, speed: def.speed, flash: 0,
     contact: def.contact, knock: def.knock, def,
     state: 'wake', stateT: def.wakeTime, cd: 0, tell: 'wake', tellMax: def.wakeTime, aim: 0, attack: null, atkIdx: 0,
@@ -280,7 +284,7 @@ const perPhase = (B, e, key, legacy) => {
   if (list) return list[Math.min(e.phase, list.length) - 1];
   return legacy(B, e);
 };
-const bossSpeed = (e) => { const B = e.def ?? BOSS; return perPhase(B, e, 'speeds', (b, x) => (x.phase >= 2 ? b.phase2Speed : b.speed)); };
+const bossSpeed = (e) => { const B = e.def ?? BOSS; return perPhase(B, e, 'speeds', (b, x) => (x.phase >= 2 ? b.phase2Speed : b.speed)) * tentacleSpeed(e); }; // fewer tentacles, slower
 const bossThink = (e) => { const B = e.def ?? BOSS; return perPhase(B, e, 'thinks', (b, x) => (x.phase >= 2 ? b.phase2ThinkTime : b.thinkTime)); };
 const bossList = (e) => { const B = e.def ?? BOSS; return perPhase(B, e, 'attacks', (b, x) => (x.phase >= 2 ? b.phase2Attacks : b.phase1Attacks)); };
 
@@ -292,12 +296,14 @@ function pickBossAttack(e, ctx) {
     const name = list[(e.atkIdx + i) % list.length];
     if ((name === 'slam' || name === 'sweep') && d > B[name].range) continue;
     if (!B[name]) continue; // an attack this boss does not have
+    if ((name === 'lash' || name === 'slam') && e.tentacles && !aliveCount(e)) continue; // her tentacle attacks need tentacles
     if (name === 'summon' && e.minions >= B.summon.maxMinions) continue;
     e.atkIdx = (e.atkIdx + i + 1) % list.length;
     return name;
   }
   // Nothing fits (for example only slam is left and the player is far): an attack with no range limit always works.
-  return list.find((n) => B[n] && !B[n].range && !(n === 'summon' && e.minions >= B.summon.maxMinions)) ?? (B.fan ? 'fan' : list[0]);
+  const noArms = e.tentacles && !aliveCount(e);
+  return list.find((n) => B[n] && !B[n].range && !(n === 'summon' && e.minions >= B.summon.maxMinions) && !(noArms && (n === 'lash' || n === 'slam'))) ?? (B.fan ? 'fan' : list.find((n) => !(noArms && (n === 'lash' || n === 'slam'))) ?? list[0]);
 }
 
 // The wave timer: the boss calls squires on a clock (a gap per phase), besides any summon in its attack list.
@@ -391,6 +397,9 @@ function planAttack(e, ctx, B) {
 }
 
 // Bolts in one volley (a row of the wall).
+// How many rays the tentacle lash throws: one per tentacle she still has, up to the phase's number.
+export const lashRays = (e, B) => { const n = B.lash.rays[Math.min(e.phase, B.lash.rays.length) - 1]; return e.tentacles ? Math.min(n, aliveCount(e)) : n; };
+
 export const fanBolts = (B, phase) => (phase >= 3 ? B.fan.phase3Bolts ?? B.fan.phase2Bolts : phase === 2 ? B.fan.phase2Bolts : B.fan.bolts);
 
 function fireFan(e, ctx, B) {
@@ -414,7 +423,7 @@ function resolveBossAttack(e, ctx) {
       const d = Math.hypot(player.x - e.x, player.y - e.y);
       if (d <= B.slam.radius) ctx.hurt(B.slam.damage);
       if (B.slam.ring && e.phase >= 2) { // the shockwave: a ring of bolts leaves the slam, with one gap in it
-        const n = B.slam.ring;
+        const n = e.tentacles ? Math.max(3, Math.round(B.slam.ring * aliveCount(e) / e.tentacles.length)) : B.slam.ring; // fewer tentacles, fewer bolts
         for (let i = 0; i < n; i++) if (i !== 0) ctx.shoot(e.x, e.y, e.aim + (i / n) * Math.PI * 2, B.slam.ringSpeed, 1, 2.5, 4, 'orb');
       }
       e.state = 'recover';
@@ -460,7 +469,8 @@ function resolveBossAttack(e, ctx) {
     }
     case 'lash': { // the tentacles lash out along the rays the telegraph showed; from phase 2 they sweep again, turned half a gap
       const Lh = B.lash;
-      const n = byPhase(Lh.rays, e);
+      const n = lashRays(e, B);
+      if (n < 1) { e.state = 'recover'; e.stateT = 0.3; break; } // nothing left to lash with
       const gap = TAU2 / n;
       const base = e.aim + gap / 2; // the player stands in a gap when it lands
       const strike = (turn, delay) => ctx.hazard({ kind: 'lash', x: e.x, y: e.y, n, base: base + turn, width: Lh.width, length: Lh.length, damage: Lh.damage, delay, hit: false, t: 0, fired: false });

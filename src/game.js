@@ -25,6 +25,8 @@ import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
 import { player, syncView } from './entities.js';
 import { holdCamera, releaseCamera, resetCamera } from './camera.js';
+import { touchesTentacle, tentaclePoints, tentacleEnergy } from './tentacles.js';
+import { bossPose } from './bossrig.js';
 import { emit } from './fx.js';
 import { FULL } from './meta.js';
 import { EMBERS } from './meta.config.js';
@@ -484,6 +486,7 @@ function updateProjectiles(dt) {
       hitBuf.length = 0;
       for (const j of grid.near(b.x, b.y, nearBuf)) {
         const e = game.enemies[j];
+        if (e.def?.hurt) continue; // a boss with a hurtbox is tested below, where its body is
         const half = e.w / 2 + b.r;
         if (Math.abs(e.x - b.x) < half && Math.abs(e.y - b.y) < half) hitBuf.push(j);
       }
@@ -498,8 +501,55 @@ function updateProjectiles(dt) {
           break;
         }
       }
+      const B = game.boss;
+      if (!dead && B?.def?.hurt && !(b.hit && b.hit.includes(B))) {
+        if (bossBodyHit(B, b.x, b.y, b.r)) {
+          damageEnemy(B, b.damage, b.vx, b.vy);
+          if (b.pierce > 0) (b.hit ??= []).push(B);
+          if (b.pierce-- <= 0) dead = true;
+        } else {
+          const ti = tentacleHit(B, b.x, b.y, b.r);
+          if (ti >= 0 && !(b.hit && b.hit.includes(B.tentacles[ti]))) {
+            damageTentacle(B, ti, b.damage);
+            if (b.pierce > 0) (b.hit ??= []).push(B.tentacles[ti]);
+            if (b.pierce-- <= 0) dead = true;
+          }
+        }
+      }
     }
     if (dead) list.splice(i, 1);
+  }
+}
+
+// ---- a boss with a hurtbox (def.hurt) is hit where its body is drawn, not where it stands: the box is lifted by `dy`. Bosses with tentacles
+// (def.tentacle) also have each tentacle as a target of its own, with its own hit points; a shot that touches one hurts only that tentacle.
+const tentScratch = [];
+function bossBodyHit(e, x, y, r) {
+  const h = e.def.hurt;
+  return Math.abs(e.x - x) < h.w / 2 + r && Math.abs(e.y + h.dy - y) < h.h / 2 + r;
+}
+function tentacleHit(e, x, y, r) { // the index of the first living tentacle the shot touches, or -1
+  if (!e.tentacles) return -1;
+  const pose = bossPose(e, game.time);
+  const lift = pose.lift * 2;
+  const energy = tentacleEnergy(e, pose);
+  for (let i = 0; i < e.tentacles.length; i++) if (e.tentacles[i].alive && touchesTentacle(e, i, x, y, r, game.time, lift, energy, tentScratch)) return i;
+  return -1;
+}
+function damageTentacle(e, i, dmg) {
+  const t = e.tentacles[i];
+  t.hp -= dmg;
+  t.flash = 0.14;
+  const pose = bossPose(e, game.time);
+  const pts = tentaclePoints(e, i, game.time, pose.lift * 2, tentacleEnergy(e, pose), tentScratch);
+  const mid = pts[Math.floor(pts.length * 0.6)];
+  emit('hit', { x: mid.x, y: mid.y, boss: true });
+  addEffect('spark', mid.x, mid.y, 10, 0.16);
+  if (t.hp <= 0) { // shot off
+    t.alive = false;
+    game.score += 5;
+    game.effects.push({ kind: 'sever', x: mid.x, y: mid.y, r: 46, t: 0.7, max: 0.7, a: 0, w: 0, seed: i * 13 + 5, def: e.def });
+    emit('kill', { x: mid.x, y: mid.y, type: 'tentacle', big: false });
   }
 }
 
@@ -517,11 +567,21 @@ function updateBlades(dt) {
     game.blades.push({ x: bx, y: by, r: w.size, color: w.color });
     for (const j of grid.near(bx, by, nearBuf)) {
       const e = game.enemies[j];
+      if (e.def?.hurt) continue; // a boss with a hurtbox is tested below
       const half = e.w / 2 + w.size;
       if (Math.abs(e.x - bx) >= half || Math.abs(e.y - by) >= half) continue;
       if (game.time - (e.bladeAt ?? -1e9) < w.hitCd) continue;
       e.bladeAt = game.time;
       damageEnemy(e, w.damage, bx - player.x, by - player.y);
+    }
+    const B = game.boss;
+    if (B?.def?.hurt) { // a boss with a hurtbox: the blade cuts its body, or a tentacle, once per hitCd each
+      if (bossBodyHit(B, bx, by, w.size)) {
+        if (game.time - (B.bladeAt ?? -1e9) >= w.hitCd) { B.bladeAt = game.time; damageEnemy(B, w.damage, bx - player.x, by - player.y); }
+      } else {
+        const ti = tentacleHit(B, bx, by, w.size);
+        if (ti >= 0 && game.time - (B.tentacles[ti].bladeAt ?? -1e9) >= w.hitCd) { B.tentacles[ti].bladeAt = game.time; damageTentacle(B, ti, w.damage); }
+      }
     }
   }
 }
@@ -819,6 +879,7 @@ function updateEffects(dt) {
 // gaps. A whirlpool pulls the player toward its middle (up to `pull` px/s, more the closer, walls still stop them) and hurts in its core.
 function updateHazards(dt) {
   const list = game.hazards;
+  if (game.boss?.tentacles) for (const t of game.boss.tentacles) t.flash = Math.max(0, t.flash - dt);
   for (let i = list.length - 1; i >= 0; i--) {
     const h = list[i];
     h.t += dt;

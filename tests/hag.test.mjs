@@ -54,6 +54,7 @@ test('hag: she is the Sunken Halls boss, with her own attacks, tell for every on
   assert.equal(d.ramp, 'hag');
   for (const [name, slot] of Object.entries(BOSS_SLOTS)) {
     const p = d.parts[name];
+    if (!p) { assert.ok(d.tentacles && /^legs/.test(name), `${name}: only the legs are left out (her tentacles are procedural)`); continue; }
     assert.ok(p.rows.length <= slot.h && p.rows.every((r) => r.length <= slot.w), `${name} fits its slot`);
   }
   for (const a of ['tide', 'whirl', 'eel', 'slam', 'summon', 'lash']) assert.ok(HAG_POSES[a].wind && HAG_POSES[a].strike, `${a} has a pose`);
@@ -101,7 +102,8 @@ test('hag tide: a planned wall of water has gaps wide enough to stand in, inside
       const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
       b.tell = 'tide';
       drawBossTell(ctx, b, b.def, 100, 100, 0.8, 1, { n: 0, rows: 1, eels: 0 });
-      assert.ok(calls.some((c) => c.k === 'strokeRect'), 'safe lanes drawn');
+      assert.ok(calls.filter((c) => c.k === 'fillRect').length >= 2, 'danger lanes and safe lanes drawn as soft fills');
+      assert.ok(!calls.some((c) => c.k === 'strokeRect'), 'no hard outlines');
       b.state = 'walk';
       b.stateT = 9;
       b.tell = null;
@@ -400,4 +402,78 @@ test('hag lash: the strike leaves a visual effect that draws over its whole life
   const wild = frames(0, { state: 'windup', attack: 'lash', tellMax: 1, stateT: 0.05 });
   assert.ok(wild >= rest, 'at least as many frames');
   assert.ok(bossPose({ ...b, state: 'windup', attack: 'lash', tellMax: 1, stateT: 0.05 }, 0).parts.legRate > 2, 'the tentacles run at several times their idle rate');
+});
+
+// ---- the five-point follow-up: whole-sprite hurtbox, tentacles with their own HP, the rules that follow from losing them
+import { aliveCount, tentacleSpeed, tentaclePoints, SEGMENTS } from '../src/tentacles.js';
+import { lashRays } from '../src/enemies.js';
+
+function shoot(x, y, dmg = 1) { game.projectiles.push({ x, y, vx: 0, vy: 0, life: 1, r: 4, damage: dmg, pierce: 0 }); updateGame(STEP); }
+
+test('hag hurtbox: a shot anywhere on the drawn sprite, head included, hurts her body', () => {
+  const b = asHag(toHag());
+  b.invuln = false;
+  const h = H.hurt;
+  for (const [dx, dy] of [[0, h.dy - h.h / 2 + 6], [0, h.dy], [h.w / 2 - 6, h.dy], [-(h.w / 2 - 6), h.dy + h.h / 2 - 6]]) {
+    const hp = b.hp;
+    shoot(b.x + dx, b.y + dy);
+    assert.ok(b.hp < hp, `a hit at (${dx}, ${dy}) lands`);
+  }
+});
+
+test('hag tentacles: each has its own hit points; a shot on one hurts only it, and 0 hp severs it', () => {
+  const b = asHag(toHag(6));
+  assert.equal(b.tentacles.length, H.tentacle.count);
+  assert.equal(aliveCount(b), H.tentacle.count);
+  assert.ok(b.tentacles.every((t) => t.hp === t.max && t.max >= H.tentacle.hp));
+  const pts = tentaclePoints(b, 0, game.time, 0, 1, []);
+  assert.equal(pts.length, SEGMENTS + 1);
+  const tip = pts[pts.length - 2];
+  const hp0 = b.hp;
+  shoot(tip.x, tip.y, 1);
+  assert.equal(b.hp, hp0, 'her body is untouched');
+  assert.ok(b.tentacles.some((t) => t.hp < t.max), 'one tentacle was hurt');
+  assert.equal(b.tentacles.filter((t) => t.hp < t.max).length, 1, 'only one');
+  const t = b.tentacles.find((x) => x.hp < x.max);
+  t.hp = 1;
+  const i = b.tentacles.indexOf(t);
+  const p2 = tentaclePoints(b, i, game.time, 0, 1, []);
+  const tp = p2[p2.length - 2];
+  shoot(tp.x, tp.y, 5);
+  assert.ok(!t.alive, 'severed');
+  assert.equal(aliveCount(b), H.tentacle.count - 1);
+});
+
+test('hag: fewer tentacles, fewer lash rays, a slower walk, and none means no lash or slam', () => {
+  const b = asHag(toHag(7));
+  const all = lashRays(b, H);
+  const spd = tentacleSpeed(b);
+  assert.equal(spd, 1);
+  for (let i = 0; i < b.tentacles.length - 2; i++) b.tentacles[i].alive = false;
+  assert.equal(aliveCount(b), 2);
+  assert.ok(lashRays(b, H) <= 2 && lashRays(b, H) < all, 'rays capped by the tentacles she still has');
+  assert.ok(tentacleSpeed(b) < spd && tentacleSpeed(b) > H.tentacle.slowFloor, 'slower');
+  for (const t of b.tentacles) t.alive = false;
+  assert.equal(lashRays(b, H), 0);
+  assert.ok(Math.abs(tentacleSpeed(b) - H.tentacle.slowFloor) < 1e-9, 'slowest with none');
+  // run the fight for a while with no tentacles: she must never start a lash or a slam
+  game.iframes = 1e9;
+  const seen = new Set();
+  run(secs(20), () => { if (b.attack) seen.add(b.attack); });
+  assert.ok(!seen.has('lash') && !seen.has('slam'), `no lash or slam without tentacles (saw ${[...seen]})`);
+});
+
+test('hag tentacles flow: the chain is smooth, deterministic and moves over time', () => {
+  const b = asHag(toHag(8));
+  const a1 = tentaclePoints(b, 3, 1.0, 0, 1, []).map((p) => [p.x, p.y]);
+  const a2 = tentaclePoints(b, 3, 1.0, 0, 1, []).map((p) => [p.x, p.y]);
+  const a3 = tentaclePoints(b, 3, 1.6, 0, 1, []).map((p) => [p.x, p.y]);
+  assert.deepEqual(a1, a2);
+  assert.notDeepEqual(a1, a3);
+  // no kinks: the turn between neighbouring segments stays gentle
+  for (let i = 2; i < a1.length; i++) {
+    const [x0, y0] = a1[i - 2], [x1, y1] = a1[i - 1], [x2, y2] = a1[i];
+    const ang = Math.atan2(y2 - y1, x2 - x1) - Math.atan2(y1 - y0, x1 - x0);
+    assert.ok(Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 1.0, `segment ${i} bends gently`);
+  }
 });

@@ -38,6 +38,7 @@ test('T7: every theme has a boss definition (the Keep warden until its own exist
     let x0 = 99; let y0 = 99; let x1 = 0; let y1 = 0;
     for (const [name, slot] of Object.entries(BOSS_SLOTS)) {
       const p = design.parts[name];
+      if (!p) { assert.ok(design.tentacles, `${id}: only a boss with procedural tentacles may leave a part out`); continue; }
       assert.ok(p.rows.length <= slot.h && p.rows.every((r) => r.length <= slot.w), `${id}: ${name} fits its atlas slot`);
       x0 = Math.min(x0, p.ox); y0 = Math.min(y0, p.oy);
       x1 = Math.max(x1, p.ox + Math.max(...p.rows.map((r) => r.length))); y1 = Math.max(y1, p.oy + p.rows.length);

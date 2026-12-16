@@ -83,7 +83,7 @@ function bossEntries(theme) {
   const legend = creatureLegend(design.ramp);
   const out = [];
   for (const [part, slot] of Object.entries(BOSS_SLOTS)) {
-    const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part].rows[y] ?? '').padEnd(slot.w, '.'));
+    const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part]?.rows[y] ?? '').padEnd(slot.w, '.')); // a design may leave a part out (the hag has procedural tentacles, no legs)
     const base = { pw: slot.w * SCALE, ph: slot.h * SCALE, layers: [{ rows, legend }] };
     out.push({ key: `big:${part}`, ...base });
     out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' });

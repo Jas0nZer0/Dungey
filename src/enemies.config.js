@@ -111,6 +111,7 @@ export const FLOW = {
 export const BOSSES = {
   keep: {
     id: 'keep', name: 'WARDEN', look: 'big', size: 80, contact: 2, knock: 0,
+    hurt: { w: 80, h: 98, dy: -6 }, // where a shot can hit him: the whole sprite
     fx: { danger: '255,84,48', light: '255,236,170', dust: '160,150,140', lair: '150,8,28', track: '232,30,40' }, // attack effect colours (src/bossfx.js); `lair` is the colour of its room and the light that spills from it
     // T7 (owner, 2026-12-15: "much harder"): about four times the health of the first pass, three phases, quicker pacing.
     hpBase: 100, hpPerDirectorHp: 30,
@@ -149,8 +150,16 @@ BOSSES.sunken = {
   // A caster, not a fighter: she floats (`hover` native px off the floor, tentacles writhing at `legFps`), keeps her distance (`keep`: backs away inside
   // keepMin, glides closer beyond keepMax, and when cornered closes in) and punishes anyone who rushes her with the tentacle slam.
   hover: 4, legFps: 7,
+  // Her nine tentacles (src/tentacles.js): each has its own hit points (`hp` plus `hpPerDirectorHp` x the director's HP, rounded) and can be shot off. The fewer she has,
+  // the fewer rays the tentacle lash throws (one per tentacle, at most `lash.rays`), the tentacle slam and the lash vanish from her attacks when none are left, and she
+  // slows down to `slowFloor` of her speed with none. `speeds` is therefore for a hag with all nine. The rest is shape: where they leave her (`originDy` above her feet),
+  // their length (centre to outer), how far the outer ones splay and curl, the wave that runs down them, the slow sway, how much moving drags the tips, their radius at
+  // the base and tip, and how much forgiveness a shot gets.
+  tentacle: { count: 9, hp: 3, hpPerDirectorHp: 2, originDy: 42, length: [84, 128], splay: 1.25, curl: 0.55, waveRate: 2.6, waveLength: 4.2, waveAmp: 0.34, sway: 0.1, drag: 0.55, radius: [7, 2], forgive: 5, slowFloor: 0.42 },
+  // Where a shot can hit her body: the whole upper body, the mantle down to the tentacle roots (the sprite is drawn up and out of her ground position; `dy` lifts the box to it).
+  hurt: { w: 92, h: 112, dy: -92 },
   keep: { keepMin: 210, keepMax: 330, cornerClose: true, cornerRelease: 1.4 },
-  speeds: [70, 90, 110],
+  speeds: [100, 124, 148], // with all nine tentacles (see `tentacle`)
   thinks: [1.0, 0.65, 0.4],
   wakeTime: 1.0, phase2At: 0.65, phase3At: 0.3, transitionTime: 1.2,
   slam: { range: 190, windup: 0.85, radius: 150, damage: 2, recover: 0.7, ring: 10, ringSpeed: 170 }, // tentacles burst up all round her
