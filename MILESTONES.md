@@ -1267,6 +1267,7 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   4. `def.hurt` is a hurtbox over the whole drawn sprite, lifted by `dy` (hag 92x112, warden 80x98).
   5. Secret mechanic: 9 tentacles, each with its own HP (`def.tentacle`). Shots that touch one hurt only it; 0 hp severs it. Fewer tentacles = fewer lash rays and slam bolts, none = no lash or slam, and speed falls to `slowFloor` (0.42); base speeds raised to 100/124/148 to compensate.
   Pins: only `big:*` rectangles changed (checked rect by rect), the four sheet pins were moved on purpose. Crude bot: hag at 57-76% when it dies (was 40-55%).
+- T7.8 follow-up 4 (owner, 2026-12-16): hag head and body redrawn (frilled fin halo, kelp mane, gilled face with big glowing eyes and needle teeth, tiara, shell pauldrons, clasped robe) with one clean outline; tentacles got 10 hp + 4 per director hp; the tide lost its arrows and trails a long fading wake; the whirlpool is a heavy water vortex in both the telegraph and the attack. Look `needs human`; only the sunken `big:*` rectangles changed, the sunken pin moved on purpose.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
