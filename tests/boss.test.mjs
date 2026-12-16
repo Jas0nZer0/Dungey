@@ -50,7 +50,7 @@ test('T7: every theme has a boss definition (the Keep warden until its own exist
       assert.ok((x1 - x0) * 2 <= def.size + 8, `${id}: at most hitbox + 8 wide (${(x1 - x0) * 2} px)`);
       assert.ok(tall <= 96, `${id}: at most 96 px tall`);
     } else {
-      assert.ok((x1 - x0) * 2 <= 150 && tall <= 160, `${id}: still a sane size (${(x1 - x0) * 2}x${tall} px)`);
+      assert.ok((x1 - x0) * 2 <= 240 && tall <= 220, `${id}: still a sane size (${(x1 - x0) * 2}x${tall} px)`);
     }
     for (const piv of ['body', 'offhand', 'weapon']) assert.equal(design.pivots[piv].length, 2);
     for (const attack of def.attacks.flat()) assert.ok(def[attack].windup > 0.5, `${id}: ${attack} has a tell of at least half a second`);

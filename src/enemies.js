@@ -458,6 +458,21 @@ function resolveBossAttack(e, ctx) {
       e.stateT = B.whirl.recover;
       break;
     }
+    case 'lash': { // the tentacles lash out along the rays the telegraph showed; from phase 2 they sweep again, turned half a gap
+      const Lh = B.lash;
+      const n = byPhase(Lh.rays, e);
+      const gap = TAU2 / n;
+      const base = e.aim + gap / 2; // the player stands in a gap when it lands
+      const strike = (turn, delay) => ctx.hazard({ kind: 'lash', x: e.x, y: e.y, n, base: base + turn, width: Lh.width, length: Lh.length, damage: Lh.damage, delay, hit: false, t: 0, fired: false });
+      strike(0, 0);
+      const again = byPhase(Lh.again, e);
+      if (again) strike(gap / 2, again);
+      ctx.effect('splash', e.x, e.y, e.w * 1.6, 0.8);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = Lh.recover + again;
+      break;
+    }
     case 'eel': {
       const E = B.eel;
       const n = byPhase(E.count, e);

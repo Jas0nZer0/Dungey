@@ -47,7 +47,7 @@ test('hag: she is the Sunken Halls boss, with her own attacks, tell for every on
   assert.equal(bossDef('sunken'), H);
   assert.equal(H.name, 'SEA HAG');
   const attacks = new Set(H.attacks.flat());
-  for (const a of ['tide', 'whirl', 'eel', 'slam', 'summon']) assert.ok(attacks.has(a), `${a} is in her list`);
+  for (const a of ['tide', 'whirl', 'eel', 'slam', 'summon', 'lash']) assert.ok(attacks.has(a), `${a} is in her list`);
   for (const a of attacks) assert.ok(H[a].windup >= 0.8, `${a} has a long enough tell`);
   assert.equal(H.looks.length, 3);
   const d = bossDesignOf('sunken');
@@ -56,7 +56,7 @@ test('hag: she is the Sunken Halls boss, with her own attacks, tell for every on
     const p = d.parts[name];
     assert.ok(p.rows.length <= slot.h && p.rows.every((r) => r.length <= slot.w), `${name} fits its slot`);
   }
-  for (const a of ['tide', 'whirl', 'eel', 'slam', 'summon']) assert.ok(HAG_POSES[a].wind && HAG_POSES[a].strike, `${a} has a pose`);
+  for (const a of ['tide', 'whirl', 'eel', 'slam', 'summon', 'lash']) assert.ok(HAG_POSES[a].wind && HAG_POSES[a].strike, `${a} has a pose`);
   assert.notDeepEqual(d.parts.body, bossDesignOf('keep').parts.body, 'she is not the warden');
 });
 
@@ -248,7 +248,7 @@ test('hag: a full fight in the lair never throws, only uses her own attacks, and
   }
   assert.equal(early, 0, 'no damage from a windup');
   for (const a of seen) assert.ok(H.attacks.flat().includes(a), `${a} is one of hers`);
-  assert.ok(['tide', 'whirl', 'eel'].every((a) => seen.has(a)), `she used her signature attacks (${[...seen].join(', ')})`);
+  assert.ok(['tide', 'whirl', 'eel', 'lash'].every((a) => seen.has(a)), `she used her signature attacks (${[...seen].join(', ')})`);
 });
 
 test('hag: her death clears the water, and the new effects and bolts draw over their whole life', () => {
@@ -333,4 +333,71 @@ test('hag: the tentacle slam is her answer to being rushed: it only fires when t
   assert.ok(trySlam(H.slam.radius - 20), 'inside the ring it hurts');
   assert.ok(!trySlam(H.slam.radius + player.w), 'outside it does not');
   assert.ok(H.slam.range < H.keep.keepMin + 20 && H.slam.range < H.keep.keepMax, 'it only comes out when she is rushed');
+});
+
+test('hag lash: the rays the telegraph draws are the strips that strike; the player standing in a gap is safe, in a ray is hurt, and the second sweep turns the gap into a ray', () => {
+  const b = asHag(toHag(11));
+  game.enemies.length = 1;
+  const L = rect();
+  const cx = (L.cx + 0.5) * TILE;
+  const cy = (L.cy + 0.5) * TILE;
+  for (const phase of [1, 2, 3]) {
+    const n = H.lash.rays[phase - 1];
+    const gap = (Math.PI * 2) / n;
+    // the telegraph: one filled strip per ray, as long and as wide as the attack
+    b.x = cx; b.y = cy; b.phase = phase; b.aim = 0.3;
+    const calls = [];
+    const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
+    b.tell = 'lash';
+    drawBossTell(ctx, b, H, 300, 300, 0.7, 1, { n: 0, rows: 1, eels: 0 });
+    const strips = calls.filter((c) => c.k === 'fillRect' && c.a[2] === H.lash.length && c.a[3] === H.lash.width);
+    assert.ok(strips.length >= n, `${n} filled strips drawn`);
+    // the strike: a gap centred on her aim is safe, a ray is not
+    game.hazards.length = 0;
+    game.effects.length = 0;
+    b.state = 'windup'; b.attack = 'lash'; b.tell = 'lash'; b.tellMax = 1; b.stateT = 0;
+    game.iframes = 0; game.grace = 0; game.hp = 99;
+    player.x = cx + Math.cos(0.3) * 160; player.y = cy + Math.sin(0.3) * 160; // in the middle of a gap
+    updateGame(STEP);
+    const first = game.effects.filter((e) => e.kind === 'lashHit');
+    const later = game.hazards.filter((h) => h.kind === 'lash');
+    assert.equal(first.length, 1, 'the first strike lands at once');
+    assert.equal(later.length, phase === 1 ? 0 : 1, 'and from phase 2 a second one follows');
+    assert.equal(first[0].n, n);
+    assert.ok(Math.abs(first[0].a - (0.3 + gap / 2)) < 1e-9, 'rays turned so the player stands in a gap');
+    if (later[0]) assert.ok(Math.abs(later[0].base - (0.3 + gap)) < 1e-9, 'the second set is turned half a gap: a ray now points where the player stood');
+    assert.equal(game.hp, 99, `phase ${phase}: standing in the gap, the first strike misses`);
+    if (phase > 1) {
+      for (let i = 0; i < secs(H.lash.again[phase - 1] + 0.1); i++) { game.iframes = 0; game.grace = 0; updateGame(STEP); }
+      assert.ok(game.hp < 99, `phase ${phase}: the second sweep, turned half a gap, lands where the gap was`);
+    }
+    // standing on a ray is hurt at once
+    game.hazards.length = 0;
+    game.hp = 99; game.iframes = 0;
+    player.x = cx + Math.cos(0.3 + gap / 2) * 160; player.y = cy + Math.sin(0.3 + gap / 2) * 160;
+    b.state = 'windup'; b.attack = 'lash'; b.tell = 'lash'; b.tellMax = 1; b.stateT = 0;
+    updateGame(STEP);
+    assert.ok(game.hp < 99, `phase ${phase}: on a ray it hurts`);
+    // beyond its length, or a little off the strip, does not
+    game.hazards.length = 0; game.hp = 99; game.iframes = 0;
+    player.x = cx + Math.cos(0.3 + gap / 2) * (H.lash.length + 40); player.y = cy + Math.sin(0.3 + gap / 2) * (H.lash.length + 40);
+    b.state = 'windup'; b.attack = 'lash'; b.tell = 'lash'; b.tellMax = 1; b.stateT = 0;
+    updateGame(STEP);
+    assert.equal(game.hp, 99, 'past the tips is safe');
+    b.state = 'walk'; b.stateT = 99; b.tell = null;
+    game.hazards.length = 0;
+  }
+});
+
+test('hag lash: the strike leaves a visual effect that draws over its whole life, and her tentacles thrash faster while it winds up', () => {
+  const calls = [];
+  const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
+  for (const k of [1, 0.9, 0.7, 0.5, 0.3, 0.1, 0.01]) assert.ok(drawBossEffect(ctx, { kind: 'lashHit', r: 310, a: 0.4, w: 46, n: 6, seed: 3 }, 300, 300, k, 2, H, 960, 540));
+  assert.ok(calls.length > 200);
+  const b = toHagBoss();
+  const frames = (T0, state) => new Set(Array.from({ length: 60 }, (_, i) => bossPose({ ...b, ...state }, T0 + i * 0.01).leg)).size;
+  const rest = frames(0, {});
+  const wild = frames(0, { state: 'windup', attack: 'lash', tellMax: 1, stateT: 0.05 });
+  assert.ok(wild >= rest, 'at least as many frames');
+  assert.ok(bossPose({ ...b, state: 'windup', attack: 'lash', tellMax: 1, stateT: 0.05 }, 0).parts.legRate > 2, 'the tentacles run at several times their idle rate');
 });

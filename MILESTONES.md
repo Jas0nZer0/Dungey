@@ -1250,6 +1250,16 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   The size guideline (hitbox + 8 wide, 84 to 96 tall) now only binds a boss on the default canvas; a boss with its own canvas must fit it, be at least 84 px tall and stay under 150x160.
   The hag's mantle is drawn whole, and she has a skirt of seven long tentacles with suckers (15 to 18 px long, splaying outward, each curling a different way in each of three frames).
   Her hitbox stays 80 px. Rect by rect against the previous commit only `big:*` changed on all seven sheets.
+- T7.8 follow-up 2 (owner, 2026-12-16: "make the tentacles 2 to 3 times longer and incorporate them into an attack"): the hag's lower body is now a sprawl of **nine very long suckered tentacles**
+  (about 2.5 times the old length, the outer ones sweeping wide along the floor, the middle ones reaching down and forward, curling differently in each of three frames), on a canvas of
+  104x90 native = 208x180 px (`BOSS_SLOTS` legs 104x50; atlas 1024x940 = 3.85 MB, close to the 4 MB cap: the next bosses may need the cap raised or the slots shared). **New attack, the
+  tentacle lash (`B.lash`):** her tentacles whip out along `rays` (4, 6 or 8 by phase) evenly spaced strips 46 px wide and 310 px long and slam down; the rays are turned so that the player
+  stands in a gap when they land; from phase 2 they sweep again 0.6 s later, turned half a gap, so the "safe" gap becomes a ray (and the player's old spot a hit). 2 damage, once per sweep.
+  The telegraph (`lashTell`) fills every strip that is about to land (a pulse running out along each, a flash at the strike) and draws the second sweep as dotted outlines; the strike
+  (`lashHit`) is a tentacle whipping out along each strip (wavy as it extends, straight as it slams, dragged back), with suckers, a wet highlight, a splash and dust at each tip. In the rig she rears
+  up with her arms flung wide and her tentacles thrash at 3.2 times their idle rate (`legRate` in the pose), then drops as they slam. It is in all three phase lists (once, twice, three times).
+  Engine: a `lash` hazard with a delay (`updateHazards` does the hit test when its delay is up and leaves the effect). Tests in `tests/hag.test.mjs` (strips drawn = strips struck; gap safe, ray hurts,
+  past the tips safe; the second sweep lands on the old gap; the effect draws over its life; the thrash rate). Rect by rect against the previous commit only `big:*` changed on all seven sheets.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

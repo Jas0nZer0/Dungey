@@ -11,7 +11,7 @@ export const SETTLE = 0.45;
 
 const Z = { dx: 0, dy: 0, rot: 0 };
 const key = (o = {}) => ({
-  body: { ...Z, ...o.body }, offhand: { ...Z, ...o.offhand }, weapon: { ...Z, ...o.weapon }, lift: o.lift ?? 0, // lift: the whole figure raised off the ground, in native pixels (a floating boss)
+  body: { ...Z, ...o.body }, offhand: { ...Z, ...o.offhand }, weapon: { ...Z, ...o.weapon }, legRate: o.legRate ?? 1, lift: o.lift ?? 0, // legRate: how fast the tentacle frames cycle, as a multiple of the boss's own; lift: the whole figure raised off the ground, in native pixels (a floating boss)
 });
 export const REST = key();
 
@@ -63,6 +63,11 @@ export const HAG_POSES = {
     wind: key({ offhand: { rot: 1.7 }, weapon: { rot: -1.7 }, lift: 13, body: { rot: -0.04 } }),
     strike: key({ offhand: { rot: 0.25 }, weapon: { rot: -0.25 }, lift: -2, body: { dy: 3 } }),
   },
+  // the tentacle lash: she rears up with her arms flung wide while the tentacles thrash (legRate), then drops as they slam down
+  lash: {
+    wind: key({ offhand: { rot: 2.0 }, weapon: { rot: -2.0 }, lift: 11, body: { rot: -0.05 }, legRate: 3.2 }),
+    strike: key({ offhand: { rot: 0.4, dy: 1 }, weapon: { rot: -0.4, dy: 1 }, lift: -1, body: { dy: 3, rot: 0.06 }, legRate: 0.4 }),
+  },
   summon: {
     wind: key({ offhand: { rot: 2.8 }, weapon: { rot: -2.8 }, lift: 12, body: { dy: -1 } }),
     strike: key({ offhand: { rot: 0.7 }, weapon: { rot: -0.7 }, lift: 3, body: { dy: 1 } }),
@@ -83,7 +88,7 @@ const ease = (x) => x * x * (3 - 2 * x);
 const easeOut = (x) => 1 - (1 - x) * (1 - x);
 
 function mix(a, b, t) {
-  const out = { lift: (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * t };
+  const out = { lift: (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * t, legRate: (a.legRate ?? 1) + ((b.legRate ?? 1) - (a.legRate ?? 1)) * t };
   for (const part of ['body', 'offhand', 'weapon']) {
     out[part] = {
       dx: a[part].dx + (b[part].dx - a[part].dx) * t,
@@ -101,7 +106,6 @@ export function bossPose(e, T) {
   const hover = e.def?.hover ?? 0; // a floating boss: how high it rides above the floor in its idle
   const rest = hover ? key({ lift: hover }) : REST;
   const walkFrame = Math.floor(T * 5) % 4;
-  const leg = [0, 1, 2, 1][Math.floor(T * (e.def?.legFps ?? 5)) % 4];
   let parts = mix(rest, rest, 0);
   let cast = 0;
   let swing = 0;
@@ -144,6 +148,7 @@ export function bossPose(e, T) {
     parts.body.dy = walkFrame % 2 ? 0 : 1;
     parts.weapon.rot = Math.sin(T * 3) * 0.05;
   }
+  const leg = [0, 1, 2, 1][Math.floor(T * (e.def?.legFps ?? 5) * (parts.legRate ?? 1)) % 4];
   return { parts, leg, cast, swing, lift: parts.lift };
 }
 

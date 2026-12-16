@@ -363,6 +363,48 @@ function tideTell(ctx, sx, sy, e, B, p, T, F) {
   ctx.restore();
 }
 
+// The tentacle lash: every strip the tentacles will slam along, from her to the full length. The ones about to land are filled and outlined; from phase 2 the
+// second sweep (turned half a gap) is shown as dotted outlines, so the "safe" gap can be seen turning into a ray. Same numbers as the attack: `n` strips, `width`, `length`.
+function lashTell(ctx, sx, sy, e, B, p, T, F) {
+  const Lh = B.lash;
+  const n = Lh.rays[Math.min(e.phase, Lh.rays.length) - 1];
+  const again = Lh.again[Math.min(e.phase, Lh.again.length) - 1];
+  const gap = TAU / n;
+  const base = e.aim + gap / 2;
+  const tent = F.tent ?? F.danger;
+  ctx.save();
+  ctx.translate(sx, sy);
+  const strip = (a, fill, dotted) => {
+    ctx.save();
+    ctx.rotate(a);
+    if (fill) {
+      const g = ctx.createLinearGradient(0, 0, Lh.length, 0);
+      g.addColorStop(0, rgba(tent, 0.3 + 0.3 * p));
+      g.addColorStop(1, rgba(tent, 0.08 + 0.14 * p));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, -Lh.width / 2, Lh.length, Lh.width);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    if (dotted) { ctx.setLineDash?.([7, 7]); ctx.lineDashOffset = -T * 30; }
+    ctx.strokeStyle = rgba(F.light, dotted ? 0.28 : 0.4 + 0.45 * p);
+    ctx.lineWidth = dotted ? 1.5 : 2.5;
+    ctx.strokeRect(0, -Lh.width / 2, Lh.length, Lh.width);
+    if (!dotted) {
+      ctx.setLineDash?.([]);
+      ctx.fillStyle = rgba(F.light, 0.35 + 0.4 * p); // a pulse running out along the strip, where the tentacle will go
+      const d = (T * (260 + 300 * p)) % Lh.length;
+      ctx.beginPath(); ctx.arc(d, 0, 4, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba('255,255,255', (p > 0.85 ? (p - 0.85) * 3 : 0)); // the flash at the strike
+      ctx.fillRect(0, -Lh.width / 2, Lh.length, Lh.width);
+    }
+    ctx.setLineDash?.([]);
+    ctx.restore();
+  };
+  for (let k = 0; k < n; k++) strip(base + k * gap, true, false);
+  if (again > 0) for (let k = 0; k < n; k++) strip(base + gap / 2 + k * gap, false, true);
+  ctx.restore();
+}
+
 // The whirlpools: a ring at the pull radius, a ring at the hurting core, and arms turning faster as they near opening.
 function whirlTell(ctx, sx, sy, e, B, p, T, F) {
   const pl = e.plan;
@@ -534,6 +576,64 @@ export function drawHazards(ctx, list, camX, camY, T, def) {
   }
 }
 
+// The lash lands: a tentacle whips out along each strip (wavy while it extends, straight when it slams down, then it drags back), with suckers, a wet highlight,
+// a splash and a ring of dust where each tip hits.
+function lashHit(ctx, fx, sx, sy, k, T, F) {
+  const u = 1 - k;
+  const tent = F.tent ?? F.danger;
+  const tentL = F.tentLight ?? F.light;
+  const n = fx.n ?? 6;
+  const ext = u < 0.16 ? easeOut(u / 0.16) : u < 0.5 ? 1 : 1 - ((u - 0.5) / 0.5) ** 1.6; // out fast, hold, drag back
+  const wavy = u < 0.16 ? 1 - u / 0.16 : u > 0.5 ? (u - 0.5) / 0.5 : 0; // how much it still undulates
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = (fx.a ?? 0) + i * (TAU / n);
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    const L = fx.r * ext;
+    if (L < 4) continue;
+    const pts = [];
+    for (let s = 0; s <= 24; s++) {
+      const t = s / 24;
+      const off = Math.sin(t * 9 + i * 1.7 + T * 16) * fx.w * 0.45 * wavy * t;
+      pts.push([sx + ux * L * t - uy * off, sy + uy * L * t + ux * off]);
+    }
+    const seg = (width, col, alpha, dx = 0, dy = 0) => {
+      for (let s = 0; s < pts.length - 1; s++) {
+        const t = s / (pts.length - 1);
+        ctx.strokeStyle = rgba(col, alpha);
+        ctx.lineWidth = Math.max(2, width * (1 - 0.8 * t));
+        ctx.beginPath(); ctx.moveTo(pts[s][0] + dx, pts[s][1] + dy); ctx.lineTo(pts[s + 1][0] + dx, pts[s + 1][1] + dy); ctx.stroke();
+      }
+    };
+    seg(fx.w * 0.95, '14,6,24', 0.55, 0, 3); // the shadow it casts
+    seg(fx.w * 0.9, tent, 1);
+    seg(fx.w * 0.4, tentL, 0.55, -2, -3); // a wet highlight along the top
+    for (let s = 2; s < pts.length - 2; s += 2) { // suckers along the underside
+      const t = s / (pts.length - 1);
+      ctx.fillStyle = rgba(F.light, 0.7 * (1 - 0.6 * t));
+      ctx.beginPath(); ctx.arc(pts[s][0] - uy * 0 + 2, pts[s][1] + 4 * (1 - t * 0.5), 2.2 * (1 - 0.6 * t) + 0.6, 0, TAU); ctx.fill();
+    }
+    const tip = pts[pts.length - 1];
+    const hit = clamp01((u - 0.12) / 0.4); // the slam at the tip
+    if (hit > 0 && hit < 1) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = rgba(F.light, (1 - hit) * 0.8);
+      ctx.lineWidth = 2 + 5 * (1 - hit);
+      ctx.beginPath(); ctx.ellipse(tip[0], tip[1] + 4, 10 + 30 * hit, 4 + 11 * hit, 0, 0, TAU); ctx.stroke();
+      for (let d = 0; d < 7; d++) {
+        const ang = rnd(fx.seed ?? 3, i * 9 + d) * TAU;
+        ctx.fillStyle = rgba(F.foam ?? F.light, (1 - hit) * 0.9);
+        ctx.beginPath(); ctx.arc(tip[0] + Math.cos(ang) * 22 * hit, tip[1] + Math.sin(ang) * 10 * hit - Math.sin(hit * Math.PI) * 14, 2.2 * (1 - hit) + 0.6, 0, TAU); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  ctx.restore();
+}
+
 // She casts: water rings and droplets thrown up round her.
 function splash(ctx, fx, sx, sy, k, T, F) {
   const u = 1 - k;
@@ -569,6 +669,7 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount) {
     case 'charge': chargeTell(ctx, sx, sy, e, B, p, T, F); return true;
     case 'summon': summonTell(ctx, sx, sy, e, B, p, T, F); return true;
     case 'tide': tideTell(ctx, sx, sy, e, B, p, T, F); return true;
+    case 'lash': lashTell(ctx, sx, sy, e, B, p, T, F); return true;
     case 'whirl': whirlTell(ctx, sx, sy, e, B, p, T, F); return true;
     case 'eel': eelTell(ctx, sx, sy, e, B, p, T, F, fanCount.eels ?? 5); return true;
     case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F); return true;
@@ -981,6 +1082,7 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H) {
     case 'stomp': stomp(ctx, fx, sx, sy, k, T, F); return true;
     case 'crash': crash(ctx, fx, sx, sy, k, T, F); return true;
     case 'splash': splash(ctx, fx, sx, sy, k, T, F); return true;
+    case 'lashHit': lashHit(ctx, fx, sx, sy, k, T, F); return true;
     case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H); return true;
     case 'bossdeath': death(ctx, fx, sx, sy, k, T, F); return true;
     default: return false;

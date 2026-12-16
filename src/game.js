@@ -835,6 +835,23 @@ function updateHazards(dt) {
       if (along + half <= lo || along - half >= hi) continue;
       if (h.gaps.some(([a, b]) => across - half >= a && across + half <= b)) continue; // standing wholly in a gap
       if (hurtPlayer(h.damage)) h.hit = true;
+    } else if (h.kind === 'lash') {
+      // a tentacle lash: when its delay is up the tentacles slam down along `n` evenly spaced strips; the player is hit if inside one (once)
+      if (h.delay > 0) { h.delay -= dt; if (h.delay > 0) continue; }
+      const gap = (Math.PI * 2) / h.n;
+      const dx = player.x - h.x;
+      const dy = player.y - h.y;
+      for (let k = 0; k < h.n; k++) {
+        const a = h.base + k * gap;
+        const ux = Math.cos(a);
+        const uy = Math.sin(a);
+        const along = dx * ux + dy * uy;
+        const across = Math.abs(dx * uy - dy * ux);
+        if (along > -10 && along < h.length + 10 && across <= h.width / 2 + player.w / 2) { hurtPlayer(h.damage); break; }
+      }
+      game.effects.push({ kind: 'lashHit', x: h.x, y: h.y, r: h.length, t: 0.85, max: 0.85, a: h.base, w: h.width, n: h.n, seed: Math.floor(h.base * 100) + h.n, def: game.boss?.def });
+      emit('slam', { x: h.x, y: h.y });
+      list.splice(i, 1);
     } else if (h.kind === 'whirl') {
       h.life -= dt;
       if (h.life <= 0) { list.splice(i, 1); continue; }

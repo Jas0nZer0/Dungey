@@ -144,7 +144,7 @@ export const BOSSES = {
 // `summon` (piranha). Every attack has a windup and a telegraph that shows exactly what it will cover.
 BOSSES.sunken = {
   id: 'sunken', name: 'SEA HAG', look: 'big', size: 80, contact: 2, knock: 0,
-  fx: { danger: '40,210,190', light: '200,255,240', dust: '120,170,170', lair: '70,18,130', track: '40,200,190', water: '40,160,190', foam: '235,255,250' },
+  fx: { danger: '40,210,190', light: '200,255,240', dust: '120,170,170', lair: '70,18,130', track: '40,200,190', water: '40,160,190', foam: '235,255,250', tent: '112,46,160', tentLight: '190,120,235' },
   hpBase: 100, hpPerDirectorHp: 30,
   // A caster, not a fighter: she floats (`hover` native px off the floor, tentacles writhing at `legFps`), keeps her distance (`keep`: backs away inside
   // keepMin, glides closer beyond keepMax, and when cornered closes in) and punishes anyone who rushes her with the tentacle slam.
@@ -158,6 +158,9 @@ BOSSES.sunken = {
   tide: { windup: 1.2, thick: 64, speed: 230, damage: 2, recover: 0.8, bands: [1, 2, 2], gaps: [1, 1, 2], gapW: [150, 140, 120], bandDelay: 0.9 },
   // `count` whirlpools per phase: pull radius `pullR`, a hurting core of `core` px, open for `life` s, pulling up to `pull` px/s
   whirl: { windup: 1.0, count: [2, 3, 4], pullR: 125, core: 30, life: 4.4, pull: 150, damage: 1, recover: 0.7 },
+  // The tentacle lash: her tentacles whip out along `rays` (4, 6, 8 by phase) evenly spaced strips `width` px wide and `length` px long, the first set turned so that
+  // the player stands in a gap, and slam down. From phase 2 they sweep again `again` s later, turned half a gap: where the safe gap was is now a ray.
+  lash: { windup: 1.1, rays: [4, 6, 8], width: 46, length: 310, damage: 2, recover: 0.9, again: [0, 0.6, 0.6] },
   eel: { windup: 0.8, count: [3, 5, 7], spread: 0.9, speed: 235, damage: 1, life: 3, r: 5, amp: 24, freq: 7, recover: 0.55 },
   summon: { windup: 0.9, count: 6, lowCount: 10, maxMinions: 16, minion: 'swarmer', recover: 0.6 }, // piranha
   waveEvery: [20, 13, 9],
@@ -167,9 +170,9 @@ BOSSES.sunken = {
     { tint: '110,40,190', a: 0.34, glow: '190,120,255', flames: 2, aura: 10, cracks: true },
   ],
   attacks: [
-    ['eel', 'whirl', 'slam', 'tide', 'eel'],
-    ['tide', 'eel', 'whirl', 'slam', 'summon', 'eel'],
-    ['tide', 'whirl', 'eel', 'tide', 'slam', 'whirl', 'eel'],
+    ['eel', 'whirl', 'lash', 'tide', 'eel', 'slam'],
+    ['tide', 'lash', 'eel', 'whirl', 'slam', 'summon', 'lash', 'eel'],
+    ['lash', 'tide', 'whirl', 'eel', 'lash', 'slam', 'tide', 'whirl', 'lash', 'eel'],
   ],
 };
 
