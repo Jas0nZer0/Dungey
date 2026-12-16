@@ -87,7 +87,7 @@ function bossEntries(theme) {
     const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part]?.rows[y] ?? '').padEnd(slot.w, '.')); // a design may leave a part out (the hag has procedural tentacles, no legs)
     const base = { pw: slot.w * SCALE, ph: slot.h * SCALE, layers: [{ rows, legend }] };
     out.push({ key: `big:${part}`, ...base });
-    if (!/^(hand|rune)/.test(part)) out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' }); // the grave hands never flash
+    if (!/^hand/.test(part)) out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' }); // the grave hands never flash
   }
   return out;
 }
@@ -244,7 +244,7 @@ export function createArt({ makeCanvas }) {
   const buildLog = []; // { theme, ms } for each atlas build, newest last, capped (profiling and tests)
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let statics = null;
-  let fxSheet = null;
+  const fxSheets = new Map();
   const lay = layout();
   function build(theme) {
     const colors = paletteOf(theme);
@@ -284,8 +284,12 @@ export function createArt({ makeCanvas }) {
       return s;
     },
     cachedThemes: () => [...cache.keys()],
-    // The effects atlas (src/art/fxsheet.js): one small canvas for every theme, built the first time it is drawn.
-    fx() { fxSheet ??= buildFxSheet(makeCanvas); return fxSheet; },
+    // The effects atlas of a boss (src/art/fxsheet.js): one small canvas shared by every theme, painted in that boss's colours the first time it is drawn (two kept).
+    fx(set = 'keep') {
+      let f = fxSheets.get(set);
+      if (!f) { f = buildFxSheet(makeCanvas, set); fxSheets.set(set, f); if (fxSheets.size > 2) fxSheets.delete(fxSheets.keys().next().value); }
+      return f;
+    },
     // The full-size edge images, built the first time each is drawn: 'hurt' (red) or a theme's dark
     // edge in its `vignetteColor`.
     vignette(kind, rgb = [8, 2, 14]) {

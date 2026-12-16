@@ -78,7 +78,7 @@ let minimap = makeMinimap();
 export const getMinimap = () => minimap;
 export const artBuildLog = () => getArt().buildLog; // atlas builds so far, for profiling
 const getArt = () => (art ??= createArt({ makeCanvas: (w, h) => makeCanvas(w, h) }));
-const fxSprites = () => { const f = getArt().fx(); return { img: f.canvas, rects: f.rects }; }; // the effect sprites (src/art/fxsheet.js)
+const fxSprites = (def) => { const f = getArt().fx(def?.id ?? 'keep'); return { img: f.canvas, rects: f.rects }; }; // the effect sprites of that boss (src/art/fxsheet.js)
 
 // The sheet in use for the world being drawn: S.canvas is the atlas, R the rectangle table.
 let S = null;
@@ -583,7 +583,7 @@ function drawTell(e) {
   const B = e.def ?? BOSS;
   if (e.type === 'boss') {
     const rows = !B.fan ? 1 : e.phase >= 3 ? (B.fan.rows3 ?? 1) : e.phase === 2 ? (B.fan.rows2 ?? 1) : 1;
-    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: B.fan ? fanBolts(B, e.phase) : 0, rows, eels: B.eel ? B.eel.count[Math.min(e.phase, B.eel.count.length) - 1] : 0, lash: B.lash ? lashRays(e, B) : 0 }, { img: S.canvas, rects: R })) return;
+    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: B.fan ? fanBolts(B, e.phase) : 0, rows, eels: B.eel ? B.eel.count[Math.min(e.phase, B.eel.count.length) - 1] : 0, lash: B.lash ? lashRays(e, B) : 0 }, { ...fxSprites(B), hands: { img: S.canvas, rects: R } })) return;
   }
   switch (e.tell) {
     case 'sweep': { // the cone the blade will cover: it fills in as the strike nears
@@ -912,7 +912,7 @@ function drawEffect(fx) {
   const sy = Math.round(fx.y - camera.y);
   if (sx < -200 || sx > VIEW_W + 200 || sy < -200 || sy > VIEW_H + 200) return;
   const k = fx.t / fx.max; // 1 at the start, 0 at the end
-  if (drawBossEffect(ctx, fx, sx, sy, k, T, fx.def ?? game.boss?.def ?? BOSSES.keep, VIEW_W, VIEW_H, fxSprites())) return;
+  if (drawBossEffect(ctx, fx, sx, sy, k, T, fx.def ?? game.boss?.def ?? BOSSES.keep, VIEW_W, VIEW_H, fxSprites(fx.def ?? game.boss?.def))) return;
   switch (fx.kind) {
     case 'spark': blitC(`spark:${Math.min(ANIM.spark.frames - 1, Math.floor((1 - k) * ANIM.spark.frames))}`, sx, sy, 1.4); break;
     case 'puff': blitC(`puff:${Math.min(ANIM.puff.frames - 1, Math.floor((1 - k) * ANIM.puff.frames))}`, sx, sy, Math.max(1, fx.r / 16)); break;
@@ -955,7 +955,7 @@ function drawEnemyProjectiles() {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
     if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20) continue;
-    if (b.style) drawBossBolt(ctx, b, x, y, T, game.boss?.def ?? BOSSES.keep, fxSprites());
+    if (b.style) drawBossBolt(ctx, b, x, y, T, game.boss?.def ?? BOSSES.keep, fxSprites(game.boss?.def));
     else blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale((b.r + 2) * 2, 12));
   }
 }
@@ -1334,7 +1334,7 @@ function drawOvertime() {
 function drawWorld() {
   drawMap();
   drawOrbs();
-  if (game.hazards.length) drawHazards(ctx, game.hazards, camera.x, camera.y, T, game.boss?.def ?? bossDef(themeNow), { img: S.canvas, rects: R });
+  if (game.hazards.length) drawHazards(ctx, game.hazards, camera.x, camera.y, T, game.boss?.def ?? bossDef(themeNow), { ...fxSprites(game.boss?.def ?? bossDef(themeNow)), hands: { img: S.canvas, rects: R } });
   drawUnderEffects();
   drawEnemies();
   drawProjectiles();

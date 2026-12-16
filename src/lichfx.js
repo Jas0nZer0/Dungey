@@ -2,15 +2,15 @@
 // stacked translucent strokes (src/fxkit.js `soft`), no crisp outlines, his own green-and-bone colours (`fx` in BOSSES.crypt).
 // Every telegraph draws the very numbers its attack then uses (`e.plan`, the wisps' weave), so what is covered is exactly what is shown.
 import {
-  TAU, rgba, clamp01, easeOut, rnd, soft, fxOf,
+  TAU, rgba, clamp01, easeOut, rnd, soft, fxOf, blit, arcRing,
 } from './fxkit.js';
 
 const byPhase = (list, e) => list[Math.min(e.phase, list.length) - 1];
 
-// A circle of runes on the floor: the pixel-art rune circle from the atlas (`big:rune0..3`, four frames with the glyphs and the star turning), drawn with strength `k`
+// A circle of runes on the floor: the pixel-art rune circle from the effects atlas (`rune46:0..3`, four frames with the glyphs and the star turning), drawn with strength `k`
 // (its opacity). `r` is the circle's radius in px: the sprite's ring is 46 px, so it is drawn at its own size for the grave hands and scaled for a larger circle.
 function runeCircle(ctx, x, y, r, k, T, F, seed = 0, sprites = null) {
-  const rc = sprites?.rects?.[`big:rune${Math.floor(T * 8 + seed) % 4}`];
+  const rc = sprites?.rects?.[`rune46:${Math.floor(T * 8 + seed) % 4}`];
   if (!rc || !sprites.img) return;
   const s = r / 46;
   const prev = ctx.globalAlpha;
@@ -138,11 +138,12 @@ export function handHazard(ctx, h, camX, camY, T, def, sprites) {
   // the hand: one of five frames by how far the burst has got; the last frame (closed) holds for the linger, then it sinks and fades
   const E = h.erupt;
   const idx = h.t < 0.2 * E ? 0 : h.t < 0.5 * E ? 1 : h.t < 0.8 * E ? 2 : h.t < E ? 3 : 4;
-  const r = sprites?.rects?.[`big:hand${Math.min(HAND_FRAMES - 1, idx)}`];
-  if (r && sprites.img) {
+  const hs = sprites?.hands; // the grave hands are in the theme sheet (big:hand0..4)
+  const r = hs?.rects?.[`big:hand${Math.min(HAND_FRAMES - 1, idx)}`];
+  if (r && hs.img) {
     const sink = fade < 1 ? (1 - fade) * 22 : 0;
     ctx.globalAlpha = fade;
-    ctx.drawImage(sprites.img, r.x, r.y, r.w, r.h, Math.round(x - 24 * 2), Math.round(y - 56 * 2 + sink), r.w, r.h); // the sprite's ground point is its native (24, 56)
+    ctx.drawImage(hs.img, r.x, r.y, r.w, r.h, Math.round(x - 24 * 2), Math.round(y - 56 * 2 + sink), r.w, r.h); // the sprite's ground point is its native (24, 56)
     ctx.globalAlpha = 1;
   }
   ctx.globalCompositeOperation = 'lighter';
@@ -157,25 +158,8 @@ export function handHazard(ctx, h, camX, camY, T, def, sprites) {
 // ---------- bolts ----------
 
 // ---------- sprites ----------
-// The wisp, the cast flare and the blink are pixel-art sprites from the effects atlas (src/art/fxsheet.js, the `lich:*` set), drawn rotated, faded and placed
-// each frame: a few drawImage calls and no gradients.
-
-// Draw frame `i` of sprite `name` with its pixel (ax, ay) at (x, y) (native pixels of the sprite), at opacity `a`, turned by `rot` about that point.
-function blit(ctx, fxs, name, i, x, y, ax, ay, a = 1, rot = 0, flip = false) {
-  const r = fxs?.rects?.[`lich:${name}:${i}`];
-  if (!r || !fxs.img || a <= 0.01) return;
-  const prev = ctx.globalAlpha;
-  ctx.globalAlpha = prev * clamp01(a);
-  ctx.save();
-  ctx.translate(Math.round(x), Math.round(y));
-  if (rot) ctx.rotate(rot);
-  if (flip) ctx.scale(1, -1); // so a sprite heading left is mirrored, not upside down
-  ctx.drawImage(fxs.img, r.x, r.y, r.w, r.h, -ax * 2, -ay * 2, r.w, r.h);
-  ctx.restore();
-  ctx.globalAlpha = prev;
-}
-const RING_PX = [14, 28, 42, 56, 66]; // the radius of each ring frame in px
-const ringFor = (rpx) => { let best = 0; for (let i = 1; i < RING_PX.length; i++) if (Math.abs(RING_PX[i] - rpx) < Math.abs(RING_PX[best] - rpx)) best = i; return best; };
+// The wisp, the cast flare and the blink are pixel-art sprites from the effects atlas (src/art/fxsheet.js, painted in the lich's colours), drawn rotated, faded and
+// placed each frame: a few drawImage calls and no gradients.
 
 // A soul wisp: a pale-green orb with a tiny skull face and a flickering tail, the sprite turned to face where it is going, with fading ghosts of the orb along
 // the weaving line it has just swum. A wobbling one (b.wob) follows its sine; a plain one runs straight.
@@ -202,7 +186,7 @@ export function drawSoulBolt(ctx, b, x, y, T, def, fxs = null) {
 // A cast: a ring of green light flying out round him and sparks thrown up.
 export function soulBurst(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const u = 1 - k;
-  blit(ctx, fxs, 'ring', ringFor(fx.r * (0.3 + 1.4 * easeOut(u))), sx, sy, 35, 35, k * 0.9);
+  arcRing(ctx, fxs, sx, sy, fx.r * (0.3 + 1.4 * easeOut(u)), k * 0.9, u * 3);
   for (let i = 0; i < 8; i++) {
     const a = rnd(fx.seed ?? 3, i) * TAU;
     const d = fx.r * (0.4 + 1.2 * easeOut(u)) * (0.5 + 0.5 * rnd(fx.seed ?? 3, i + 20));
@@ -219,14 +203,14 @@ export function blinkOut(ctx, fx, sx, sy, k, T, def, fxs = null) {
     const d = 12 + 46 * easeOut(u) * (0.4 + 0.6 * rnd(fx.seed ?? 5, i + 9));
     blit(ctx, fxs, 'smoke', Math.min(4, Math.floor(u * 5 + rnd(i, 4) * 0.8)), sx + Math.cos(a) * d, sy - 30 + Math.sin(a) * d * 0.6 - u * 30, 17, 17, k * 1.1);
   }
-  blit(ctx, fxs, 'ring', ringFor(fx.r * (1.1 - 0.7 * easeOut(u))), sx, sy, 35, 35, k * 0.8);
+  arcRing(ctx, fxs, sx, sy, fx.r * (1.1 - 0.7 * easeOut(u)), k * 0.8, -u * 3);
 }
 
 // He arrives: a column of light, a ring bursting outward and sparks drifting up.
 export function blinkIn(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const u = 1 - k;
   blit(ctx, fxs, 'column', Math.floor(T * 14) % 4, sx, sy + 30, 13, 96, k);
-  blit(ctx, fxs, 'ring', ringFor(fx.r * (0.4 + 1.4 * easeOut(u))), sx, sy, 35, 35, k * 0.9);
+  arcRing(ctx, fxs, sx, sy, fx.r * (0.4 + 1.4 * easeOut(u)), k * 0.9, u * 3);
   for (let i = 0; i < 10; i++) {
     const a = rnd(fx.seed ?? 7, i) * TAU;
     const d = fx.r * (0.3 + 1.1 * easeOut(u)) * (0.5 + 0.5 * rnd(fx.seed ?? 7, i + 30));

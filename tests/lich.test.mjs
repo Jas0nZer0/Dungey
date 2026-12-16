@@ -10,7 +10,7 @@ import { drawBossTell, drawHazards, drawBossBolt, drawBossEffect } from '../src/
 import { bossDesignOf } from '../src/art/data.js';
 import { BOSS_SLOTS } from '../src/art.config.js';
 import { boxClear } from '../src/flowfield.js';
-import { FX_SPRITES } from '../src/art/fxdata.js';
+import { FX_ART } from '../src/art/fxdata.js';
 
 const L = BOSSES.crypt;
 const run = (ticks) => { for (let i = 0; i < ticks; i++) updateGame(STEP); };
@@ -150,14 +150,14 @@ test('lich tells and effects draw for every attack, the soul wisp, the grave han
     b.def = L; b.attack = a; b.tell = a; b.aim = 0.3;
     b.plan = a === 'hands' ? { kind: 'hands', spots: [{ x: b.x + 100, y: b.y }, { x: b.x - 80, y: b.y + 60 }], radius: L.hands.radius, stagger: 0.16 } : a === 'blink' ? { kind: 'blink', x: b.x + 150, y: b.y + 40 } : null;
     const { ctx, calls } = fake();
-    const spr = { img: {}, rects: Object.fromEntries([0, 1, 2, 3].map((i) => [`big:rune${i}`, { x: i * 60, y: 0, w: 104, h: 104 }])) };
+    const spr = { img: {}, rects: Object.fromEntries([0, 1, 2, 3].map((i) => [`rune46:${i}`, { x: i * 60, y: 0, w: 104, h: 104 }])) };
     assert.ok(drawBossTell(ctx, b, L, 100, 100, 0.7, 2, { n: 3, rows: 1 }, spr), `${a} has a tell`);
     assert.ok(calls.length > 2, `${a} tell draws something`);
     if (a === 'hands') assert.equal(calls.filter((c) => c.k === 'drawImage').length, 2, 'one rune-circle sprite per grave');
     assert.ok(!calls.some((c) => c.k === 'strokeRect'), 'no hard outlines');
   }
   // the wisp, the cast flare and the blink are sprites from the effects atlas
-  const fxs = { img: {}, rects: Object.fromEntries(Object.keys(FX_SPRITES).flatMap((n) => FX_SPRITES[n].frames.map((rows, i) => [`${n}:${i}`, { x: i * 10, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
+  const fxs = { img: {}, rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: i * 10, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
   const f = fake();
   drawBossBolt(f.ctx, { x: 50, y: 50, vx: 100, vy: 20, t: 0.4, bx: 40, by: 48, style: 'soul', wob: { amp: 14, freq: 5, phase: 0 } }, 50, 50, 1, L, fxs);
   const wisps = f.calls.filter((c) => c.k === 'drawImage');
@@ -204,7 +204,7 @@ test('lich hands are pixel-art sprites: five atlas frames drawn at the grave, an
   const frameAt = (t) => {
     const calls = [];
     const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
-    drawHazards(ctx, [{ kind: 'hand', x: 300, y: 200, r: L.hands.radius, delay: 0, erupt: L.hands.erupt, linger: L.hands.linger, t, seed: 1 }], 0, 0, 1, L, { img, rects });
+    drawHazards(ctx, [{ kind: 'hand', x: 300, y: 200, r: L.hands.radius, delay: 0, erupt: L.hands.erupt, linger: L.hands.linger, t, seed: 1 }], 0, 0, 1, L, { img: {}, rects: {}, hands: { img, rects } });
     const di = calls.find((c) => c.k === 'drawImage');
     return di ? { sx: di.a[1], dx: di.a[5], dy: di.a[6] } : null;
   };

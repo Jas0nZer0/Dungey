@@ -7,6 +7,7 @@
 // did not cover. Colours come from the boss's `fx` (BOSSES in enemies.config.js): `danger` for the threatened area, `light` for the
 // bright edge and sparks, `dust` for the ground.
 
+import { blit, arcRing } from './fxkit.js';
 import {
   tideTell, lashTell, whirlTell, eelTell, splash, lashHit, sever, drawEelBolt,
 } from './hagfx.js';
@@ -235,62 +236,24 @@ function chargeTell(ctx, sx, sy, e, B, p, T, F) {
   ctx.restore();
 }
 
-// Calling the squires: a rune circle around the boss, centred on it, drawn where they will appear. Two rings turn against each
-// other with sigils on them, and sparks rise from the ring toward the boss.
-function summonTell(ctx, sx, sy, e, B, p, T, F) {
-  const R = e.w / 2 + 24; // the radius the squires arrive at (src/enemies.js summonMinions)
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const fill = ctx.createRadialGradient(sx, sy, R * 0.3, sx, sy, R * 1.15);
-  fill.addColorStop(0, rgba(F.light, 0));
-  fill.addColorStop(0.85, rgba(F.light, 0.1 + 0.14 * p));
-  fill.addColorStop(1, rgba(F.light, 0));
-  ctx.fillStyle = fill;
-  ctx.beginPath(); ctx.arc(sx, sy, R * 1.15, 0, TAU); ctx.fill();
-  for (const [k, dir, n, a] of [[1.12, 1, 14, 0.9], [0.78, -1, 10, 0.7]]) {
-    const r = R * k;
-    ctx.strokeStyle = rgba(F.light, (0.28 + 0.5 * p) * a);
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(sx, sy, r, 0, TAU); ctx.stroke();
-    for (let i = 0; i < n; i++) { // sigils
-      const ang = dir * T * 0.8 + (i * TAU) / n;
-      const x = sx + Math.cos(ang) * r;
-      const y = sy + Math.sin(ang) * r;
-      ctx.fillStyle = rgba(F.light, (0.35 + 0.6 * p) * (0.6 + 0.4 * Math.sin(T * 6 + i)));
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(ang + Math.PI / 2);
-      ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(3.2, 0); ctx.lineTo(0, 5); ctx.lineTo(-3.2, 0); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
+// Calling the squires: the pixel-art rune circle (effects atlas `rune64`, turning) centred on the boss where they will appear, with sparks rising off it.
+function summonTell(ctx, sx, sy, e, B, p, T, F, fxs) {
+  const f = Math.floor(T * 8) % 4;
+  blit(ctx, fxs, 'rune64', f, sx, sy, 37, 37, 0.3 + 0.7 * p);
+  for (let i = 0; i < 10; i++) { // sparks lifting off the ring
+    const ang = (i * TAU) / 10 + rnd(3, i) * 0.4;
+    const t = (T * 0.9 + rnd(4, i)) % 1;
+    const r = (e.w / 2 + 24) * (1.1 - 0.5 * t);
+    blit(ctx, fxs, 'spark', (Math.floor(T * 6) + i) % 3, sx + Math.cos(ang) * r, sy + Math.sin(ang) * r - t * 26, 3, 3, (1 - t) * (0.3 + 0.6 * p));
   }
-  ctx.strokeStyle = rgba(F.light, (0.12 + 0.3 * p)); // a star joining the outer sigils
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) { const ang = T * 0.8 + (i * TAU) / 6; const x = sx + Math.cos(ang) * R * 1.12; const y = sy + Math.sin(ang) * R * 1.12; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-  ctx.closePath();
-  ctx.stroke();
-  for (let i = 0; i < 16; i++) { // sparks lifting off the ring
-    const ang = (i * TAU) / 16 + rnd(3, i) * 0.4;
-    const f = (T * 0.9 + rnd(4, i)) % 1;
-    const r = R * (1.12 - 0.5 * f);
-    ctx.fillStyle = rgba(F.light, (1 - f) * (0.3 + 0.6 * p));
-    ctx.beginPath(); ctx.arc(sx + Math.cos(ang) * r, sy + Math.sin(ang) * r - f * 26, 2 + (1 - f) * 1.5, 0, TAU); ctx.fill();
-  }
-  ctx.restore();
 }
 
-// The phase roar and the wake: power rings drawing in toward the boss.
-function gatherTell(ctx, sx, sy, e, B, p, T, F) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+// The phase roar and the wake: rings of light drawing in toward the boss, made of arc sprites.
+function gatherTell(ctx, sx, sy, e, B, p, T, F, fxs) {
   for (let i = 0; i < 3; i++) {
     const f = (T * 1.4 + i / 3) % 1;
-    ctx.strokeStyle = rgba(F.light, (1 - f) * (0.25 + 0.4 * p));
-    ctx.lineWidth = 2 + 3 * (1 - f);
-    ctx.beginPath(); ctx.arc(sx, sy, e.w * (0.5 + 1.6 * (1 - f)), 0, TAU); ctx.stroke(); // rings shrink onto the boss
+    arcRing(ctx, fxs, sx, sy, e.w * (0.5 + 1.6 * (1 - f)), (1 - f) * (0.35 + 0.55 * p), T * 0.6 + i, i);
   }
-  ctx.restore();
 }
 
 // Draws the tell of boss `e`; returns false for a tell this module does not own (the caller falls back).
@@ -301,7 +264,7 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount, sprites = null) 
     case 'slam': slamTell(ctx, sx, sy, e, B, p, T, F); return true;
     case 'fan': fanTell(ctx, sx, sy, e, B, p, T, F, fanCount.n, fanCount.rows); return true;
     case 'charge': chargeTell(ctx, sx, sy, e, B, p, T, F); return true;
-    case 'summon': summonTell(ctx, sx, sy, e, B, p, T, F); return true;
+    case 'summon': summonTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
     case 'tide': tideTell(ctx, sx, sy, e, B, p, T); return true;
     case 'lash': lashTell(ctx, sx, sy, e, B, p, T, fanCount.lash ?? B.lash.rays[Math.min(e.phase, B.lash.rays.length) - 1]); return true;
     case 'whirl': whirlTell(ctx, sx, sy, e, B, p, T); return true;
@@ -310,7 +273,7 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount, sprites = null) 
     case 'hands': handsTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'nova': novaTell(ctx, sx, sy, e, B, p, T); return true;
     case 'blink': blinkTell(ctx, sx, sy, e, B, p, T, sprites); return true;
-    case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F); return true;
+    case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
     default: return false;
   }
 }
@@ -460,56 +423,36 @@ function slamHit(ctx, fx, sx, sy, k, T, F) {
   ctx.restore();
 }
 
-// A squire arrives: a ring on the ground, a column of light and a burst of motes.
-function portal(ctx, fx, sx, sy, k, T, F) {
+// A squire arrives: a ring on the ground (the elliptical ring sprites growing), a column of light and a burst of motes.
+function portal(ctx, fx, sx, sy, k, T, F, fxs) {
   const u = 1 - k;
   const seed = fx.seed ?? 3;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const r = 12 + 26 * easeOut(clamp01(u * 1.6));
-  ctx.strokeStyle = rgba(F.light, 0.8 * k);
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.ellipse(sx, sy + 6, r, r * 0.5, 0, 0, TAU); ctx.stroke();
-  const col = ctx.createLinearGradient(0, sy + 6 - 96, 0, sy + 6);
-  col.addColorStop(0, rgba(F.light, 0));
-  col.addColorStop(1, rgba(F.light, 0.85 * k));
-  ctx.fillStyle = col;
-  const w = 14 * (1 - u * 0.6);
-  ctx.fillRect(sx - w, sy + 6 - 96, w * 2, 96);
-  for (let i = 0; i < 9; i++) {
+  blit(ctx, fxs, 'ringE', Math.min(4, Math.floor(clamp01(u * 1.6) * 5)), sx, sy + 6, 40, 22, 0.9 * k);
+  blit(ctx, fxs, 'column', Math.floor(T * 14) % 4, sx, sy + 6, 13, 96, 0.8 * k, 0, false, 48);
+  for (let i = 0; i < 8; i++) {
     const a = rnd(seed, i) * TAU;
     const f = clamp01(u * 1.3 - rnd(seed, i + 9) * 0.3);
-    ctx.fillStyle = rgba(F.light, (1 - f) * 0.9 * k);
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * r * 0.9, sy + 6 + Math.sin(a) * r * 0.45 - f * 40, 2, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'spark', (Math.floor(T * 8) + i) % 3, sx + Math.cos(a) * 26 * 0.9, sy + 6 + Math.sin(a) * 13 - f * 40, 3, 3, (1 - f) * k);
   }
-  ctx.restore();
 }
 
-// The phase roar: rings and streaks leaving the boss, and a flash across the whole view.
-function roar(ctx, fx, sx, sy, k, T, F, W, H) {
+// The phase roar: rings of arc sprites and streaks of force leaving the boss, and a flash across the whole view.
+function roar(ctx, fx, sx, sy, k, T, F, W, H, fxs) {
   const u = 1 - k;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 3; i++) {
     const f = clamp01(u * 1.4 - i * 0.16);
     if (f <= 0 || f >= 1) continue;
-    ctx.strokeStyle = rgba(i ? F.danger : F.light, (1 - f) * 0.85);
-    ctx.lineWidth = 3 + 14 * (1 - f);
-    ctx.beginPath(); ctx.arc(sx, sy, fx.r * easeOut(f), 0, TAU); ctx.stroke();
+    arcRing(ctx, fxs, sx, sy, fx.r * easeOut(f), (1 - f) * 0.95, i * 0.7 + f * 2, i);
   }
   const f = clamp01(u * 1.3);
-  ctx.lineCap = 'round';
   for (let i = 0; i < 28; i++) { // streaks of force
     const a = (i * TAU) / 28 + rnd(5, i) * 0.2;
     const d0 = fx.r * 0.25 * easeOut(f);
     const d1 = fx.r * (0.35 + 0.7 * rnd(6, i)) * easeOut(f);
-    glowLine(ctx, sx + Math.cos(a) * d0, sy + Math.sin(a) * d0, sx + Math.cos(a) * d1, sy + Math.sin(a) * d1, F.danger, 1.6, (1 - f) * 0.8);
+    const m = (d0 + d1) / 2;
+    blit(ctx, fxs, 'streak', i % 3, sx + Math.cos(a) * m, sy + Math.sin(a) * m, 14, 2, (1 - f) * 0.85, a);
   }
-  const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, fx.r * 0.7);
-  g.addColorStop(0, rgba(F.light, 0.6 * k * k));
-  g.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(sx, sy, fx.r * 0.7, 0, TAU); ctx.fill();
+  ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = rgba(F.danger, 0.2 * k * k); // the screen flashes
   ctx.fillRect(0, 0, W, H);
@@ -698,7 +641,7 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H, fxs = null) {
   switch (fx.kind) {
     case 'sweepHit': sweepHit(ctx, fx, sx, sy, k, T, F); return true;
     case 'slamHit': slamHit(ctx, fx, sx, sy, k, T, F); return true;
-    case 'portal': portal(ctx, fx, sx, sy, k, T, F); return true;
+    case 'portal': portal(ctx, fx, sx, sy, k, T, F, fxs); return true;
     case 'stomp': stomp(ctx, fx, sx, sy, k, T, F); return true;
     case 'crash': crash(ctx, fx, sx, sy, k, T, F); return true;
     case 'splash': splash(ctx, fx, sx, sy, k, T, def); return true;
@@ -707,7 +650,7 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H, fxs = null) {
     case 'soulBurst': soulBurst(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'blinkOut': blinkOut(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'blinkIn': blinkIn(ctx, fx, sx, sy, k, T, def, fxs); return true;
-    case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H); return true;
+    case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H, fxs); return true;
     case 'bossdeath': death(ctx, fx, sx, sy, k, T, F); return true;
     default: return false;
   }

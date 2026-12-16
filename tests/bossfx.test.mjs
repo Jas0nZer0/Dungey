@@ -17,14 +17,17 @@ function rec() {
   });
   return { ctx, calls };
 }
+// the boss effect sprites (src/art/fxsheet.js): every frame of every sprite has a rect
+import { FX_ART } from '../src/art/fxdata.js';
+const FXS = { img: {}, rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: 0, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
 const boss = (o) => ({ x: 0, y: 0, w: 80, aim: 0.4, phase: 1, vx: 100, vy: 20, ...o });
 
 test('fx: every tell draws at every point of its windup, and only the tells this module owns', () => {
   for (const tell of ['sweep', 'slam', 'fan', 'charge', 'summon', 'enrage', 'wake']) {
     for (const p of [0, 0.3, 0.7, 1]) {
       const { ctx, calls } = rec();
-      assert.ok(drawBossTell(ctx, boss({ tell }), B, 300, 200, p, 1.7, { n: 7, rows: 2 }), tell);
-      assert.ok(calls.length > 4, `${tell} drew something`);
+      assert.ok(drawBossTell(ctx, boss({ tell }), B, 300, 200, p, 1.7, { n: 7, rows: 2 }, FXS), tell);
+      assert.ok(calls.length > 3, `${tell} drew something`);
     }
   }
   assert.equal(drawBossTell(rec().ctx, boss({ tell: 'shot' }), B, 0, 0, 0.5, 0, { n: 1, rows: 1 }), false);
@@ -54,13 +57,13 @@ test('fx: every impact draws through its whole life, and the death and roar fill
   for (const [kind, extra] of kinds) {
     for (const k of [1, 0.8, 0.5, 0.2, 0.01]) {
       const { ctx, calls } = rec();
-      assert.ok(drawBossEffect(ctx, { kind, x: 0, y: 0, seed: 3, ...extra }, 300, 200, k, 2.2, B, 960, 540), kind);
-      assert.ok(calls.length > 2, `${kind} at ${k}`);
+      assert.ok(drawBossEffect(ctx, { kind, x: 0, y: 0, seed: 3, ...extra }, 300, 200, k, 2.2, B, 960, 540, FXS), kind);
+      assert.ok(calls.length > 2 || (k < 0.05 && ['portal', 'roar'].includes(kind)), `${kind} at ${k}`); // a sprite at its last instant is faded out
     }
   }
   assert.equal(drawBossEffect(rec().ctx, { kind: 'spark' }, 0, 0, 0.5, 0, B, 960, 540), false);
   const { ctx, calls } = rec();
-  drawBossEffect(ctx, { kind: 'roar', r: 250 }, 300, 200, 0.9, 0, B, 960, 540);
+  drawBossEffect(ctx, { kind: 'roar', r: 250 }, 300, 200, 0.9, 0, B, 960, 540, FXS);
   assert.ok(calls.some((c) => c.k === 'fillRect' && c.a[2] === 960 && c.a[3] === 540), 'the roar flashes the whole view');
 });
 
@@ -79,4 +82,13 @@ test('fx: bolts and the dash draw, and a particle is a pure function of its seed
   drawBossEffect(a.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540);
   drawBossEffect(b.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540);
   assert.deepEqual(a.calls, b.calls, 'same seed, same picture');
+});
+
+test('fx sprites: the summon circle, the portal, the phase gather and the roar are sprites (drawImage), with no gradients or paths', () => {
+  const only = (ctx, calls, label) => {
+    assert.ok(calls.filter((c) => c.k === 'drawImage').length >= 4, `${label} is made of sprites`);
+    assert.ok(!calls.some((c) => c.k === 'createRadialGradient' || c.k === 'createLinearGradient' || c.k === 'arc' || c.k === 'stroke'), `${label} builds no gradients or paths`);
+  };
+  for (const tell of ['summon', 'enrage', 'wake']) { const { ctx, calls } = rec(); drawBossTell(ctx, boss({ tell }), B, 300, 200, 0.7, 1.7, { n: 1, rows: 1 }, FXS); only(ctx, calls, tell); }
+  for (const [kind, extra] of [['portal', { r: 20 }], ['roar', { r: 250 }]]) { const { ctx, calls } = rec(); drawBossEffect(ctx, { kind, x: 0, y: 0, seed: 3, ...extra }, 300, 200, 0.6, 2.2, B, 960, 540, FXS); only(ctx, calls, kind); }
 });

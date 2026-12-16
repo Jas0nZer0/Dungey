@@ -25,3 +25,33 @@ export function soft(ctx, col, width, alpha, path) {
     ctx.stroke();
   }
 }
+
+// ---------- sprites (the effects atlas, src/art/fxsheet.js) ----------
+// `fxs` is { img, rects } of the boss's effect sheet; a frame's key is `<name>:<i>`. Drawing does nothing when it is missing (a test without a canvas).
+
+// Draw frame `i` of sprite `name` with its native pixel (ax, ay) at (x, y), at opacity `a`, turned by `rot` about that point (and mirrored top to bottom when
+// `flip`, so a sprite heading left is not upside down). `crop` shows only the bottom `crop` native rows.
+export function blit(ctx, fxs, name, i, x, y, ax, ay, a = 1, rot = 0, flip = false, crop = 0) {
+  const r = fxs?.rects?.[`${name}:${i}`];
+  if (!r || !fxs.img || a <= 0.01) return;
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * clamp01(a);
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  if (rot) ctx.rotate(rot);
+  if (flip) ctx.scale(1, -1);
+  const ch = crop ? Math.min(r.h, crop * 2) : r.h;
+  ctx.drawImage(fxs.img, r.x, r.y + (r.h - ch), r.w, ch, -ax * 2, -ay * 2 + (r.h - ch), r.w, ch);
+  ctx.restore();
+  ctx.globalAlpha = prev;
+}
+
+// A ring of any radius laid out of short bright dashes (the `arc` sprite, 20 native px long, facing right) turned to run along the circle.
+export function arcRing(ctx, fxs, x, y, R, a, phase = 0, frame = 0) {
+  if (R < 8 || a <= 0.01) return;
+  const n = Math.max(8, Math.ceil((TAU * R) / 36));
+  for (let i = 0; i < n; i++) {
+    const t = phase + (i / n) * TAU;
+    blit(ctx, fxs, 'arc', (frame + i) % 3, x + Math.cos(t) * R, y + Math.sin(t) * R, 10, 4, a, t + Math.PI / 2);
+  }
+}
