@@ -287,57 +287,47 @@ export function splash(ctx, fx, sx, sy, k, T, def) {
 
 // The lash lands: a tentacle whips out along each strip (wavy while it extends, straight when it slams down, then it drags back). Drawn under the boss. Violet body with
 // a soft highlight and suckers, a soft splash and dust where each tip hits.
-export function lashHit(ctx, fx, sx, sy, k, T, def) {
-  const F = fxOf(def);
+// The timeline of a lash strike: how far the tentacles are out (0..1) and how much they still ripple. Shared by the splash and by the body's
+// own tentacles (render.js), which are the ones that stretch out: there are no extra tentacles.
+export function lashTimeline(fx, k) {
   const u = 1 - k;
-  const tent = F.tent ?? F.danger;
-  const tentL = F.tentLight ?? F.light;
-  const n = fx.n ?? 6;
   const ext = u < 0.16 ? easeOut(u / 0.16) : u < 0.5 ? 1 : 1 - ((u - 0.5) / 0.5) ** 1.6;
   const wavy = u < 0.16 ? 1 - u / 0.16 : u > 0.5 ? (u - 0.5) / 0.5 : 0;
-  // The tentacle reaches as far as it needs but only fattens a little: its girth is the resting tentacle's (about 14 px at the root) plus up to 60% while fully out, nothing like the length of the strip it strikes.
-  const girth = (def?.tentacle ? def.tentacle.radius[0] * 2 : 14) * (1 + 0.6 * ext);
+  return { u, ext, wavy };
+}
+
+// Point `t` (0..1) along ray `i` of a lash strike, relative to the strike's origin on the floor, with the rise toward the body at the root.
+export function lashRayPoint(fx, i, t, T, tl) {
+  const n = fx.n ?? 6;
+  const a = (fx.a ?? 0) + i * (TAU / n);
+  const ux = Math.cos(a);
+  const uy = Math.sin(a);
+  const L = fx.r * tl.ext;
+  const off = Math.sin(t * 9 + i * 1.7 + T * 16) * fx.w * 0.45 * tl.wavy * t;
+  return [ux * L * t - uy * off, uy * L * t + ux * off - (fx.rise ?? 0) * (1 - t) ** 1.6, a];
+}
+
+// The slap of the tentacle tips on the floor. The tentacles themselves are drawn with the body (drawTentacles), stretched along the rays.
+export function lashHit(ctx, fx, sx, sy, k, T, def) {
+  const F = fxOf(def);
+  const tentL = F.tentLight ?? F.light;
+  const tl = lashTimeline(fx, k);
+  const n = fx.n ?? 6;
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
   for (let i = 0; i < n; i++) {
     const a = (fx.a ?? 0) + i * (TAU / n);
-    const ux = Math.cos(a);
-    const uy = Math.sin(a);
-    const L = fx.r * ext;
+    const L = fx.r * tl.ext;
     if (L < 4) continue;
-    const pts = [];
-    for (let s = 0; s <= 24; s++) {
-      const t = s / 24;
-      const off = Math.sin(t * 9 + i * 1.7 + T * 16) * fx.w * 0.45 * wavy * t;
-      const rise = (fx.rise ?? 0) * (1 - t) ** 1.6; // rooted at her body, easing down to the floor where it strikes
-      pts.push([sx + ux * L * t - uy * off, sy + uy * L * t + ux * off - rise]);
-    }
-    const seg = (width, col, alpha, dx = 0, dy = 0) => {
-      for (let s = 0; s < pts.length - 1; s++) {
-        const t = s / (pts.length - 1);
-        ctx.strokeStyle = rgba(col, alpha);
-        ctx.lineWidth = Math.max(2, width * (1 - 0.7 * t));
-        ctx.beginPath(); ctx.moveTo(pts[s][0] + dx, pts[s][1] + dy); ctx.lineTo(pts[s + 1][0] + dx, pts[s + 1][1] + dy); ctx.stroke();
-      }
-    };
-    seg(girth * 1.1, '10,4,20', 0.3, 0, 4); // the soft shadow it casts on the floor
-    seg(girth, tent, 0.95);
-    seg(girth * 0.42, tentL, 0.32, -1.2, -2); // a soft sheen along the top
-    for (let s = 2; s < pts.length - 2; s += 2) { // suckers along the underside
-      const t = s / (pts.length - 1);
-      ctx.fillStyle = rgba(tentL, 0.45 * (1 - 0.6 * t));
-      ctx.beginPath(); ctx.arc(pts[s][0] + 2, pts[s][1] + 4 * (1 - t * 0.5), girth * 0.13 * (1 - 0.6 * t) + 0.5, 0, TAU); ctx.fill();
-    }
-    const tip = pts[pts.length - 1];
-    const hit = clamp01((u - 0.12) / 0.4); // the slam at the tip
+    const tipx = sx + Math.cos(a) * L;
+    const tipy = sy + Math.sin(a) * L;
+    const hit = clamp01((tl.u - 0.12) / 0.4); // the slam at the tip
     if (hit > 0 && hit < 1) {
       ctx.globalCompositeOperation = 'lighter';
-      soft(ctx, F.water ?? tentL, 9 * (1 - hit) + 3, (1 - hit) * 0.7, (c) => c.ellipse(tip[0], tip[1] + 4, 10 + 30 * hit, 4 + 11 * hit, 0, 0, TAU));
+      soft(ctx, F.water ?? tentL, 9 * (1 - hit) + 3, (1 - hit) * 0.7, (c) => c.ellipse(tipx, tipy + 4, 10 + 30 * hit, 4 + 11 * hit, 0, 0, TAU));
       for (let d = 0; d < 7; d++) {
         const ang = rnd(fx.seed ?? 3, i * 9 + d) * TAU;
         ctx.fillStyle = rgba(F.foam ?? F.light, (1 - hit) * 0.5);
-        ctx.beginPath(); ctx.arc(tip[0] + Math.cos(ang) * 22 * hit, tip[1] + Math.sin(ang) * 10 * hit - Math.sin(hit * Math.PI) * 14, 2.2 * (1 - hit) + 0.6, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(tipx + Math.cos(ang) * 22 * hit, tipy + Math.sin(ang) * 10 * hit - Math.sin(hit * Math.PI) * 14, 2.2 * (1 - hit) + 0.6, 0, TAU); ctx.fill();
       }
       ctx.globalCompositeOperation = 'source-over';
     }
