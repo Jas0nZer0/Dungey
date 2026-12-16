@@ -24,13 +24,13 @@ export function tentacleSpeed(e) {
 
 // Fill `out` (an array reused between calls) with the SEGMENTS + 1 points of tentacle `i`, in world pixels, at clock `T` (s).
 // `lift` is how far the boss is raised above the floor (px) and `energy` how hard the tentacles are thrashing (1 at rest, up to about 3).
-export function tentaclePoints(e, i, T, lift = 0, energy = 1, out = []) {
+export function tentaclePoints(e, i, T, lift = 0, energy = 1, out = [], anchor = null) {
   const c = e.def.tentacle;
   const n = e.tentacles.length;
   const u = tentacleU(i, n);
   const au = Math.abs(u);
-  const ox = e.x + u * 26;
-  const oy = e.y - c.originDy - lift; // under her body
+  const ox = e.x + u * 26 + (anchor ? anchor.x : 0);
+  const oy = e.y - c.originDy - lift + (anchor ? anchor.y : 0); // under her body, and carried with it when it leans, rears or shakes
   const length = c.length[0] + (c.length[1] - c.length[0]) * au;
   // the resting bend: the outer ones leave almost sideways and curve down, the middle ones hang
   const theta0 = Math.PI / 2 - u * c.splay;
@@ -61,6 +61,19 @@ export function tentaclePoints(e, i, T, lift = 0, energy = 1, out = []) {
   return out;
 }
 
+// Where the tentacles are rooted: the bottom of her mantle, which moves with the body part (it leans, rears up and shakes in her poses, and the
+// sprite is mirrored when she faces left). Returns the offset (px) from the resting root.
+const ANCHOR = { x: 0, y: 0 };
+export function tentacleAnchor(e, pose) {
+  const b = pose?.parts?.body;
+  if (!b) { ANCHOR.x = 0; ANCHOR.y = 0; return ANCHOR; }
+  const drop = 8 * 2; // the skirt hangs 8 design px below the body's pivot
+  const dx = b.dx * 2 - drop * Math.sin(b.rot);
+  ANCHOR.x = e.faceLeft ? -dx : dx;
+  ANCHOR.y = b.dy * 2 + drop * (Math.cos(b.rot) - 1);
+  return ANCHOR;
+}
+
 // How hard the tentacles thrash: 1 at rest, more while she winds up a tentacle lash and just after it lands.
 export const tentacleEnergy = (e, pose) => 1 + (e.attack === 'lash' ? 1.8 * (pose?.cast ?? 0) + 0.8 * (pose?.swing ?? 0) : 0) + (e.state === 'transition' ? 1.2 * (pose?.cast ?? 0) : 0);
 
@@ -71,8 +84,8 @@ export const tentacleRadius = (e, k) => {
 };
 
 // Does a shot of radius `r` at (x, y) touch tentacle `i`? Returns true when it is within the tentacle's radius (plus a little forgiveness) of any point.
-export function touchesTentacle(e, i, x, y, r, T, lift = 0, energy = 1, scratch = []) {
-  const pts = tentaclePoints(e, i, T, lift, energy, scratch);
+export function touchesTentacle(e, i, x, y, r, T, lift = 0, energy = 1, scratch = [], anchor = null) {
+  const pts = tentaclePoints(e, i, T, lift, energy, scratch, anchor);
   for (let k = 0; k <= SEGMENTS; k++) {
     const rad = tentacleRadius(e, k) + r + e.def.tentacle.forgive;
     const dx = pts[k].x - x;

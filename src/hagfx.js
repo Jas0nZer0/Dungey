@@ -310,7 +310,8 @@ export function lashHit(ctx, fx, sx, sy, k, T, def) {
     for (let s = 0; s <= 24; s++) {
       const t = s / 24;
       const off = Math.sin(t * 9 + i * 1.7 + T * 16) * fx.w * 0.45 * wavy * t;
-      pts.push([sx + ux * L * t - uy * off, sy + uy * L * t + ux * off]);
+      const rise = (fx.rise ?? 0) * (1 - t) ** 1.6; // rooted at her body, easing down to the floor where it strikes
+      pts.push([sx + ux * L * t - uy * off, sy + uy * L * t + ux * off - rise]);
     }
     const seg = (width, col, alpha, dx = 0, dy = 0) => {
       for (let s = 0; s < pts.length - 1; s++) {

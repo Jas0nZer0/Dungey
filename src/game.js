@@ -25,7 +25,7 @@ import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
 import { player, syncView } from './entities.js';
 import { holdCamera, releaseCamera, resetCamera } from './camera.js';
-import { touchesTentacle, tentaclePoints, tentacleEnergy } from './tentacles.js';
+import { touchesTentacle, tentaclePoints, tentacleEnergy, tentacleAnchor } from './tentacles.js';
 import { bossPose } from './bossrig.js';
 import { emit } from './fx.js';
 import { FULL } from './meta.js';
@@ -528,12 +528,13 @@ function bossBodyHit(e, x, y, r) {
   const h = e.def.hurt;
   return Math.abs(e.x - x) < h.w / 2 + r && Math.abs(e.y + h.dy - y) < h.h / 2 + r;
 }
+function bossRise(e) { return e?.def?.tentacle ? e.def.tentacle.originDy + bossPose(e, game.time).lift * 2 : 0; } // how far above the floor her tentacles are rooted
 function tentacleHit(e, x, y, r) { // the index of the first living tentacle the shot touches, or -1
   if (!e.tentacles) return -1;
   const pose = bossPose(e, game.time);
   const lift = pose.lift * 2;
   const energy = tentacleEnergy(e, pose);
-  for (let i = 0; i < e.tentacles.length; i++) if (e.tentacles[i].alive && touchesTentacle(e, i, x, y, r, game.time, lift, energy, tentScratch)) return i;
+  for (let i = 0; i < e.tentacles.length; i++) if (e.tentacles[i].alive && touchesTentacle(e, i, x, y, r, game.time, lift, energy, tentScratch, tentacleAnchor(e, pose))) return i;
   return -1;
 }
 function damageTentacle(e, i, dmg) {
@@ -541,7 +542,7 @@ function damageTentacle(e, i, dmg) {
   t.hp -= dmg;
   t.flash = 0.14;
   const pose = bossPose(e, game.time);
-  const pts = tentaclePoints(e, i, game.time, pose.lift * 2, tentacleEnergy(e, pose), tentScratch);
+  const pts = tentaclePoints(e, i, game.time, pose.lift * 2, tentacleEnergy(e, pose), tentScratch, tentacleAnchor(e, pose));
   const mid = pts[Math.floor(pts.length * 0.6)];
   emit('hit', { x: mid.x, y: mid.y, boss: true });
   addEffect('spark', mid.x, mid.y, 10, 0.16);
@@ -910,7 +911,7 @@ function updateHazards(dt) {
         const across = Math.abs(dx * uy - dy * ux);
         if (along > -10 && along < h.length + 10 && across <= h.width / 2 + player.w / 2) { hurtPlayer(h.damage); break; }
       }
-      game.effects.push({ kind: 'lashHit', x: h.x, y: h.y, r: h.length, t: 0.85, max: 0.85, a: h.base, w: h.width, n: h.n, seed: Math.floor(h.base * 100) + h.n, def: game.boss?.def });
+      game.effects.push({ kind: 'lashHit', x: h.x, y: h.y, r: h.length, t: 0.85, max: 0.85, a: h.base, w: h.width, n: h.n, seed: Math.floor(h.base * 100) + h.n, def: game.boss?.def, rise: bossRise(game.boss) });
       emit('slam', { x: h.x, y: h.y });
       list.splice(i, 1);
     } else if (h.kind === 'whirl') {

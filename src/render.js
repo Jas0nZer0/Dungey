@@ -27,7 +27,7 @@ import {
 import { createArt, paletteOf } from './art/sheet.js';
 import { LAIR } from './lair.config.js';
 import { bossPose, partPoint } from './bossrig.js';
-import { tentaclePoints, tentacleEnergy, tentacleRadius, SEGMENTS } from './tentacles.js';
+import { tentaclePoints, tentacleEnergy, tentacleRadius, tentacleAnchor, SEGMENTS } from './tentacles.js';
 import { drawBossTell, drawBossEffect, drawBossBolt, drawDash, drawHazards } from './bossfx.js';
 import { bossDesignOf } from './art/data.js';
 import { BOSS_CANVAS } from './art/bosses.js';
@@ -701,6 +701,7 @@ function drawTentacles(e, pose, white) {
   const mix = (c, a) => (tint ? `rgb(${Math.round(c[0] + (tint[0] - c[0]) * a)},${Math.round(c[1] + (tint[1] - c[1]) * a)},${Math.round(c[2] + (tint[2] - c[2]) * a)})` : `rgb(${c[0]},${c[1]},${c[2]})`);
   const ta = look ? Math.min(0.5, look.a) : 0;
   const energy = tentacleEnergy(e, pose);
+  const anchor = tentacleAnchor(e, pose);
   const ink = P.ink;
   ctx.save();
   ctx.lineCap = 'round';
@@ -710,7 +711,7 @@ function drawTentacles(e, pose, white) {
   for (const i of order) {
     const t = e.tentacles[i];
     if (!t.alive) continue;
-    const pts = tentaclePoints(e, i, T, pose.lift * 2, energy, tentPts);
+    const pts = tentaclePoints(e, i, T, pose.lift * 2, energy, tentPts, anchor);
     const hit = white || t.flash > 0;
     const seg = (width, color, dx, dy, from = 0) => {
       ctx.strokeStyle = color;
@@ -755,6 +756,7 @@ function drawBoss(e, sx, sy, left, white) {
   ctx.fillStyle = `rgba(0,0,0,${(0.28 * gr).toFixed(3)})`;
   ctx.ellipse(sx, sy + e.w / 2 - 1, (design.shadow ?? 36) * gr, (design.shadow ?? 36) * 0.25 * gr, 0, 0, Math.PI * 2);
   ctx.fill();
+  e.faceLeft = left; // the tentacles' root follows the mirrored body
   if (e.tentacles) drawTentacles(e, pose, white); // under her body, in world coordinates (the curves the shots are tested against)
   ctx.save();
   if (left) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
