@@ -295,6 +295,8 @@ export function lashHit(ctx, fx, sx, sy, k, T, def) {
   const n = fx.n ?? 6;
   const ext = u < 0.16 ? easeOut(u / 0.16) : u < 0.5 ? 1 : 1 - ((u - 0.5) / 0.5) ** 1.6;
   const wavy = u < 0.16 ? 1 - u / 0.16 : u > 0.5 ? (u - 0.5) / 0.5 : 0;
+  // The tentacle reaches as far as it needs but only fattens a little: its girth is the resting tentacle's (about 14 px at the root) plus up to 60% while fully out, nothing like the length of the strip it strikes.
+  const girth = (def?.tentacle ? def.tentacle.radius[0] * 2 : 14) * (1 + 0.6 * ext);
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -314,17 +316,17 @@ export function lashHit(ctx, fx, sx, sy, k, T, def) {
       for (let s = 0; s < pts.length - 1; s++) {
         const t = s / (pts.length - 1);
         ctx.strokeStyle = rgba(col, alpha);
-        ctx.lineWidth = Math.max(2, width * (1 - 0.8 * t));
+        ctx.lineWidth = Math.max(2, width * (1 - 0.7 * t));
         ctx.beginPath(); ctx.moveTo(pts[s][0] + dx, pts[s][1] + dy); ctx.lineTo(pts[s + 1][0] + dx, pts[s + 1][1] + dy); ctx.stroke();
       }
     };
-    seg(fx.w * 1.0, '10,4,20', 0.3, 0, 4); // the soft shadow it casts on the floor
-    seg(fx.w * 0.9, tent, 0.95);
-    seg(fx.w * 0.42, tentL, 0.32, -2, -3); // a soft sheen along the top
+    seg(girth * 1.1, '10,4,20', 0.3, 0, 4); // the soft shadow it casts on the floor
+    seg(girth, tent, 0.95);
+    seg(girth * 0.42, tentL, 0.32, -1.2, -2); // a soft sheen along the top
     for (let s = 2; s < pts.length - 2; s += 2) { // suckers along the underside
       const t = s / (pts.length - 1);
       ctx.fillStyle = rgba(tentL, 0.45 * (1 - 0.6 * t));
-      ctx.beginPath(); ctx.arc(pts[s][0] + 2, pts[s][1] + 4 * (1 - t * 0.5), 2.2 * (1 - 0.6 * t) + 0.6, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(pts[s][0] + 2, pts[s][1] + 4 * (1 - t * 0.5), girth * 0.13 * (1 - 0.6 * t) + 0.5, 0, TAU); ctx.fill();
     }
     const tip = pts[pts.length - 1];
     const hit = clamp01((u - 0.12) / 0.4); // the slam at the tip
