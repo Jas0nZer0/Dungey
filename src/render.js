@@ -27,8 +27,7 @@ import {
 import { createArt, paletteOf } from './art/sheet.js';
 import { LAIR } from './lair.config.js';
 import { bossPose, partPoint } from './bossrig.js';
-import { tentaclePoints, tentacleEnergy, tentacleRadius, tentacleAnchor, SEGMENTS } from './tentacles.js';
-import { lashTimeline, lashRayPoint } from './hagfx.js';
+import { tentacleChain, lashCarry, tentacleEnergy, tentacleRadius, tentacleAnchor, SEGMENTS } from './tentacles.js';
 import { drawBossTell, drawBossEffect, drawBossBolt, drawDash, drawHazards } from './bossfx.js';
 import { bossDesignOf } from './art/data.js';
 import { BOSS_CANVAS } from './art/bosses.js';
@@ -707,38 +706,15 @@ function drawTentacles(e, pose, white) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  // A lash in flight: the strike's rays are carried by her own tentacles (living ones, spread across the fan), which stretch out to the floor
-  // and snap back; the other tentacles keep to their resting sway.
   const lash = game.effects.find((f) => f.kind === 'lashHit');
-  const carry = new Map();
-  if (lash) {
-    const tl = lashTimeline(lash, lash.t / lash.max);
-    const alive = e.tentacles.map((t, i) => (t.alive ? i : -1)).filter((i) => i >= 0);
-    const n = Math.min(lash.n ?? 6, alive.length);
-    const rays = Array.from({ length: n }, (_, j) => j).sort((p, q) => Math.cos(lash.a + p * (Math.PI * 2 / (lash.n ?? 6))) - Math.cos(lash.a + q * (Math.PI * 2 / (lash.n ?? 6))));
-    rays.forEach((ray, j) => carry.set(alive[n === 1 ? 0 : Math.round(j * (alive.length - 1) / (n - 1))], { ray, tl }));
-  }
+  const carry = lashCarry(e, lash); // the living tentacles that carry the strike's rays
   // far (outer) ones first so the middle ones overlap them
   const order = e.tentacles.map((_, i) => i).sort((a, b) => Math.abs(b - 4) - Math.abs(a - 4));
   for (const i of order) {
     const t = e.tentacles[i];
     if (!t.alive) continue;
-    const pts = tentaclePoints(e, i, T, pose.lift * 2, energy, tentPts, anchor);
-    let girth = 1;
-    const c = carry.get(i);
-    if (c && c.tl.ext > 0.001) { // stretch along its ray: the idle curve blends into the ray as it goes out
-      const w = c.tl.ext;
-      const r0 = lashRayPoint(lash, c.ray, 0, T, c.tl);
-      for (let k = 0; k <= SEGMENTS; k++) {
-        const q = lashRayPoint(lash, c.ray, k / SEGMENTS, T, c.tl);
-        const fix = (1 - k / SEGMENTS) ** 2; // the ray's root is pulled onto this tentacle's own root
-        const gx = lash.x + q[0] + (pts[0].x - (lash.x + r0[0])) * fix;
-        const gy = lash.y + q[1] + (pts[0].y - (lash.y + r0[1])) * fix;
-        pts[k].x += (gx - pts[k].x) * w;
-        pts[k].y += (gy - pts[k].y) * w;
-      }
-      girth = 1 + 0.8 * w; // it reaches as far as it needs but only fattens a little
-    }
+    const girth = tentacleChain(e, i, T, pose.lift * 2, energy, tentPts, anchor, lash, carry);
+    const pts = tentPts;
     const hit = white || t.flash > 0;
     const seg = (width, color, dx, dy, from = 0) => {
       ctx.strokeStyle = color;

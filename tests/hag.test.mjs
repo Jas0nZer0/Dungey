@@ -405,7 +405,7 @@ test('hag lash: the strike leaves a visual effect that draws over its whole life
 });
 
 // ---- the five-point follow-up: whole-sprite hurtbox, tentacles with their own HP, the rules that follow from losing them
-import { aliveCount, tentacleSpeed, tentaclePoints, SEGMENTS } from '../src/tentacles.js';
+import { aliveCount, tentacleSpeed, tentaclePoints, SEGMENTS, tentacleChain as tentaclePointsChain, lashCarry as lashCarryFn } from '../src/tentacles.js';
 import { lashRays } from '../src/enemies.js';
 
 function shoot(x, y, dmg = 1) { game.projectiles.push({ x, y, vx: 0, vy: 0, life: 1, r: 4, damage: dmg, pierce: 0 }); updateGame(STEP); }
@@ -476,4 +476,23 @@ test('hag tentacles flow: the chain is smooth, deterministic and moves over time
     const ang = Math.atan2(y2 - y1, x2 - x1) - Math.atan2(y1 - y0, x1 - x0);
     assert.ok(Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 1.0, `segment ${i} bends gently`);
   }
+});
+
+test('hag lash: a shot hits the tentacle where it is stretched out along its ray, and no longer where it rests', () => {
+  const b = asHag(toHag(9));
+  game.iframes = 1e9;
+  const L = game.layout.lair;
+  const fx = { kind: 'lashHit', x: b.x, y: b.y, r: 300, t: 0.5, max: 0.85, a: 0.3, w: 46, n: 4, rise: 60, seed: 1, def: H };
+  game.effects.push(fx);
+  const carry = lashCarryFn(b, fx);
+  assert.equal(carry.size, 4, 'four living tentacles carry four rays');
+  const [i] = [...carry.keys()];
+  const pts = [];
+  tentaclePointsChain(b, i, game.time, 0, 1, pts, null, fx);
+  const tip = pts[pts.length - 2];
+  const far = Math.hypot(tip.x - b.x, tip.y - b.y);
+  assert.ok(far > 200, `the carrier reaches out along its ray (${Math.round(far)} px)`);
+  const hp = b.tentacles[i].hp;
+  shoot(tip.x, tip.y, 1);
+  assert.ok(b.tentacles[i].hp < hp, 'the stretched tentacle is hurt where it is');
 });

@@ -5,6 +5,8 @@
 // (the outer ones sweep wide, the middle ones hang down), and a wave runs down it from the base to the tip, growing toward the tip, so it flows like something
 // in water. Moving drags the tips behind it; an attack makes them thrash (`energy`).
 
+import { lashTimeline, lashRayPoint } from './hagfx.js';
+
 const TAU = Math.PI * 2;
 export const SEGMENTS = 16;
 
@@ -74,6 +76,37 @@ export function tentacleAnchor(e, pose) {
   return ANCHOR;
 }
 
+// A lash in flight (the `lashHit` effect `lash`): the strike's rays are carried by her own living tentacles, spread across the fan, left rays on
+// left tentacles. Returns a Map tentacle index -> { ray, tl } (empty with no lash).
+export function lashCarry(e, lash) {
+  const carry = new Map();
+  if (!lash) return carry;
+  const n0 = lash.n ?? 6;
+  const tl = lashTimeline(lash, lash.t / lash.max);
+  const alive = e.tentacles.map((t, i) => (t.alive ? i : -1)).filter((i) => i >= 0);
+  const n = Math.min(n0, alive.length);
+  const rays = Array.from({ length: n }, (_, j) => j).sort((p, q) => Math.cos(lash.a + p * (TAU / n0)) - Math.cos(lash.a + q * (TAU / n0)));
+  rays.forEach((ray, j) => carry.set(alive[n === 1 ? 0 : Math.round((j * (alive.length - 1)) / (n - 1))], { ray, tl }));
+  return carry;
+}
+
+// The chain of tentacle `i` as it is drawn and hit: its resting sway, blended along its ray while it carries part of a lash. Fills `out` and
+// returns the girth factor (1 at rest, up to 1.8 fully out: it reaches as far as it needs but only fattens a little).
+export function tentacleChain(e, i, T, lift, energy, out, anchor, lash, carry = lash ? lashCarry(e, lash) : null) {
+  tentaclePoints(e, i, T, lift, energy, out, anchor);
+  const c = carry?.get(i);
+  if (!c || c.tl.ext <= 0.001) return 1;
+  const w = c.tl.ext;
+  const r0 = lashRayPoint(lash, c.ray, 0, T, c.tl);
+  for (let k = 0; k <= SEGMENTS; k++) {
+    const q = lashRayPoint(lash, c.ray, k / SEGMENTS, T, c.tl);
+    const fix = (1 - k / SEGMENTS) ** 2; // the ray's root is pulled onto this tentacle's own root
+    out[k].x += (lash.x + q[0] + (out[0].x - (lash.x + r0[0])) * fix - out[k].x) * w;
+    out[k].y += (lash.y + q[1] + (out[0].y - (lash.y + r0[1])) * fix - out[k].y) * w;
+  }
+  return 1 + 0.8 * w;
+}
+
 // How hard the tentacles thrash: 1 at rest, more while she winds up a tentacle lash and just after it lands.
 export const tentacleEnergy = (e, pose) => 1 + (e.attack === 'lash' ? 1.8 * (pose?.cast ?? 0) + 0.8 * (pose?.swing ?? 0) : 0) + (e.state === 'transition' ? 1.2 * (pose?.cast ?? 0) : 0);
 
@@ -84,12 +117,12 @@ export const tentacleRadius = (e, k) => {
 };
 
 // Does a shot of radius `r` at (x, y) touch tentacle `i`? Returns true when it is within the tentacle's radius (plus a little forgiveness) of any point.
-export function touchesTentacle(e, i, x, y, r, T, lift = 0, energy = 1, scratch = [], anchor = null) {
-  const pts = tentaclePoints(e, i, T, lift, energy, scratch, anchor);
+export function touchesTentacle(e, i, x, y, r, T, lift = 0, energy = 1, scratch = [], anchor = null, lash = null) {
+  const girth = tentacleChain(e, i, T, lift, energy, scratch, anchor, lash);
   for (let k = 0; k <= SEGMENTS; k++) {
-    const rad = tentacleRadius(e, k) + r + e.def.tentacle.forgive;
-    const dx = pts[k].x - x;
-    const dy = pts[k].y - y;
+    const rad = tentacleRadius(e, k) * girth + r + e.def.tentacle.forgive;
+    const dx = scratch[k].x - x;
+    const dy = scratch[k].y - y;
     if (dx * dx + dy * dy <= rad * rad) return true;
   }
   return false;

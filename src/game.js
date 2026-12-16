@@ -25,7 +25,7 @@ import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
 import { player, syncView } from './entities.js';
 import { holdCamera, releaseCamera, resetCamera } from './camera.js';
-import { touchesTentacle, tentaclePoints, tentacleEnergy, tentacleAnchor } from './tentacles.js';
+import { touchesTentacle, tentacleChain, tentacleEnergy, tentacleAnchor } from './tentacles.js';
 import { bossPose } from './bossrig.js';
 import { emit } from './fx.js';
 import { FULL } from './meta.js';
@@ -534,7 +534,8 @@ function tentacleHit(e, x, y, r) { // the index of the first living tentacle the
   const pose = bossPose(e, game.time);
   const lift = pose.lift * 2;
   const energy = tentacleEnergy(e, pose);
-  for (let i = 0; i < e.tentacles.length; i++) if (e.tentacles[i].alive && touchesTentacle(e, i, x, y, r, game.time, lift, energy, tentScratch, tentacleAnchor(e, pose))) return i;
+  const lash = game.effects.find((f) => f.kind === 'lashHit') ?? null; // a stretched tentacle is hit where it is drawn
+  for (let i = 0; i < e.tentacles.length; i++) if (e.tentacles[i].alive && touchesTentacle(e, i, x, y, r, game.time, lift, energy, tentScratch, tentacleAnchor(e, pose), lash)) return i;
   return -1;
 }
 function damageTentacle(e, i, dmg) {
@@ -542,8 +543,8 @@ function damageTentacle(e, i, dmg) {
   t.hp -= dmg;
   t.flash = 0.14;
   const pose = bossPose(e, game.time);
-  const pts = tentaclePoints(e, i, game.time, pose.lift * 2, tentacleEnergy(e, pose), tentScratch, tentacleAnchor(e, pose));
-  const mid = pts[Math.floor(pts.length * 0.6)];
+  const pts = (tentacleChain(e, i, game.time, pose.lift * 2, tentacleEnergy(e, pose), tentScratch, tentacleAnchor(e, pose), game.effects.find((f) => f.kind === 'lashHit') ?? null), tentScratch);
+  const mid = tentScratch[Math.floor(tentScratch.length * 0.6)];
   emit('hit', { x: mid.x, y: mid.y, boss: true });
   addEffect('spark', mid.x, mid.y, 10, 0.16);
   if (t.hp <= 0) { // shot off
