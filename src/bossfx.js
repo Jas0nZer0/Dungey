@@ -178,89 +178,51 @@ function fanTell(ctx, sx, sy, e, B, p, T, F, n, rows) {
   ctx.restore();
 }
 
-// The charge: the boss digs in (dust, a glow and cracks at its feet), the whole lane it will run lights up with an energy band
-// racing down it faster and faster, chevrons march away from the boss, and a ring shows where it will stand when it stops.
+// The charge: two blurred red tramlines on the floor along the line it will run, from the boss to the wall or object it will stop at
+// (`e.chargeLen`, worked out from the real path). They are brightest at the boss and fade away with distance, and they pulse while it
+// winds up, a little faster and harder as the strike nears. A little dust is kicked up behind its heels.
 function chargeTell(ctx, sx, sy, e, B, p, T, F) {
-  const len = B.charge.speed * B.charge.time;
-  const half = e.w / 2;
-  const ux = Math.cos(e.aim);
-  const uy = Math.sin(e.aim);
+  const len = e.chargeLen ?? (B.charge.speed * (B.charge.time ?? 0.6));
+  const half = e.w / 2 * 0.92; // the rails run along the edges of its body
+  const track = F.track ?? F.danger;
+  const pulse = 0.5 + 0.5 * Math.sin(T * (13 + 9 * p));
+  const strength = (0.55 + 0.45 * pulse) * (0.65 + 0.35 * p);
   ctx.save();
-  // digging in: dust puffs kicked up behind, and a pulsing glow under the boss
-  const fy = sy + half * 0.55;
-  const glow = ctx.createRadialGradient(sx, fy, 0, sx, fy, half * 1.3);
-  glow.addColorStop(0, rgba(F.danger, 0.45 * p));
-  glow.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(sx, fy, half * 1.3, 0, TAU); ctx.fill();
-  for (let i = 0; i < 10; i++) {
-    const f = (T * 1.6 + rnd(30, i)) % 1;
-    const side = (rnd(31, i) - 0.5) * e.w * 0.9;
-    ctx.fillStyle = rgba(F.dust, 0.38 * (1 - f) * (0.4 + 0.6 * p));
-    ctx.beginPath(); ctx.arc(sx - ux * (half * 0.6 + f * 40) - uy * side, fy - uy * (half * 0.6 + f * 40) + ux * side - f * 10, 4 + f * 9, 0, TAU); ctx.fill();
-  }
-  ctx.strokeStyle = rgba(F.light, 0.55 * p);
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  crackLines(ctx, sx, fy, half * 1.1 * p, 7, 40);
-  // the lane
   ctx.translate(sx, sy);
   ctx.rotate(e.aim);
-  const g = ctx.createLinearGradient(0, 0, len, 0);
-  g.addColorStop(0, rgba(F.danger, 0.06 + 0.14 * p));
-  g.addColorStop(1, rgba(F.danger, 0.2 + 0.24 * p));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, -half, len, e.w);
   ctx.globalCompositeOperation = 'lighter';
-  const band = (T * (1.1 + 2.6 * p)) % 1; // the energy band racing to the end
-  for (const o of [0, 0.5]) {
-    const x = ((band + o) % 1) * len;
-    const bg = ctx.createLinearGradient(x - 80, 0, x + 12, 0);
-    bg.addColorStop(0, rgba(F.light, 0));
-    bg.addColorStop(1, rgba(F.light, (0.16 + 0.34 * p) * (o ? 0.6 : 1)));
-    ctx.fillStyle = bg;
-    ctx.fillRect(x - 80, -half, 92, e.w);
-  }
-  ctx.setLineDash?.([14, 8]);
-  ctx.lineDashOffset = -T * 120;
-  ctx.strokeStyle = rgba(F.light, 0.4 + 0.5 * p);
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(0, -half); ctx.lineTo(len, -half); ctx.moveTo(0, half); ctx.lineTo(len, half); ctx.stroke();
-  ctx.setLineDash?.([]);
-  ctx.strokeStyle = rgba(F.danger, 0.18 + 0.2 * p);
-  ctx.lineWidth = 9;
-  ctx.beginPath(); ctx.moveTo(0, -half); ctx.lineTo(len, -half); ctx.moveTo(0, half); ctx.lineTo(len, half); ctx.stroke();
-  ctx.strokeStyle = rgba(F.light, 0.2 + 0.5 * p);
-  ctx.lineWidth = 3;
-  const gap = 38;
-  const off = (T * (160 + 200 * p)) % gap;
-  for (let d = off; d < len - 14; d += gap) { // double chevrons that fade in near the boss and out toward the end
-    const fade = Math.min(1, d / 50) * Math.min(1, (len - d) / 70);
-    if (fade <= 0) continue;
-    ctx.globalAlpha = fade;
-    for (const k of [0, -9]) {
+  ctx.lineCap = 'butt';
+  for (const side of [-1, 1]) {
+    for (const [w, a] of [[34, 0.16], [24, 0.22], [16, 0.3], [9, 0.45], [4, 0.8]]) { // stacked strokes: a soft, blurred edge
+      const g = ctx.createLinearGradient(0, 0, len, 0);
+      g.addColorStop(0, rgba(track, a * strength));
+      g.addColorStop(0.4, rgba(track, a * strength * 0.7));
+      g.addColorStop(0.75, rgba(track, a * strength * 0.3));
+      g.addColorStop(1, rgba(track, 0));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = w;
       ctx.beginPath();
-      ctx.moveTo(d + k - 7, -half * 0.6); ctx.lineTo(d + k + 5, 0); ctx.lineTo(d + k - 7, half * 0.6);
+      ctx.moveTo(e.w * 0.2, side * half);
+      ctx.lineTo(len, side * half);
       ctx.stroke();
     }
   }
-  ctx.globalAlpha = 1;
-  // where it will stand: the boss's own footprint at the end of the lane, and a bar across it
-  ctx.setLineDash?.([6, 6]);
-  ctx.lineDashOffset = T * 40;
-  ctx.strokeStyle = rgba(F.light, 0.35 + 0.5 * p);
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(len, 0, half, 0, TAU); ctx.stroke();
-  ctx.setLineDash?.([]);
-  ctx.strokeStyle = rgba(F.danger, 0.4 + 0.45 * p);
-  ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(len, -half); ctx.lineTo(len, half); ctx.stroke();
-  const head = ctx.createRadialGradient(len, 0, 0, len, 0, half);
-  head.addColorStop(0, rgba(F.danger, 0.3 * p));
-  head.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = head;
-  ctx.beginPath(); ctx.arc(len, 0, half, 0, TAU); ctx.fill();
-  if (p > 0.8) { ctx.fillStyle = rgba('255,255,255', (p - 0.8) * 0.8); ctx.fillRect(0, -half, len, e.w); }
+  const end = ctx.createRadialGradient(len, 0, 0, len, 0, half * 1.2); // a faint glow where it will stop
+  end.addColorStop(0, rgba(track, 0.2 * strength));
+  end.addColorStop(1, rgba(track, 0));
+  ctx.fillStyle = end;
+  ctx.beginPath(); ctx.arc(len, 0, half * 1.2, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.save(); // dust behind its heels
+  const ux = Math.cos(e.aim);
+  const uy = Math.sin(e.aim);
+  const fy = sy + e.w * 0.3;
+  for (let i = 0; i < 8; i++) {
+    const f = (T * 1.6 + rnd(30, i)) % 1;
+    const side = (rnd(31, i) - 0.5) * e.w * 0.9;
+    ctx.fillStyle = rgba(F.dust, 0.3 * (1 - f) * (0.4 + 0.6 * p));
+    ctx.beginPath(); ctx.arc(sx - ux * (e.w * 0.3 + f * 40) - uy * side, fy - uy * (e.w * 0.3 + f * 40) + ux * side - f * 10, 4 + f * 8, 0, TAU); ctx.fill();
+  }
   ctx.restore();
 }
 
@@ -665,6 +627,52 @@ function stomp(ctx, fx, sx, sy, k, T, F) {
   ctx.restore();
 }
 
+// A charge ends in a wall or an object: rubble and sparks thrown back along the line it came in on, a hot flash and a ring of dust.
+function crash(ctx, fx, sx, sy, k, T, F) {
+  const u = 1 - k;
+  const seed = fx.seed ?? 11;
+  const a = fx.a ?? 0;
+  const bx = -Math.cos(a);
+  const by = -Math.sin(a);
+  ctx.save();
+  for (let i = 0; i < 26; i++) { // dust and rubble sprayed back and sideways
+    const spread = (rnd(seed, i) - 0.5) * 2.2;
+    const ang = Math.atan2(by, bx) + spread;
+    const f = clamp01(u / 0.8);
+    const d = (30 + 120 * rnd(seed, i + 30)) * easeOut(f);
+    ctx.fillStyle = rgba(F.dust, 0.7 * (1 - f) * (1 - f));
+    ctx.beginPath(); ctx.arc(sx + Math.cos(ang) * d, sy + Math.sin(ang) * d - f * 12, 5 + 12 * f * rnd(seed, i + 60), 0, TAU); ctx.fill();
+  }
+  for (let i = 0; i < 12; i++) { // chips of the wall
+    const ang = Math.atan2(by, bx) + (rnd(seed, i + 100) - 0.5) * 1.6;
+    const f = clamp01(u / 0.75);
+    const sp = 60 + 130 * rnd(seed, i + 120);
+    const x = sx + Math.cos(ang) * sp * f;
+    const y = sy + Math.sin(ang) * sp * f - Math.sin(f * Math.PI) * (16 + 30 * rnd(seed, i + 140)) + 60 * f * f;
+    ctx.fillStyle = rgba('40,30,36', 1 - f);
+    ctx.fillRect(Math.round(x), Math.round(y), 5, 5);
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  const flash = 1 - clamp01(u / 0.3);
+  if (flash > 0) {
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, fx.r * 1.1);
+    g.addColorStop(0, rgba('255,255,255', 0.8 * flash));
+    g.addColorStop(0.4, rgba(F.light, 0.5 * flash));
+    g.addColorStop(1, rgba(F.danger, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, fx.r * 1.1, 0, TAU); ctx.fill();
+  }
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) { // sparks
+    const ang = Math.atan2(by, bx) + (rnd(seed, i + 200) - 0.5) * 2.4;
+    const f = clamp01((u - 0.02) / 0.5);
+    if (f >= 1) continue;
+    const d = (40 + 110 * rnd(seed, i + 220)) * easeOut(f);
+    glowLine(ctx, sx + Math.cos(ang) * d, sy + Math.sin(ang) * d, sx + Math.cos(ang) * (d - 9), sy + Math.sin(ang) * (d - 9), F.light, 1.4, 1 - f);
+  }
+  ctx.restore();
+}
+
 // Draws one boss effect; returns false for a kind this module does not own.
 export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H) {
   const F = fxOf(def);
@@ -673,6 +681,7 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H) {
     case 'slamHit': slamHit(ctx, fx, sx, sy, k, T, F); return true;
     case 'portal': portal(ctx, fx, sx, sy, k, T, F); return true;
     case 'stomp': stomp(ctx, fx, sx, sy, k, T, F); return true;
+    case 'crash': crash(ctx, fx, sx, sy, k, T, F); return true;
     case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H); return true;
     case 'bossdeath': death(ctx, fx, sx, sy, k, T, F); return true;
     default: return false;

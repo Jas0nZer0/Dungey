@@ -264,12 +264,12 @@ test('floor change: camera is on the new spawn right after descend() and in ever
     updateCamera(player); // a camera left over from the old floor
     onStairs();
     updateGame(STEP);
-    const old = { ...camera };
+    const old = { x: camera.x, y: camera.y };
     let checked = 0;
     let screen = null;
     while (game.transition) {
       if (game.floor === start + 1) {
-        assert.deepEqual({ ...camera }, expectedCam(), `camera in phase ${game.transition.phase}`);
+        assert.deepEqual({ x: camera.x, y: camera.y }, expectedCam(), `camera in phase ${game.transition.phase}`);
         const s = { x: Math.round(player.x - camera.x), y: Math.round(player.y - camera.y) };
         if (screen) assert.deepEqual(s, screen);
         screen = s;
@@ -280,10 +280,10 @@ test('floor change: camera is on the new spawn right after descend() and in ever
     assert.ok(checked > 10);
     assert.notDeepEqual(old, expectedCam(), 'the old camera really differed (test is meaningful)');
     // first frame of play: stepping entities must not move the view (player stands still)
-    const before = { ...camera };
+    const before = { x: camera.x, y: camera.y };
     const { updateEntities } = Entities;
     updateEntities(STEP);
-    assert.deepEqual({ ...camera }, before, 'no camera snap on the first play frame');
+    assert.deepEqual({ x: camera.x, y: camera.y }, before, 'no camera snap on the first play frame');
   }
 });
 
@@ -304,7 +304,7 @@ test('floor change: the minimap has revealed the spawn area on the first rendere
 test('descend() and resetGame() leave the camera on the player', () => {
   fresh(4);
   G.descend();
-  assert.deepEqual({ ...camera }, expectedCam());
+  assert.deepEqual({ x: camera.x, y: camera.y }, expectedCam());
   resetGame({ seed: 11 });
-  assert.deepEqual({ ...camera }, expectedCam());
+  assert.deepEqual({ x: camera.x, y: camera.y }, expectedCam());
 });

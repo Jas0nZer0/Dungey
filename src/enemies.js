@@ -8,7 +8,7 @@
 // total windup, so a renderer can draw progress. An attack never deals damage during its tell.
 import { ENEMIES, BOSS, MAX_WALK_SPEED, FLOW } from './enemies.config.js';
 import { TILE } from './config.js';
-import { lineOfSight, waypoint } from './flowfield.js';
+import { lineOfSight, waypoint, boxClear } from './flowfield.js';
 
 const MODE_HOLD = 0.4; // s a ranged unit keeps its retreat, chase or hold mode before it may switch
 const AIM_LOCK = 0.2; // s before a windup ends at which the aim stops tracking the player
@@ -304,6 +304,17 @@ function waveDue(e) {
   return !!B.waveEvery && e.waveT <= 0 && e.minions < B.summon.maxMinions;
 }
 
+// How far a body of the boss's size can run along its aim before it meets a wall or an object (px, up to CHARGE_REACH): where a charge
+// would end if nothing else stopped it. The telegraph is drawn to this point.
+const CHARGE_REACH = 900;
+export function chargeReach(e) {
+  const ux = Math.cos(e.aim);
+  const uy = Math.sin(e.aim);
+  let d = 0;
+  while (d < CHARGE_REACH && boxClear(e.x + ux * (d + 8), e.y + uy * (d + 8), e.w)) d += 8;
+  return d;
+}
+
 // Bolts in one volley (a row of the wall).
 export const fanBolts = (B, phase) => (phase >= 3 ? B.fan.phase3Bolts ?? B.fan.phase2Bolts : phase === 2 ? B.fan.phase2Bolts : B.fan.bolts);
 
@@ -356,7 +367,10 @@ function resolveBossAttack(e, ctx) {
       break;
     case 'charge':
       e.state = 'attack';
-      e.stateT = B.charge.time;
+      e.stateT = B.charge.maxTime ?? B.charge.time; // a failsafe: the charge really ends on the player or a wall
+      e.chargeBlocked = 0;
+      e.lastX = e.x;
+      e.lastY = e.y;
       break;
     case 'summon':
       summonMinions(e, ctx, B.summon.minion, e.phase >= 3 && B.summon.lowCount ? B.summon.lowCount : B.summon.count, B.summon.maxMinions);
@@ -421,21 +435,40 @@ function thinkBoss(e, ctx, dt) {
       e.vx = 0;
       e.vy = 0;
       if (e.attack !== 'slam' && e.attack !== 'summon') trackAim(e, ctx);
+      if (e.attack === 'charge') e.chargeLen = chargeReach(e); // where the telegraph ends: the wall or object it would run into
       if (e.stateT <= 0) resolveBossAttack(e, ctx);
       break;
     case 'attack': // the charge itself
       e.vx = Math.cos(e.aim) * B.charge.speed;
       e.vy = Math.sin(e.aim) * B.charge.speed;
-      if (e.stateT <= 0) {
-        if (e.phase >= 3 && B.charge.twice && !e.charged) { // a second charge straight away, from where it stopped
-          e.charged = true;
-          startWindup(e, 'charge', B.charge.windup * 0.6, ctx);
-        } else {
-          e.charged = false;
-          e.strikeT = 0;
-          ctx.effect('stomp', e.x, e.y, e.w * 0.9, 0.7); // it lands in a burst of dust
-          e.state = 'recover';
-          e.stateT = B.charge.recover;
+      {
+        // The charge runs until it meets the player, or a wall or an object (it stops making headway along its line), or the failsafe time.
+        const ux = Math.cos(e.aim);
+        const uy = Math.sin(e.aim);
+        const head = ((e.x - e.lastX) * ux + (e.y - e.lastY) * uy) / (B.charge.speed * dt || 1); // 1 = full speed
+        e.chargeBlocked = head < 0.35 && e.stateT < (B.charge.maxTime ?? B.charge.time) - 0.1 ? e.chargeBlocked + 1 : 0;
+        e.lastX = e.x;
+        e.lastY = e.y;
+        const hit = Math.abs(e.x - player.x) < (e.w + player.w) / 2 && Math.abs(e.y - player.y) < (e.h + player.h) / 2;
+        let end = null;
+        if (hit) end = 'player';
+        else if (e.chargeBlocked >= 2) end = 'wall';
+        else if (e.stateT <= 0) end = 'time';
+        if (end) {
+          if (end === 'player') ctx.hurt(B.charge.damage);
+          if (end === 'wall') ctx.effect('crash', e.x + ux * (e.w / 2), e.y + uy * (e.w / 2), e.w, 0.9, e.aim); // into the wall: rubble, sparks, a shake
+          else ctx.effect('stomp', e.x, e.y, e.w * 0.9, 0.7); // otherwise it lands in a burst of dust
+          if (e.phase >= 3 && B.charge.twice && !e.charged) { // a second charge straight away, from where it stopped
+            e.charged = true;
+            e.vx = 0;
+            e.vy = 0;
+            startWindup(e, 'charge', B.charge.windup * 0.6, ctx);
+          } else {
+            e.charged = false;
+            e.strikeT = 0;
+            e.state = 'recover';
+            e.stateT = end === 'wall' ? (B.charge.stun ?? B.charge.recover) : B.charge.recover; // a boss that hits a wall is stunned a moment
+          }
         }
       }
       break;

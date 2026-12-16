@@ -111,7 +111,7 @@ export const FLOW = {
 export const BOSSES = {
   keep: {
     id: 'keep', name: 'WARDEN', look: 'big', size: 80, contact: 2, knock: 0,
-    fx: { danger: '255,84,48', light: '255,236,170', dust: '160,150,140', lair: '150,8,28' }, // attack effect colours (src/bossfx.js); `lair` is the colour of its room and the light that spills from it
+    fx: { danger: '255,84,48', light: '255,236,170', dust: '160,150,140', lair: '150,8,28', track: '232,30,40' }, // attack effect colours (src/bossfx.js); `lair` is the colour of its room and the light that spills from it
     // T7 (owner, 2026-12-15: "much harder"): about four times the health of the first pass, three phases, quicker pacing.
     hpBase: 100, hpPerDirectorHp: 30,
     speeds: [66, 88, 110], // px/s walking, per phase
@@ -120,7 +120,8 @@ export const BOSSES = {
     slam: { range: 140, windup: 0.8, radius: 112, damage: 2, recover: 0.6, ring: 12, ringSpeed: 180 },
     sweep: { range: 150, windup: 0.95, radius: 125, arc: 2.2, damage: 2, recover: 0.7 },
     fan: { windup: 0.7, bolts: 5, phase2Bolts: 7, phase3Bolts: 9, rows2: 1, rows3: 2, spread: 0.95, boltSpeed: 260, boltDamage: 1, boltLife: 3, boltRadius: 4, recover: 0.5 },
-    charge: { windup: 0.9, speed: 380, time: 0.6, recover: 0.8, damage: 2, twice: true },
+    // the charge runs until it touches the player or meets a wall or an object (`maxTime` is only a failsafe); a wall stuns it for `stun` s
+    charge: { windup: 0.9, speed: 380, maxTime: 2.6, recover: 0.8, stun: 1.3, damage: 2, twice: true },
     summon: { windup: 0.9, count: 8, lowCount: 12, maxMinions: 20, minion: 'swarmer', recover: 0.6 }, // a wave of 8, 12 in the last phase
     waveEvery: [16, 11, 7],
     // how it looks as it grows stronger (draw-time only, src/render.js drawBoss): a colour wash `tint` (r,g,b) of strength `a`,

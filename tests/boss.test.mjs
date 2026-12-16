@@ -186,3 +186,113 @@ test('T7: the stairs are hidden in a chamber behind the lair: sealed while the b
   run(3);
   assert.ok(game.transition, 'the floor change starts');
 });
+
+// ---------- the charge runs until it meets a wall or the player ----------
+
+function setCharge(b, x, y, aim) {
+  b.x = x;
+  b.y = y;
+  b.aim = aim;
+  b.invuln = false;
+  b.phase = 1;
+  b.attack = 'charge';
+  b.state = 'attack';
+  b.stateT = b.def.charge.maxTime;
+  b.chargeBlocked = 0;
+  b.lastX = b.x;
+  b.lastY = b.y;
+  b.tell = null;
+}
+
+test('T7 charge: it runs on until it hits a wall, is stunned there, and the telegraph ends at the same spot', async () => {
+  const { chargeReach } = await import('../src/enemies.js');
+  const b = toArena();
+  const L = game.layout.lair;
+  game.hp = 99;
+  b.x = (L.x + 3) * TILE;
+  b.y = (L.cy + 0.5) * TILE;
+  b.aim = 0;
+  const reach = chargeReach(b);
+  const wallX = (L.x + L.w) * TILE - b.w / 2; // where an 80 px body stops against the east wall
+  assert.ok(Math.abs(b.x + reach - wallX) <= 10, `the telegraph ends at the wall: ${b.x + reach} vs ${wallX}`);
+  player.x = (L.x + 3) * TILE; // out of its line
+  player.y = (L.y + 2) * TILE;
+  setCharge(b, b.x, b.y, 0);
+  let t = 0;
+  while (b.state === 'attack' && t < 6) { game.hp = 99; game.iframes = 1e9; updateGame(STEP); t += STEP; }
+  assert.ok(t > 0.9, `it ran for more than the old fixed 0.6 s (${t.toFixed(2)} s)`);
+  assert.ok(t < b.def.charge.maxTime, 'and stopped by itself, not on the failsafe');
+  assert.ok(Math.abs(b.x - wallX) <= 12, `it stopped at the wall (${b.x} vs ${wallX})`);
+  assert.equal(b.state, 'recover');
+  assert.ok(b.stateT > b.def.charge.recover, 'stunned by the wall for longer than a normal recovery');
+  assert.ok(game.effects.some((e) => e.kind === 'crash'), 'with a crash');
+});
+
+test('T7 charge: it stops on the player and hurts them', () => {
+  const b = toArena();
+  const L = game.layout.lair;
+  b.x = (L.x + 3) * TILE;
+  b.y = (L.cy + 0.5) * TILE;
+  player.x = b.x + 300;
+  player.y = b.y;
+  setCharge(b, b.x, b.y, 0);
+  game.iframes = 0;
+  game.grace = 0;
+  game.hp = 5;
+  let t = 0;
+  while (b.state === 'attack' && t < 6) { updateGame(STEP); t += STEP; }
+  assert.ok(game.hp <= 3, `the player was hit for 2 (hp ${game.hp})`);
+  assert.ok(b.x < (L.x + L.w - 3) * TILE, 'and it stopped well short of the wall');
+  assert.ok(Math.abs(b.x - player.x) < 80, 'right at the player');
+  assert.equal(b.state, 'recover');
+  assert.ok(game.effects.every((e) => e.kind !== 'crash'), 'no wall crash');
+});
+
+test('T7 charge: an object in the way stops it too, and the telegraph shows where', async () => {
+  const { chargeReach } = await import('../src/enemies.js');
+  const { map } = await import('../src/map.js');
+  const b = toArena();
+  const L = game.layout.lair;
+  const px = L.x + 12;
+  map[L.cy][px] = 'o'; // a prop in its path
+  game.mapVersion++;
+  b.x = (L.x + 3) * TILE;
+  b.y = (L.cy + 0.5) * TILE;
+  b.aim = 0;
+  const reach = chargeReach(b);
+  assert.ok(b.x + reach + b.w / 2 <= px * TILE + 1, 'the telegraph ends at the prop');
+  assert.ok(b.x + reach + b.w / 2 >= px * TILE - 12);
+  map[L.cy][px] = '.';
+});
+
+// ---------- the camera holds the boss room ----------
+
+test('T7 camera: it holds the whole room in view for the fight, and eases back to the player when the boss dies', async () => {
+  const { camera } = await import('../src/camera.js');
+  const { updateEntities } = await import('../src/entities.js');
+  const { VIEW_W, VIEW_H } = await import('../src/config.js');
+  const b = toArena();
+  const L = game.layout.lair;
+  assert.ok(camera.hold, 'the camera is held');
+  for (let i = 0; i < 140; i++) { game.iframes = 1e9; updateGame(STEP); updateEntities(STEP); }
+  assert.ok(camera.x <= L.x * TILE && camera.x + VIEW_W >= (L.x + L.w) * TILE, `the room fits across the view (cam ${camera.x}, room ${L.x * TILE}..${(L.x + L.w) * TILE})`);
+  assert.ok(camera.y <= L.y * TILE && camera.y + VIEW_H >= (L.y + L.h) * TILE, 'and down it');
+  const held = { x: camera.x, y: camera.y };
+  player.x = (L.x + 2.5) * TILE; // the player moves about: the camera does not
+  player.y = (L.y + 2.5) * TILE;
+  for (let i = 0; i < 30; i++) { game.iframes = 1e9; updateGame(STEP); updateEntities(STEP); }
+  assert.deepEqual({ x: camera.x, y: camera.y }, held, 'it stays put while the boss lives');
+  b.hp = 0;
+  game.iframes = 1e9;
+  run(2);
+  game.pick = null;
+  game.pickQueue.length = 0;
+  assert.equal(camera.hold, null, 'released when the boss is down');
+  let moved = 0;
+  for (let i = 0; i < 20; i++) { updateGame(STEP); updateEntities(STEP); moved = Math.max(moved, Math.abs(camera.x - held.x) + Math.abs(camera.y - held.y)); }
+  assert.ok(moved > 0 && moved < 400, 'it eases, it does not snap');
+  for (let i = 0; i < 150; i++) { updateGame(STEP); updateEntities(STEP); }
+  const { mapWidth, mapHeight } = await import('../src/map.js');
+  const want = { x: Math.round(Math.max(0, Math.min(mapWidth * TILE - VIEW_W, player.x - VIEW_W / 2))), y: Math.round(Math.max(0, Math.min(mapHeight * TILE - VIEW_H, player.y - VIEW_H / 2))) };
+  assert.deepEqual({ x: camera.x, y: camera.y }, want, 'and is back on the player');
+});

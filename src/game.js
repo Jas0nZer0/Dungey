@@ -24,6 +24,7 @@ import { generateFloor } from './floorgen.js';
 import { floorSeed } from './rng.js';
 import { moveBody } from './collision.js';
 import { player, syncView } from './entities.js';
+import { holdCamera, releaseCamera, resetCamera } from './camera.js';
 import { emit } from './fx.js';
 import { FULL } from './meta.js';
 import { EMBERS } from './meta.config.js';
@@ -112,6 +113,7 @@ function loadFloor(n) {
   game.floor = n;
   game.arena = null;
   game.lairFx = null;
+  resetCamera();
   game.layout = shapeLair(generateFloor(floorSeed(game.seed, n))); // the boss room, grown (src/lair.js); the floor itself is floorgen's
   loadTiles(game.layout.tiles);
   rebuildGrid();
@@ -182,6 +184,7 @@ export function lockLair() {
   spawnBoss((bx + 0.5) * TILE, (by + 0.5) * TILE, bossDef(currentTheme(game.floor)));
   // the gates drop and the room's palette sweeps in from where the player stands; the thump comes when they land (updateGame)
   game.lairFx = { doors: r.doors, rect: r, ox: player.x, oy: player.y, t0: game.time, landed: false, endT: null };
+  holdCamera({ x: (r.x + r.w / 2) * TILE, y: (r.y + r.h / 2) * TILE }); // the camera stays on the room, whole, until the boss is down
 }
 
 // The boss died: the doorways open again (the walls they were come back as floor).
@@ -198,6 +201,7 @@ function unlockLair() {
   game.arena = null;
   game.mapVersion++;
   if (game.lairFx) game.lairFx.endT = game.time; // the gates rise and the palette lets go
+  releaseCamera(); // and the camera eases back to the player
   emit('doorOpen', { x: player.x, y: player.y });
 }
 
@@ -255,6 +259,7 @@ function updateTransition(dt) {
 export function resetGame({ seed = randomSeed(), arena = false, rules = FULL } = {}) {
   resetEnemySerial();
   resetBuild(); // permadeath: nothing of the previous build, XP or pending picks survives
+  resetCamera(); // and no camera hold from the last run's boss room
   Object.assign(game, {
     overtimeStarted: false, arena: null, lairFx: null, transition: null, grace: 0, state: 'playing', time: 0, timeOffset: 0, kills: 0, score: 0, hp: build.stats.maxHp, iframes: 0, fireCd: 0, spawnCd: 1,
     rules, timeLimit: rules.timeLimit, endReason: null, embers: 0,
@@ -699,7 +704,7 @@ const aiCtx = {
   game, player, flow, hurt: hurtPlayer, spawn: spawnMinion, shoot: shootBolt,
   effect: (kind, x, y, r, secs, a = 0, w = 0) => {
     game.effects.push({ kind, x, y, r, t: secs, max: secs, a, w, seed: fxSeed++, def: game.boss?.def }); // render-only; the seed only shapes the sparks
-    if (kind === 'slam' || kind === 'sweep' || kind === 'slamHit' || kind === 'sweepHit') emit('slam', { x, y }); // the sweep lands with the slam's thump
+    if (kind === 'slam' || kind === 'sweep' || kind === 'slamHit' || kind === 'sweepHit' || kind === 'crash') emit('slam', { x, y }); // the sweep lands with the slam's thump
     if (kind === 'roar') emit('bossroar', { x, y });
   },
 };

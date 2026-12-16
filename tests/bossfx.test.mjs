@@ -40,10 +40,10 @@ test('fx: the telegraphs show the attack\'s real area (same radius, arc, lane an
   assert.ok(arcs.length >= 2);
   assert.ok(arcs.some((c) => Math.abs(c.a[3] + B.sweep.arc / 2) < 1e-9 && Math.abs(c.a[4] - B.sweep.arc / 2) < 1e-9), 'the cone spans the sweep arc');
   ({ ctx, calls } = rec());
-  drawBossTell(ctx, boss({ tell: 'charge', aim: 0 }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
-  const lane = calls.find((c) => c.k === 'fillRect');
-  assert.equal(lane.a[2], B.charge.speed * B.charge.time, 'the lane is as long as the dash');
-  assert.equal(lane.a[3], 80, 'and as wide as the boss');
+  drawBossTell(ctx, boss({ tell: 'charge', aim: 0, chargeLen: 400 }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
+  const rails = calls.filter((c) => c.k === 'lineTo' && c.a[0] === 400);
+  assert.ok(rails.length >= 10, 'two tramlines, each stroked several times for the soft edge, run to the end of the path');
+  assert.ok(rails.every((c) => Math.abs(Math.abs(c.a[1]) - 40 * 0.92) < 1e-9), 'along the two edges of the boss');
   ({ ctx, calls } = rec());
   drawBossTell(ctx, boss({ tell: 'fan' }), B, 300, 200, 1, 0, { n: 7, rows: 2 });
   assert.equal(calls.filter((c) => c.k === 'lineTo').length, 14, 'one ray per bolt, in every row');

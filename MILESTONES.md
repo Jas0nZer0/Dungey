@@ -1191,6 +1191,19 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   its death turns the passage into floor, throws dust along it, puts a column of light on the stairs and reveals the chamber. The stairs arrow and the exit
   step work as before. Nothing can walk to the stairs by any other route (tested: the stairs are unreachable from the spawn while the boss lives, reachable
   once the passage opens, and the rest of the floor stays one piece). Tests: `tests/lair.test.mjs` (rewritten), `tests/boss.test.mjs`, `tests/flowfield.test.mjs`.
+- T7.7 charge, camera, reward (owner, 2026-12-16): (1) The charge no longer has a fixed length: it runs until it touches the player (they take
+  `charge.damage`) or it meets a wall or an object (it stops making headway along its line for two ticks), with `charge.maxTime` only as a failsafe;
+  a wall stuns it for `charge.stun` (1.3 s) and ends in a `crash` effect (rubble, sparks, a flash, the slam's thump); a hit on the player ends in dust.
+  The telegraph is drawn to the real end of the path (`chargeReach` in `enemies.js` walks the boss's own body along its aim in 8 px steps, up to 900 px,
+  every tick of the windup, so it follows the aim and stops at walls and props), as two blurred red tramlines along the edges of its body (stacked
+  strokes, `fx.track`), brightest at the boss and fading with distance, pulsing through the windup (faster and harder as it nears), with a faint
+  glow at the stopping point; the old lane fill, chevrons and energy band are gone. Phase 3's second charge starts from where the first stopped.
+  (2) The camera: `camera.js` has `holdCamera(point)`, `releaseCamera()` and `resetCamera()`; the lock holds it on the middle of the lair (the room is at most
+  24x14 tiles, so it is whole in the 960x540 view), the boss's death releases it and it eases back to the player over about 1.2 s; both transitions ease
+  rather than snap, and a new floor or run drops any hold. (3) Deferred by the owner: the boss reward screen should offer one of three rare upgrades;
+  to be discussed in a later milestone (today it is the ordinary pick of three). Tests: `tests/boss.test.mjs` (charge to a wall, to the player, to a
+  prop, telegraph = real end; camera holds the room and eases back), `tests/bossfx.test.mjs`, `tests/transition.test.mjs` (camera x, y only).
+  Crude bot: 0 of 40 wins with the longer charge (it only sidesteps; fights last about 30 to 60 s), so the fight is no easier than before.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
