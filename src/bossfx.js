@@ -284,6 +284,281 @@ function gatherTell(ctx, sx, sy, e, B, p, T, F) {
   ctx.restore();
 }
 
+// ---------- the Sea Hag ----------
+// Her telegraphs draw `e.plan`, the very numbers the attack then uses (src/enemies.js planTide, planWhirl).
+
+// The tide: the whole sweep of the wall of water. The danger lanes are filled and hatched with arrows running the way it will move; the gaps are
+// clear, lit, safe lanes; a surge builds at the edge it starts from. A second band's gaps (phase 2 and 3) are shown as dotted outlines.
+function tideTell(ctx, sx, sy, e, B, p, T, F) {
+  const pl = e.plan;
+  if (!pl) return;
+  const ox = sx - e.x;
+  const oy = sy - e.y;
+  const horiz = pl.axis === 'x';
+  const a0 = Math.min(pl.e0, pl.e1);
+  const a1 = Math.max(pl.e0, pl.e1);
+  const W = F.water ?? F.danger;
+  const pulse = 0.5 + 0.5 * Math.sin(T * 9);
+  const rect = (along0, along1, across0, across1) => (horiz ? [along0 + ox, across0 + oy, along1 - along0, across1 - across0] : [across0 + ox, along0 + oy, across1 - across0, along1 - along0]);
+  ctx.save();
+  // the danger lanes, between and beside the gaps of the first band
+  const gaps = [...pl.bands[0].gaps].sort((a, b) => a[0] - b[0]);
+  const lanes = [];
+  let c = pl.from;
+  for (const [g0, g1] of gaps) { if (g0 > c) lanes.push([c, g0]); c = g1; }
+  if (c < pl.to) lanes.push([c, pl.to]);
+  for (const [l0, l1] of lanes) {
+    const [x, y, w, h] = rect(a0, a1, l0, l1);
+    const g = horiz ? ctx.createLinearGradient(pl.dir > 0 ? x : x + w, 0, pl.dir > 0 ? x + w : x, 0) : ctx.createLinearGradient(0, pl.dir > 0 ? y : y + h, 0, pl.dir > 0 ? y + h : y);
+    g.addColorStop(0, rgba(W, 0.22 + 0.2 * p));
+    g.addColorStop(1, rgba(W, 0.05 + 0.08 * p));
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba(F.light, 0.18 + 0.3 * p); // arrows running the way it will go
+    ctx.lineWidth = 2;
+    const gap = 44;
+    const off = (T * 90) % gap;
+    for (let d = off; d < a1 - a0; d += gap) {
+      const al = pl.dir > 0 ? a0 + d : a1 - d;
+      for (let k = (l0 + 18); k < l1 - 10; k += 40) {
+        ctx.beginPath();
+        if (horiz) { ctx.moveTo(al - 6 * pl.dir + ox, k - 7 + oy); ctx.lineTo(al + 4 * pl.dir + ox, k + oy); ctx.lineTo(al - 6 * pl.dir + ox, k + 7 + oy); } else { ctx.moveTo(k - 7 + ox, al - 6 * pl.dir + oy); ctx.lineTo(k + ox, al + 4 * pl.dir + oy); ctx.lineTo(k + 7 + ox, al - 6 * pl.dir + oy); }
+        ctx.stroke();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = rgba(F.light, 0.35 + 0.4 * p);
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, w, h);
+  }
+  // the gaps: safe lanes
+  ctx.globalCompositeOperation = 'lighter';
+  pl.bands.forEach((band, bi) => {
+    for (const [g0, g1] of band.gaps) {
+      const [x, y, w, h] = rect(a0, a1, g0, g1);
+      if (bi === 0) {
+        const gl = horiz ? ctx.createLinearGradient(0, y, 0, y + h) : ctx.createLinearGradient(x, 0, x + w, 0);
+        gl.addColorStop(0, rgba('255,255,255', 0));
+        gl.addColorStop(0.5, rgba('255,255,255', 0.1 + 0.08 * pulse));
+        gl.addColorStop(1, rgba('255,255,255', 0));
+        ctx.fillStyle = gl;
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = rgba('255,255,255', 0.5 + 0.3 * pulse);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
+      } else {
+        ctx.setLineDash?.([8, 8]);
+        ctx.strokeStyle = rgba('255,255,255', 0.28);
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, y, w, h);
+        ctx.setLineDash?.([]);
+      }
+    }
+  });
+  // the surge gathering at the starting edge
+  const [ex, ey, ew, eh] = horiz ? [pl.e0 + ox - (pl.dir > 0 ? 0 : pl.thick), pl.from + oy, pl.thick, pl.to - pl.from] : [pl.from + ox, pl.e0 + oy - (pl.dir > 0 ? 0 : pl.thick), pl.to - pl.from, pl.thick];
+  ctx.fillStyle = rgba(F.foam ?? F.light, 0.1 + 0.3 * p);
+  ctx.fillRect(ex, ey, ew, eh);
+  ctx.restore();
+}
+
+// The whirlpools: a ring at the pull radius, a ring at the hurting core, and arms turning faster as they near opening.
+function whirlTell(ctx, sx, sy, e, B, p, T, F) {
+  const pl = e.plan;
+  if (!pl) return;
+  const ox = sx - e.x;
+  const oy = sy - e.y;
+  const W = F.water ?? F.danger;
+  ctx.save();
+  for (const s of pl.spots) {
+    const x = s.x + ox;
+    const y = s.y + oy;
+    const g = ctx.createRadialGradient(x, y, pl.core, x, y, pl.pullR);
+    g.addColorStop(0, rgba(W, 0.05 + 0.2 * p));
+    g.addColorStop(1, rgba(W, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, pl.pullR, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.setLineDash?.([10, 9]);
+    ctx.lineDashOffset = -T * 40;
+    ctx.strokeStyle = rgba(F.light, 0.3 + 0.4 * p);
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, pl.pullR, 0, TAU); ctx.stroke(); // the reach of the pull
+    ctx.setLineDash?.([]);
+    ctx.strokeStyle = rgba('255,255,255', 0.5 + 0.4 * p);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y, pl.core, 0, TAU); ctx.stroke(); // the core that hurts
+    ctx.strokeStyle = rgba(F.light, 0.35 + 0.4 * p);
+    ctx.lineWidth = 2;
+    for (let k = 0; k < 4; k++) { // arms, turning
+      ctx.beginPath();
+      for (let r = 8; r <= pl.pullR * (0.4 + 0.6 * p); r += 6) { const a = k * (TAU / 4) + r * 0.045 - T * (2 + 4 * p); if (r === 8) ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+}
+
+// The eels: a wavy line for every eel, the very curve it will swim.
+function eelTell(ctx, sx, sy, e, B, p, T, F, n) {
+  const E = B.eel;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = e.aim + E.spread * (n === 1 ? 0 : i / (n - 1) - 0.5);
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    const ph = (i % 2) * Math.PI;
+    const g = ctx.createLinearGradient(sx, sy, sx + ux * 250, sy + uy * 250);
+    g.addColorStop(0, rgba(F.light, 0.35 + 0.5 * p));
+    g.addColorStop(1, rgba(F.danger, 0));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let t = 0; t <= 1.1; t += 0.03) {
+      const off = E.amp * Math.sin(E.freq * t + ph);
+      const x = sx + ux * E.speed * t - uy * off;
+      const y = sy + uy * E.speed * t + ux * off;
+      if (t === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// The lasting dangers on the floor, drawn under the creatures: tides (a wall of water with a foaming crest, gaps left clear) and whirlpools.
+export function drawHazards(ctx, list, camX, camY, T, def) {
+  const F = fxOf(def);
+  const W = F.water ?? F.danger;
+  for (const h of list) {
+    if (h.kind === 'tide') {
+      if (h.delay > 0) continue; // not yet moving: the surge is shown by the telegraph's last frames and the first frames of the band at the edge
+      const horiz = h.axis === 'x';
+      const lo = h.dir > 0 ? h.pos - h.thick : h.pos;
+      const hi = lo + h.thick;
+      const a0 = Math.min(h.pos - h.dir * 0, h.e1) - 0;
+      const gaps = [...h.gaps].sort((a, b) => a[0] - b[0]);
+      const spans = [];
+      let c = h.from;
+      for (const [g0, g1] of gaps) { if (g0 > c) spans.push([c, g0]); c = g1; }
+      if (c < h.to) spans.push([c, h.to]);
+      ctx.save();
+      // keep it inside the room: it comes out of the wall
+      const roomLo = Math.min(h.e0 ?? h.pos, h.e1);
+      const roomHi = Math.max(h.e0 ?? h.pos, h.e1);
+      ctx.beginPath();
+      if (horiz) ctx.rect(roomLo - camX, h.from - camY, roomHi - roomLo, h.to - h.from); else ctx.rect(h.from - camX, roomLo - camY, h.to - h.from, roomHi - roomLo);
+      ctx.clip();
+      for (const [s0, s1] of spans) {
+        const x = horiz ? lo - camX : s0 - camX;
+        const y = horiz ? s0 - camY : lo - camY;
+        const w = horiz ? h.thick : s1 - s0;
+        const hh = horiz ? s1 - s0 : h.thick;
+        const g = horiz ? ctx.createLinearGradient(h.dir > 0 ? x : x + w, 0, h.dir > 0 ? x + w : x, 0) : ctx.createLinearGradient(0, h.dir > 0 ? y : y + hh, 0, h.dir > 0 ? y + hh : y);
+        g.addColorStop(0, rgba(W, 0.1));
+        g.addColorStop(0.7, rgba(W, 0.62));
+        g.addColorStop(1, rgba(F.foam ?? '235,255,250', 0.9));
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, w, hh);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = rgba(F.light, 0.5); // glints running through the water
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 6; k++) {
+          const f = (T * 0.8 + rnd(h.t * 0 + (s0 | 0) + 5, k)) % 1;
+          const al = lo + f * h.thick;
+          const ac = s0 + (s1 - s0) * rnd((s0 | 0) + 9, k + 20);
+          ctx.beginPath();
+          if (horiz) { ctx.moveTo(al - camX, ac - camY); ctx.lineTo(al - camX + 10 * h.dir, ac - camY); } else { ctx.moveTo(ac - camX, al - camY); ctx.lineTo(ac - camX, al - camY + 10 * h.dir); }
+          ctx.stroke();
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        // the foaming crest at the leading edge, with spray
+        ctx.strokeStyle = rgba(F.foam ?? '235,255,250', 0.95);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let k = 0; k <= (horiz ? s1 - s0 : s1 - s0); k += 4) {
+          const wob = Math.sin(k * 0.35 + T * 9) * 3;
+          const al = h.pos + wob * h.dir;
+          const ac = s0 + k;
+          if (k === 0) ctx.moveTo(horiz ? al - camX : ac - camX, horiz ? ac - camY : al - camY); else ctx.lineTo(horiz ? al - camX : ac - camX, horiz ? ac - camY : al - camY);
+        }
+        ctx.stroke();
+        for (let k = 0; k < Math.floor((s1 - s0) / 14); k++) {
+          const f = (T * 2.2 + rnd((s0 | 0), k)) % 1;
+          ctx.fillStyle = rgba(F.foam ?? '235,255,250', 0.8 * (1 - f));
+          const ac = s0 + (s1 - s0) * rnd((s0 | 0) + 3, k + 40);
+          const al = h.pos + h.dir * (4 + 18 * f);
+          ctx.beginPath(); ctx.arc((horiz ? al : ac) - camX, (horiz ? ac : al) - camY - f * 8, 2.4 * (1 - f) + 0.6, 0, TAU); ctx.fill();
+        }
+      }
+      ctx.restore();
+    } else if (h.kind === 'whirl') {
+      const grow = Math.min(1, h.t / 0.6);
+      const fade = Math.min(1, h.life / 0.6);
+      const R = h.pullR * (0.25 + 0.75 * easeOut(grow));
+      const x = h.x - camX;
+      const y = h.y - camY;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, 'rgba(2,14,22,0.92)');
+      g.addColorStop(Math.min(0.95, h.core / R + 0.1), rgba(W, 0.35));
+      g.addColorStop(1, rgba(W, 0.04));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+      ctx.lineCap = 'round';
+      for (let k = 0; k < 5; k++) { // the arms, spiralling in
+        ctx.strokeStyle = rgba(F.foam ?? '235,255,250', 0.55 * fade);
+        ctx.lineWidth = 3 - (k % 2);
+        ctx.beginPath();
+        for (let r = h.core * 0.6; r <= R; r += 5) {
+          const a = k * (TAU / 5) + r * 0.05 - T * 3.2;
+          const px = x + Math.cos(a) * r;
+          const py = y + Math.sin(a) * r;
+          if (r <= h.core * 0.6 + 0.01) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = rgba('255,255,255', 0.7 * fade);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(x, y, h.core, 0, TAU); ctx.stroke(); // the core
+      ctx.strokeStyle = rgba(F.light, 0.25 * fade);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+
+// She casts: water rings and droplets thrown up round her.
+function splash(ctx, fx, sx, sy, k, T, F) {
+  const u = 1 - k;
+  const seed = fx.seed ?? 5;
+  const W = F.water ?? F.danger;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 2; i++) {
+    const f = clamp01(u * 1.3 - i * 0.2);
+    if (f <= 0 || f >= 1) continue;
+    ctx.strokeStyle = rgba(i ? W : F.light, (1 - f) * 0.8);
+    ctx.lineWidth = 2 + 6 * (1 - f);
+    ctx.beginPath(); ctx.ellipse(sx, sy + fx.r * 0.45, fx.r * (0.5 + easeOut(f)), fx.r * (0.25 + 0.5 * easeOut(f)), 0, 0, TAU); ctx.stroke();
+  }
+  for (let i = 0; i < 22; i++) { // droplets
+    const a = -Math.PI / 2 + (rnd(seed, i) - 0.5) * 2.4;
+    const f = clamp01((u - rnd(seed, i + 40) * 0.15) / 0.8);
+    if (f <= 0 || f >= 1) continue;
+    const sp = 60 + 110 * rnd(seed, i + 80);
+    ctx.fillStyle = rgba(F.foam ?? F.light, (1 - f) * 0.9);
+    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * sp * f, sy + fx.r * 0.3 + Math.sin(a) * sp * f + 220 * f * f, 2.6 * (1 - f) + 0.8, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // Draws the tell of boss `e`; returns false for a tell this module does not own (the caller falls back).
 export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount) {
   const F = fxOf(B);
@@ -293,6 +568,9 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount) {
     case 'fan': fanTell(ctx, sx, sy, e, B, p, T, F, fanCount.n, fanCount.rows); return true;
     case 'charge': chargeTell(ctx, sx, sy, e, B, p, T, F); return true;
     case 'summon': summonTell(ctx, sx, sy, e, B, p, T, F); return true;
+    case 'tide': tideTell(ctx, sx, sy, e, B, p, T, F); return true;
+    case 'whirl': whirlTell(ctx, sx, sy, e, B, p, T, F); return true;
+    case 'eel': eelTell(ctx, sx, sy, e, B, p, T, F, fanCount.eels ?? 5); return true;
     case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F); return true;
     default: return false;
   }
@@ -309,6 +587,26 @@ export function drawBossBolt(ctx, b, x, y, T, def) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
+  if (b.style === 'eel') { // a sinuous body following the path the head took, tapering to the tail, with a bright eye
+    const pts = [];
+    for (let k = 0; k <= 9; k++) {
+      const tau = k * 0.03;
+      const t = b.t - tau;
+      if (t < 0) break;
+      const off = b.wob.amp * Math.sin(b.wob.freq * t + b.wob.phase);
+      pts.push([b.bx - b.vx * tau - (b.vy / sp) * off - (b.x - x), b.by - b.vy * tau + (b.vx / sp) * off - (b.y - y)]);
+    }
+    for (let k = pts.length - 1; k > 0; k--) {
+      const f = 1 - k / pts.length;
+      ctx.strokeStyle = rgba(k % 2 ? F.danger : F.light, 0.25 + 0.65 * f);
+      ctx.lineWidth = 2 + 5 * f;
+      ctx.beginPath(); ctx.moveTo(pts[k][0], pts[k][1]); ctx.lineTo(pts[k - 1][0], pts[k - 1][1]); ctx.stroke();
+    }
+    ctx.fillStyle = rgba('255,255,255', 0.95);
+    ctx.beginPath(); ctx.arc(x + ux * 2, y + uy * 2, 2.6, 0, TAU); ctx.fill();
+    ctx.restore();
+    return;
+  }
   if (b.style === 'orb') {
     const pulse = 0.8 + 0.2 * Math.sin(T * 20 + b.x * 0.05);
     const g = ctx.createRadialGradient(x, y, 0, x, y, 12 * pulse);
@@ -682,6 +980,7 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H) {
     case 'portal': portal(ctx, fx, sx, sy, k, T, F); return true;
     case 'stomp': stomp(ctx, fx, sx, sy, k, T, F); return true;
     case 'crash': crash(ctx, fx, sx, sy, k, T, F); return true;
+    case 'splash': splash(ctx, fx, sx, sy, k, T, F); return true;
     case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H); return true;
     case 'bossdeath': death(ctx, fx, sx, sy, k, T, F); return true;
     default: return false;

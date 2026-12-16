@@ -1211,6 +1211,27 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   stun, crash). Touching the player also zeroes its velocity at once. Tests (`tests/boss.test.mjs`) charge at an angle into the east wall, the north wall
   and a prop and into the player: the whole run stays on its aim line (off by under 1.5 px; the old code was off by 4.75 px and fails the test) and the
   boss does not move after it stops.
+- T7.8 Sunken Halls: the Sea Hag (built; waiting for the owner's look). `BOSSES.sunken` in `enemies.config.js` (hitbox 80, the warden's health formula, speeds
+  58/78/98, thinks 1.0/0.65/0.4, the same phase thresholds, lair colour deep violet `70,18,130`, effect colours teal). **Attacks, each with a windup of at least 0.8 s
+  and a telegraph drawn from the very plan the attack then uses (`e.plan`, worked out when the windup starts):** `tide` (a wall of water 64 px thick crossing the whole
+  lair from one of four sides at 230 px/s, with safe gaps 150/140/120 px wide: one band with one gap in phase 1, two bands (0.9 s apart) in phase 2, two bands with
+  two gaps in phase 3; it hurts once for 2 if the player is not wholly inside a gap; the telegraph fills the danger lanes with arrows in the direction of travel,
+  leaves the gaps clear, lit and outlined, shows the second band's gaps dotted and a surge building at the starting edge); `whirl` (2/3/4 whirlpools: the first opens under
+  the player, the rest round them, kept 110 px apart and inside the room; after 0.6 s each pulls the player toward its middle up to 150 px/s inside 125 px, walls still
+  stop them, and hurts for 1 in a 30 px core; open 4.4 s; the telegraph shows the pull ring, the core ring and turning arms); `eel` (3/5/7 sinuous bolts that swing
+  24 px either side of their line at 7 rad/s, neighbours opposite ways; the telegraph draws the very curve); `slam` (tentacles erupting in a 118 px ring, with a ring of
+  orbs from phase 2); `summon` (6, then 10, piranha, plus a squire wave on a clock of 20 s, 13 s, 9 s). Phase lists in the config. **New engine pieces:** `game.hazards`
+  (tides and whirlpools, updated by `updateHazards`, cleared on a new floor and on her death), a `wob` on enemy bolts (`style: 'eel'`), `ctx.hazard`, `planTide`
+  and `planWhirl` in `enemies.js`, an attack picker whose last resort no longer assumes a `fan`, `chargeReach` unchanged. **Art:** `BOSS_DESIGNS.sunken` (a coral-crowned hag
+  with a lure lantern in one hand, a bone trident in the other, violet hair and tentacles instead of legs) in her own palette ramp `hag1-5`, `hagB1-3`
+  (defined in both base token sets so no other floor's pixels move; the leg slot grew from 24x12 to 28x13 for her tentacles). **Poses:** `HAG_POSES` in `bossrig.js`
+  (trident raised then thrust for the tide, pointed for the whirlpools, the lantern held up like a lure for the eels, rearing up and slamming for the tentacles,
+  both arms up for the piranha); `BOSS_POSES` picks by boss id. **Effects:** `tideTell`, `whirlTell`, `eelTell`, the water hazards themselves (a gradient wall of water
+  with a foaming crest, spray and glints, clipped to the room so it comes out of the wall; whirlpools with spiral arms, a dark core and a ring), the eel bolt (a tapering
+  body following the path its head took, with an eye) and a casting `splash`. Sheet pins moved on purpose: rect by rect against the previous commit only `big:*`
+  changed on all seven sheets (atlas still 1024x784). Tests: `tests/hag.test.mjs` (plans, gaps, hit and no-hit, the pull, the curve, a full 120 s fight in the lair that
+  never throws and never hurts from a windup, hazards cleared on death). Crude bot (blind to gaps and whirlpools): dies after 20 to 37 s with her at 40 to 55%.
+  `needs human`: do her attacks read and feel fair, and does she look like a sea hag?
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

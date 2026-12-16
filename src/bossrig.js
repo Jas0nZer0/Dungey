@@ -43,6 +43,32 @@ export const POSES = {
     strike: key({ body: { rot: 0.2, dx: 6 }, offhand: { dx: 12, dy: 1, rot: 0.15 }, weapon: { rot: 1.6, dx: -4 } }),
   },
 };
+// The Sea Hag's keyframes: she raises the trident for the tide, points it for the whirlpools, holds her lantern up like a lure for the eels, rears up and
+// comes down for the tentacle slam, and lifts both arms for the piranha.
+export const HAG_POSES = {
+  tide: {
+    wind: key({ weapon: { rot: -2.9, dy: -8 }, offhand: { dy: -4, rot: -0.3 }, body: { dy: -2, rot: -0.05 } }),
+    strike: key({ weapon: { rot: -0.9, dx: 4 }, offhand: { dx: 2 }, body: { rot: 0.14, dx: 4, dy: 2 } }),
+  },
+  whirl: {
+    wind: key({ weapon: { rot: -1.6, dx: 3, dy: -2 }, offhand: { rot: 0.4, dx: 2 }, body: { dy: -1, rot: -0.03 } }),
+    strike: key({ weapon: { rot: -0.2, dx: 2 }, offhand: { rot: -0.2, dy: -3 }, body: { rot: 0.08, dy: 1 } }),
+  },
+  eel: {
+    wind: key({ offhand: { dx: 2, dy: -8, rot: -0.4 }, weapon: { rot: -2.4, dy: -4 }, body: { dy: -1 } }),
+    strike: key({ offhand: { dy: -4 }, weapon: { rot: -1.4, dx: 2 }, body: { dx: -3, rot: -0.05 } }),
+  },
+  slam: {
+    wind: key({ body: { dy: -5, rot: -0.05 }, offhand: { dy: -3, dx: -3 }, weapon: { rot: -2.2, dy: -6 } }),
+    strike: key({ body: { dy: 3, rot: 0.06 }, offhand: { dy: 1 }, weapon: { rot: 0.3, dy: 2 } }),
+  },
+  summon: {
+    wind: key({ weapon: { rot: -3.14, dy: -10 }, offhand: { dx: 2, dy: -9, rot: -0.3 }, body: { dy: -3 } }),
+    strike: key({ weapon: { rot: -3, dy: -4 }, offhand: { dy: -3 }, body: { dy: 2 } }),
+  },
+};
+export const BOSS_POSES = { keep: POSES, sunken: HAG_POSES };
+
 // The roar between phases: blade up, shield flung out, shaking.
 export const ROAR = key({ weapon: { rot: -3.14, dy: -10 }, offhand: { dx: -5, dy: -6, rot: -0.5 }, body: { dy: -2, rot: -0.05 } });
 
@@ -70,7 +96,7 @@ export function bossPose(e, T) {
   let parts = mix(REST, REST, 0);
   let cast = 0;
   let swing = 0;
-  const atk = (e.def?.poses ?? POSES)[e.attack]; // a boss may bring its own keyframes (def.poses, def.roar)
+  const atk = (e.def?.poses ?? BOSS_POSES[e.def?.id] ?? POSES)[e.attack]; // a boss may bring its own keyframes (def.poses, def.roar)
   if (e.state === 'wake') {
     const p = clamp01(1 - e.stateT / (e.tellMax || 1));
     parts = mix(key({ body: { dy: 8, rot: -0.1 }, weapon: { rot: 0.6 } }), REST, ease(p));

@@ -139,4 +139,34 @@ export const BOSSES = {
   },
 };
 
+// T7 Sunken Halls: the Sea Hag. Her own attacks: `eel` (sinuous bolts that wobble across their line), `whirl` (whirlpools that open round the
+// player, pull and hurt at the core), `tide` (a wall of water crossing the room with gaps to stand in), `slam` (tentacles erupting round her) and
+// `summon` (piranha). Every attack has a windup and a telegraph that shows exactly what it will cover.
+BOSSES.sunken = {
+  id: 'sunken', name: 'SEA HAG', look: 'big', size: 80, contact: 2, knock: 0,
+  fx: { danger: '40,210,190', light: '200,255,240', dust: '120,170,170', lair: '70,18,130', track: '40,200,190', water: '40,160,190', foam: '235,255,250' },
+  hpBase: 100, hpPerDirectorHp: 30,
+  speeds: [58, 78, 98], // she glides slower than the warden walks
+  thinks: [1.0, 0.65, 0.4],
+  wakeTime: 1.0, phase2At: 0.65, phase3At: 0.3, transitionTime: 1.2,
+  slam: { range: 150, windup: 0.85, radius: 118, damage: 2, recover: 0.7, ring: 10, ringSpeed: 170 },
+  // a band `thick` px across, `speed` px/s, over the whole room, with `gaps` safe gaps (`gapW` px wide) per band; `bands` of them per phase, `bandDelay` apart
+  tide: { windup: 1.2, thick: 64, speed: 230, damage: 2, recover: 0.8, bands: [1, 2, 2], gaps: [1, 1, 2], gapW: [150, 140, 120], bandDelay: 0.9 },
+  // `count` whirlpools per phase: pull radius `pullR`, a hurting core of `core` px, open for `life` s, pulling up to `pull` px/s
+  whirl: { windup: 1.0, count: [2, 3, 4], pullR: 125, core: 30, life: 4.4, pull: 150, damage: 1, recover: 0.7 },
+  eel: { windup: 0.8, count: [3, 5, 7], spread: 0.9, speed: 235, damage: 1, life: 3, r: 5, amp: 24, freq: 7, recover: 0.55 },
+  summon: { windup: 0.9, count: 6, lowCount: 10, maxMinions: 16, minion: 'swarmer', recover: 0.6 }, // piranha
+  waveEvery: [20, 13, 9],
+  looks: [
+    null,
+    { tint: '40,210,180', a: 0.22, glow: '120,255,220', flames: 1, aura: 5 },
+    { tint: '110,40,190', a: 0.34, glow: '190,120,255', flames: 2, aura: 10, cracks: true },
+  ],
+  attacks: [
+    ['eel', 'whirl', 'slam', 'tide', 'eel'],
+    ['tide', 'eel', 'whirl', 'slam', 'summon', 'eel'],
+    ['tide', 'whirl', 'eel', 'tide', 'slam', 'whirl', 'eel'],
+  ],
+};
+
 export const bossDef = (theme) => BOSSES[theme] ?? BOSSES.keep;

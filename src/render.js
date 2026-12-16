@@ -27,7 +27,7 @@ import {
 import { createArt, paletteOf } from './art/sheet.js';
 import { LAIR } from './lair.config.js';
 import { bossPose, partPoint } from './bossrig.js';
-import { drawBossTell, drawBossEffect, drawBossBolt, drawDash } from './bossfx.js';
+import { drawBossTell, drawBossEffect, drawBossBolt, drawDash, drawHazards } from './bossfx.js';
 import { bossDesignOf } from './art/data.js';
 import { BOSS_CANVAS } from './art/bosses.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
@@ -580,8 +580,8 @@ function drawTell(e) {
   const p = 1 - Math.max(0, e.stateT) / e.tellMax; // 0 at the start of the windup, 1 at the strike
   const B = e.def ?? BOSS;
   if (e.type === 'boss') {
-    const rows = e.phase >= 3 ? (B.fan.rows3 ?? 1) : e.phase === 2 ? (B.fan.rows2 ?? 1) : 1;
-    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: fanBolts(B, e.phase), rows })) return;
+    const rows = !B.fan ? 1 : e.phase >= 3 ? (B.fan.rows3 ?? 1) : e.phase === 2 ? (B.fan.rows2 ?? 1) : 1;
+    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: B.fan ? fanBolts(B, e.phase) : 0, rows, eels: B.eel ? B.eel.count[Math.min(e.phase, B.eel.count.length) - 1] : 0 })) return;
   }
   switch (e.tell) {
     case 'sweep': { // the cone the blade will cover: it fills in as the strike nears
@@ -1268,6 +1268,7 @@ function drawOvertime() {
 function drawWorld() {
   drawMap();
   drawOrbs();
+  if (game.hazards.length) drawHazards(ctx, game.hazards, camera.x, camera.y, T, game.boss?.def ?? bossDef(themeNow));
   drawEnemies();
   drawProjectiles();
   drawEnemyProjectiles();

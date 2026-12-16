@@ -72,6 +72,7 @@ export const game = {
   healAcc: 0, // fractions of HP from Siphon
   enemies: [], // { type, x, y, w, h, vx, vy, hp, maxHp, speed, flash, state, tell, ... } (see src/enemies.js)
   enemyProjectiles: [], // { x, y, vx, vy, life, damage, r } bolts fired by shooters and the boss
+  hazards: [], // the boss's lasting dangers on the floor: tides ({ kind: 'tide', ... }) and whirlpools ({ kind: 'whirl', ... })
   effects: [], // short visual events { kind, x, y, r, t, max }, for the renderer only
   boss: null, // the living boss, or null (not in its arena, or already dead)
   arena: null, // while the lair is locked for the boss fight: { rect, doors } or null
@@ -131,6 +132,7 @@ function clearCombat() {
   game.orbs.length = 0;
   game.enemies.length = 0;
   game.enemyProjectiles.length = 0;
+  game.hazards.length = 0;
   game.effects.length = 0;
   game.boss = null;
   game.bossDefeated = false;
@@ -558,6 +560,7 @@ function reapDead() {
       emit('bossdeath', { x: e.x, y: e.y });
       if (!game.exitUnlocked) unlockExit('boss');
       unlockLair();
+      game.hazards.length = 0; // the water goes with her
       game.pickQueue.push('boss'); // the boss reward: an upgrade choice
     }
   }
@@ -682,11 +685,11 @@ function hurtPlayer(dmg) {
   return true;
 }
 
-function shootBolt(x, y, angle, speed, damage, life, r, style) {
+function shootBolt(x, y, angle, speed, damage, life, r, style, wob) {
   if (game.grace > 0) return;
   emit('ebolt');
   game.enemyProjectiles.push({
-    x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, damage, r, style,
+    x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, damage, r, style, wob, t: 0, bx: x, by: y,
   });
 }
 
@@ -701,10 +704,10 @@ function spawnMinion(type, x, y) {
 
 let fxSeed = 1;
 const aiCtx = {
-  game, player, flow, hurt: hurtPlayer, spawn: spawnMinion, shoot: shootBolt,
+  game, player, flow, hurt: hurtPlayer, spawn: spawnMinion, shoot: shootBolt, hazard: (h) => { game.hazards.push(h); },
   effect: (kind, x, y, r, secs, a = 0, w = 0) => {
     game.effects.push({ kind, x, y, r, t: secs, max: secs, a, w, seed: fxSeed++, def: game.boss?.def }); // render-only; the seed only shapes the sparks
-    if (kind === 'slam' || kind === 'sweep' || kind === 'slamHit' || kind === 'sweepHit' || kind === 'crash') emit('slam', { x, y }); // the sweep lands with the slam's thump
+    if (kind === 'slam' || kind === 'sweep' || kind === 'slamHit' || kind === 'sweepHit' || kind === 'crash' || kind === 'splash') emit('slam', { x, y }); // the sweep lands with the slam's thump
     if (kind === 'roar') emit('bossroar', { x, y });
   },
 };
@@ -782,8 +785,18 @@ function updateEnemyProjectiles(dt) {
   const list = game.enemyProjectiles;
   for (let i = list.length - 1; i >= 0; i--) {
     const b = list[i];
-    b.x += b.vx * dt;
-    b.y += b.vy * dt;
+    if (b.wob) { // a wobbling bolt (an eel) runs along its line and swings from side to side across it
+      b.t += dt;
+      b.bx += b.vx * dt;
+      b.by += b.vy * dt;
+      const sp = Math.hypot(b.vx, b.vy) || 1;
+      const off = b.wob.amp * Math.sin(b.wob.freq * b.t + b.wob.phase);
+      b.x = b.bx - (b.vy / sp) * off;
+      b.y = b.by + (b.vx / sp) * off;
+    } else {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+    }
     b.life -= dt;
     let dead = b.life <= 0 || !isFloor(Math.floor(b.x / TILE), Math.floor(b.y / TILE));
     if (!dead && Math.abs(b.x - player.x) < player.w / 2 + b.r && Math.abs(b.y - player.y) < player.h / 2 + b.r) {
@@ -799,6 +812,42 @@ function updateEffects(dt) {
   for (let i = list.length - 1; i >= 0; i--) {
     list[i].t -= dt;
     if (list[i].t <= 0) list.splice(i, 1);
+  }
+}
+
+// The boss's lasting dangers. A tide is a band of water crossing the room: it hurts once if the player is in it and not wholly inside one of its
+// gaps. A whirlpool pulls the player toward its middle (up to `pull` px/s, more the closer, walls still stop them) and hurts in its core.
+function updateHazards(dt) {
+  const list = game.hazards;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const h = list[i];
+    h.t += dt;
+    if (h.kind === 'tide') {
+      if (h.delay > 0) { h.delay -= dt; continue; }
+      h.pos += h.dir * h.speed * dt;
+      if (h.dir > 0 ? h.pos - h.thick > h.e1 : h.pos + h.thick < h.e1) { list.splice(i, 1); continue; }
+      if (h.hit) continue;
+      const lo = h.dir > 0 ? h.pos - h.thick : h.pos;
+      const hi = lo + h.thick;
+      const along = h.axis === 'x' ? player.x : player.y;
+      const across = h.axis === 'x' ? player.y : player.x;
+      const half = player.w / 2;
+      if (along + half <= lo || along - half >= hi) continue;
+      if (h.gaps.some(([a, b]) => across - half >= a && across + half <= b)) continue; // standing wholly in a gap
+      if (hurtPlayer(h.damage)) h.hit = true;
+    } else if (h.kind === 'whirl') {
+      h.life -= dt;
+      if (h.life <= 0) { list.splice(i, 1); continue; }
+      if (h.t < 0.6) continue; // opening
+      const dx = h.x - player.x;
+      const dy = h.y - player.y;
+      const d = Math.hypot(dx, dy);
+      if (d < h.pullR && d > 1) {
+        const s = h.pull * (1 - d / h.pullR) * dt;
+        moveBody(player, (dx / d) * s, (dy / d) * s);
+      }
+      if (d < h.core) hurtPlayer(h.damage);
+    }
   }
 }
 
@@ -859,6 +908,7 @@ export function updateGame(dt) {
     for (let i = 0; i < dir.spawnBatch && game.enemies.length < dir.cap; i++) trySpawn(dir.cap - game.enemies.length);
   }
   updateEnemies(dt);
+  updateHazards(dt);
   updateDamage(dt);
   if (game.grace > 0) game.grace = Math.max(0, game.grace - dt); // after this tick's spawns and attacks were held
   if (game.state === 'playing') openPick();

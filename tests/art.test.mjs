@@ -504,26 +504,26 @@ test('T3: the Keep sheet is pixel-identical to T2; Crypt differs only where the 
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('keep'), 'c98ef5fb4323f45208b28428cb6fdaa1e3a062fc'); // T7.2 appended the boss's `big:*` rectangles (was bd7e1c43...); T7.3 (the rig) replaced them with 12 part rects (was c5be3054...). Checked rect by rect each time: no other rectangle changed or moved
+  assert.equal(sha('keep'), '038787887db8abd3ce8d281bc1119c1e55619649'); // T7.2 appended the boss's `big:*` rectangles (was bd7e1c43...); T7.3 (the rig) replaced them with 12 part rects (was c5be3054...); the Sea Hag step grew the leg slots to 28x13 and drew the Sunken boss (was c98ef5fb...; only big:* rectangles changed, rect by rect). Checked rect by rect each time: no other rectangle changed or moved
   // T2's 62052e92... with the player, mage, shots and reticle in the Keep look became b5db2c88... in T3; T6 gave the
   // Crypt its own five enemy designs (only chaser, shooter, swarmer, tank and summoner rectangles changed, checked rect by rect)
-  assert.equal(sha('crypt'), '60bcb2fd8cdf584fa1ddbab9dd8dff64fd0d1b84'); // T7.2: big:* appended (was 92584aea...)
+  assert.equal(sha('crypt'), '84d212179216a49626d20eb17eca20b5b29fac00'); // T7.2: big:* appended (was 92584aea...)
 });
 
 test('T4: the Sunken Halls and Fungal Caverns sheets are pixel-identical to T3 (SHA-1)', async () => {
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('sunken'), '58f46b5e6e8ec1750907c9326e87497ad736a856'); // T7.2: big:* appended (was c8db4296...). Earlier notes: T6 redraw (was 9b403d24... in T5, 2dc12804... in the first T6 pass; only enemy rects changed)
-  assert.equal(sha('caverns'), '7e7a7eee0eb63dc4282b4be5c0f999e945e7ef1c'); // T7.2: big:* appended (was 7dba76aa...). Earlier: T6: own enemy designs (was e423cb52...; only enemy rects changed)
+  assert.equal(sha('sunken'), '919df42bb0c446ef6e439ecd1075668ad1266811'); // T7.2: big:* appended (was c8db4296...). Earlier notes: T6 redraw (was 9b403d24... in T5, 2dc12804... in the first T6 pass; only enemy rects changed)
+  assert.equal(sha('caverns'), 'cf6a1007410315d6cbe44f36de896f7757b4ed46'); // T7.2: big:* appended (was 7dba76aa...). Earlier: T6: own enemy designs (was e423cb52...; only enemy rects changed)
 });
 
 test('T4: the Ember Forge and The Abyss sheets are pinned (SHA-1), so T5 can prove it leaves them alone', async () => {
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('forge'), 'fdc1ca44cdbc626808c4ef1c320f3c3c09a5e72d'); // T7.2: big:* appended (was f5c4d2fb...). Earlier: T6: own enemy designs (was c03bf18a...; only enemy rects changed)
-  assert.equal(sha('abyss'), 'b7e5714417c65d042a22416d007b0d7df86484b3'); // T7.2: big:* appended (was eb5af594...). Earlier: T6: own enemy designs (was 288245b7...; only enemy rects changed)
+  assert.equal(sha('forge'), '42012e7491bde2aa1c9be252e8ae3c5bc273f42c'); // T7.2: big:* appended (was f5c4d2fb...). Earlier: T6: own enemy designs (was c03bf18a...; only enemy rects changed)
+  assert.equal(sha('abyss'), '590de5a6945d057efc990eba6636ce0a3ceb8af6'); // T7.2: big:* appended (was eb5af594...). Earlier: T6: own enemy designs (was 288245b7...; only enemy rects changed)
 });
 
 test('T4 theme data: forge and abyss draw their own tiles, props and music; since T5 no theme borrows', () => {
@@ -676,7 +676,7 @@ test('T5: the Hell sheet is pinned (SHA-1); the six earlier pins above still hol
   const { createHash } = await import('node:crypto');
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const sha = (id) => createHash('sha1').update(Buffer.from(art.rawPixels(id).data)).digest('hex');
-  assert.equal(sha('hell'), '2d85dd1869ad0fbdf94065a9c27908571b197fa3'); // T7.2: big:* appended (was d2c8758b...). Earlier: T6: own enemy designs (was 748e5d90...; only enemy rects changed)
+  assert.equal(sha('hell'), '24c66197a667667129a5a6d7471f5ec100099455'); // T7.2: big:* appended (was d2c8758b...). Earlier: T6: own enemy designs (was 748e5d90...; only enemy rects changed)
 });
 
 // ---------- T6: enemy designs per theme ----------

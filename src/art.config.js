@@ -53,6 +53,8 @@ export const PALETTE = {
     summonerB1: '#1a3a3a', summonerB2: '#2e9a6a', summonerB3: '#9cf0b0', // the hood's shade and the green witchfire
     boss1: '#1a1834', boss2: '#333866', boss3: '#55629a', boss4: '#889ccc', boss5: '#d4e2ff',
     bossB1: '#360c28', bossB2: '#781a3a', bossB3: '#b8344a', // cape
+    hag1: '#0a1f26', hag2: '#17454c', hag3: '#2a7274', hag4: '#5ab0a4', hag5: '#b8ecd8', // the Sea Hag (T7): teal robes and sea-green skin
+    hagB1: '#2a1040', hagB2: '#5a2a82', hagB3: '#a860c8', // her hair and tentacles
     // ----- shared materials -----
     bone1: '#7e6a58', bone2: '#c4ae8c', bone3: '#f2e6c4',
     iron1: '#2a2d3e', iron2: '#555c74', iron3: '#9aa4bc',
@@ -133,6 +135,8 @@ export const PALETTE = {
     summonerB1: '#0e1a22', summonerB2: '#2aa894', summonerB3: '#b0fff0',
     boss1: '#120e16', boss2: '#2c2632', boss3: '#4e4656', boss4: '#827888', boss5: '#d0c8d4',
     bossB1: '#16060e', bossB2: '#3a0e1e', bossB3: '#66182e',
+    hag1: '#0a1f26', hag2: '#17454c', hag3: '#2a7274', hag4: '#5ab0a4', hag5: '#b8ecd8',
+    hagB1: '#2a1040', hagB2: '#5a2a82', hagB3: '#a860c8',
     bone1: '#504a48', bone2: '#9a9288', bone3: '#d8d0c0',
     iron1: '#141420', iron2: '#383a4c', iron3: '#767a90',
     gold1: '#3a2c20', gold2: '#7e6a48', gold3: '#c4b080',
@@ -201,7 +205,7 @@ export const SPRITE_SIZE = {
 // atlas slot (native pixels, x2 on the sheet; a design's part grid is padded into it), so every theme's boss shares one layout.
 // The assembled boss is 44x48 native = 88x96 px (about three times a regular mob), hitbox 80 px.
 export const BOSS_SLOTS = {
-  body: { w: 40, h: 44 }, offhand: { w: 18, h: 30 }, weapon: { w: 14, h: 30 }, legs0: { w: 24, h: 12 }, legs1: { w: 24, h: 12 }, legs2: { w: 24, h: 12 },
+  body: { w: 40, h: 44 }, offhand: { w: 18, h: 30 }, weapon: { w: 14, h: 30 }, legs0: { w: 28, h: 13 }, legs1: { w: 28, h: 13 }, legs2: { w: 28, h: 13 },
 };
 
 // A soft ground shadow under every creature (baked into the atlas, no draw cost). Set false to drop it.

@@ -290,12 +290,13 @@ function pickBossAttack(e, ctx) {
   for (let i = 0; i < list.length; i++) {
     const name = list[(e.atkIdx + i) % list.length];
     if ((name === 'slam' || name === 'sweep') && d > B[name].range) continue;
+    if (!B[name]) continue; // an attack this boss does not have
     if (name === 'summon' && e.minions >= B.summon.maxMinions) continue;
     e.atkIdx = (e.atkIdx + i + 1) % list.length;
     return name;
   }
-  // Nothing fits (for example only slam is left and the player is far): fan always works.
-  return 'fan';
+  // Nothing fits (for example only slam is left and the player is far): an attack with no range limit always works.
+  return list.find((n) => B[n] && !B[n].range && !(n === 'summon' && e.minions >= B.summon.maxMinions)) ?? (B.fan ? 'fan' : list[0]);
 }
 
 // The wave timer: the boss calls squires on a clock (a gap per phase), besides any summon in its attack list.
@@ -313,6 +314,79 @@ export function chargeReach(e) {
   let d = 0;
   while (d < CHARGE_REACH && boxClear(e.x + ux * (d + 8), e.y + uy * (d + 8), e.w)) d += 8;
   return d;
+}
+
+// ---- the Sea Hag's attacks: what each one will cover is worked out when its windup starts (`e.plan`), drawn by the telegraph and then used as is
+const TAU2 = Math.PI * 2;
+function h01(a, b) { // a stable pseudo-random number in [0, 1), so the same boss in the same place always plans the same
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const byPhase = (list, e) => list[Math.min(e.phase, list.length) - 1];
+
+// A wall of water crossing the lair from one side, with gaps to stand in.
+function planTide(e, ctx, B) {
+  const L = ctx.game.layout.lair;
+  if (!L) return;
+  const n = (e.atkN = (e.atkN ?? 0) + 1);
+  const T = B.tide;
+  const side = Math.floor(h01(n, 11) * 4);
+  const axis = side < 2 ? 'x' : 'y';
+  const dir = side % 2 === 0 ? 1 : -1;
+  const x0 = L.x * TILE;
+  const x1 = (L.x + L.w) * TILE;
+  const y0 = L.y * TILE;
+  const y1 = (L.y + L.h) * TILE;
+  const from = axis === 'x' ? y0 : x0;
+  const to = axis === 'x' ? y1 : x1;
+  const a0 = axis === 'x' ? x0 : y0;
+  const a1 = axis === 'x' ? x1 : y1;
+  const bands = [];
+  for (let b = 0; b < byPhase(T.bands, e); b++) {
+    const count = byPhase(T.gaps, e);
+    const w = byPhase(T.gapW, e);
+    const slice = (to - from) / count;
+    const gaps = [];
+    for (let i = 0; i < count; i++) {
+      const lo = from + slice * i + w / 2 + 12;
+      const hi = from + slice * (i + 1) - w / 2 - 12;
+      const c = lo + (hi - lo) * h01(n * 7 + b, 31 + i);
+      gaps.push([c - w / 2, c + w / 2]);
+    }
+    bands.push({ gaps, delay: b * T.bandDelay });
+  }
+  e.plan = { kind: 'tide', axis, dir, from, to, e0: dir > 0 ? a0 : a1, e1: dir > 0 ? a1 : a0, thick: T.thick, speed: T.speed, damage: T.damage, bands };
+}
+
+// Whirlpools: the first opens where the player stands, the others round them, kept apart and inside the room.
+function planWhirl(e, ctx, B) {
+  const L = ctx.game.layout.lair;
+  if (!L) return;
+  const n = (e.atkN = (e.atkN ?? 0) + 1);
+  const m = 70;
+  const cx = (v) => Math.max(L.x * TILE + m, Math.min((L.x + L.w) * TILE - m, v));
+  const cy = (v) => Math.max(L.y * TILE + m, Math.min((L.y + L.h) * TILE - m, v));
+  const spots = [{ x: cx(ctx.player.x), y: cy(ctx.player.y) }];
+  const count = byPhase(B.whirl.count, e);
+  for (let i = 1; i < count; i++) {
+    let pick = null;
+    for (let t = 0; t < 8 && !(pick && pick.ok); t++) {
+      const a = h01(n * 13 + i, 50 + t) * TAU2;
+      const r = 120 + 130 * h01(n * 17 + i, 80 + t);
+      const s = { x: cx(ctx.player.x + Math.cos(a) * r), y: cy(ctx.player.y + Math.sin(a) * r) };
+      s.ok = spots.every((o) => Math.hypot(o.x - s.x, o.y - s.y) >= 110);
+      if (!pick || s.ok) pick = s;
+    }
+    spots.push({ x: pick.x, y: pick.y });
+  }
+  e.plan = { kind: 'whirl', spots, pullR: B.whirl.pullR, core: B.whirl.core };
+}
+
+function planAttack(e, ctx, B) {
+  e.plan = null;
+  if (e.attack === 'tide') planTide(e, ctx, B);
+  else if (e.attack === 'whirl') planWhirl(e, ctx, B);
 }
 
 // Bolts in one volley (a row of the wall).
@@ -365,6 +439,37 @@ function resolveBossAttack(e, ctx) {
       e.strikeT = 0;
       e.stateT = B.fan.recover;
       break;
+    case 'tide': {
+      const pl = e.plan;
+      if (pl) for (const band of pl.bands) ctx.hazard({ kind: 'tide', axis: pl.axis, dir: pl.dir, from: pl.from, to: pl.to, e0: pl.e0, e1: pl.e1, pos: pl.e0, thick: pl.thick, speed: pl.speed, damage: pl.damage, gaps: band.gaps, delay: band.delay, hit: false, t: 0 });
+      ctx.effect('splash', e.x, e.y, e.w * 1.4, 0.8);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = B.tide.recover;
+      break;
+    }
+    case 'whirl': {
+      const pl = e.plan;
+      if (pl) for (const s of pl.spots) ctx.hazard({ kind: 'whirl', x: s.x, y: s.y, pullR: B.whirl.pullR, core: B.whirl.core, life: B.whirl.life, pull: B.whirl.pull, damage: B.whirl.damage, t: 0 });
+      ctx.effect('splash', e.x, e.y, e.w * 1.4, 0.8);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = B.whirl.recover;
+      break;
+    }
+    case 'eel': {
+      const E = B.eel;
+      const n = byPhase(E.count, e);
+      for (let i = 0; i < n; i++) {
+        const a = e.aim + E.spread * (n === 1 ? 0 : i / (n - 1) - 0.5);
+        ctx.shoot(e.x, e.y, a, E.speed, E.damage, E.life, E.r, 'eel', { amp: E.amp, freq: E.freq, phase: (i % 2) * Math.PI });
+      }
+      ctx.effect('splash', e.x, e.y, e.w, 0.6);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = E.recover;
+      break;
+    }
     case 'charge':
       e.state = 'attack';
       e.stateT = B.charge.maxTime ?? B.charge.time; // a failsafe: the charge really ends on the player or a wall
@@ -427,6 +532,7 @@ function thinkBoss(e, ctx, dt) {
         e.attack = waveDue(e) ? 'summon' : pickBossAttack(e, ctx);
         e.strikeT = undefined;
         startWindup(e, e.attack, B[e.attack].windup, ctx);
+        planAttack(e, ctx, B);
         e.vx = 0;
         e.vy = 0;
       }
@@ -434,7 +540,7 @@ function thinkBoss(e, ctx, dt) {
     case 'windup':
       e.vx = 0;
       e.vy = 0;
-      if (e.attack !== 'slam' && e.attack !== 'summon') trackAim(e, ctx);
+      if (e.attack !== 'slam' && e.attack !== 'summon' && e.attack !== 'tide' && e.attack !== 'whirl') trackAim(e, ctx);
       if (e.attack === 'charge') e.chargeLen = chargeReach(e); // where the telegraph ends: the wall or object it would run into
       if (e.stateT <= 0) resolveBossAttack(e, ctx);
       break;
