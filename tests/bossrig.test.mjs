@@ -6,7 +6,7 @@ import { BOSSES } from '../src/enemies.config.js';
 import { bossDesignOf } from '../src/art/data.js';
 
 const base = (o) => ({ state: 'walk', stateT: 5, tellMax: 1, attack: null, strikeT: undefined, ...o });
-const flat = (pose) => Object.values(pose.parts).flatMap((p) => [p.dx, p.dy, p.rot]);
+const flat = (pose) => [...['body', 'offhand', 'weapon'].flatMap((n) => [pose.parts[n].dx, pose.parts[n].dy, pose.parts[n].rot]), pose.parts.lift ?? 0];
 const moved = (a, b) => flat(a).some((v, i) => Math.abs(v - flat(b)[i]) > 0.01);
 
 test('rig: every pose is finite, and every attack looks different from rest and from the others while it winds up', () => {

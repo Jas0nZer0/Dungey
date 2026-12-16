@@ -695,15 +695,16 @@ function drawBoss(e, sx, sy, left, white) {
   const B = e.def;
   const pose = bossPose(e, T);
   const ox = Math.round(sx - BOSS_CANVAS.w);
-  const oy = Math.round(sy + e.w / 2 + 2 - BOSS_CANVAS.h * 2);
+  const oy = Math.round(sy + e.w / 2 + 2 - BOSS_CANVAS.h * 2 - pose.lift * 2); // a floating boss is drawn raised, its shadow left on the floor
   const k = e.state === 'transition' ? 1 - Math.max(0, e.stateT) / (e.tellMax || 1) : 1;
   const to = e.phase - 1;
   const from = e.state === 'transition' ? (e.prevPhase ?? e.phase) - 1 : to;
   const lookOf = (i) => B.looks?.[i] ?? null;
   // the ground shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
-  ctx.ellipse(sx, sy + e.w / 2 - 1, 36, 9, 0, 0, Math.PI * 2);
+  const gr = Math.max(0.55, 1 - pose.lift * 0.025); // the shadow shrinks and fades as the figure rises
+  ctx.fillStyle = `rgba(0,0,0,${(0.28 * gr).toFixed(3)})`;
+  ctx.ellipse(sx, sy + e.w / 2 - 1, 36 * gr, 9 * gr, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   if (left) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }

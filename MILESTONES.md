@@ -1232,6 +1232,18 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   changed on all seven sheets (atlas still 1024x784). Tests: `tests/hag.test.mjs` (plans, gaps, hit and no-hit, the pull, the curve, a full 120 s fight in the lair that
   never throws and never hurts from a windup, hazards cleared on death). Crude bot (blind to gaps and whirlpools): dies after 20 to 37 s with her at 40 to 55%.
   `needs human`: do her attacks read and feel fair, and does she look like a sea hag?
+- T7.8 redesign (owner, 2026-12-16: "the sea hag looks too similar to the warden; the floor bosses should be distinct from each other and play their own roles with their
+  own attacks, styling and animations"). The first hag was a heavy front-facing humanoid with a weapon and a shield-like prop, moved by the same walk-and-swing animation, so she
+  read as the warden in a robe. New rule for every later boss: a different silhouette, a different role, a different way of moving. **The hag is now a drowned witch-octopus
+  and a caster:** a tall bulbous violet mantle over a thin green witch with glowing eyes and needle teeth, long eel-hair, a wide mass of writhing tentacles, a lure lantern hanging
+  from her left hand and a spinning orb of sea-water over her right (no weapon, no shield; palette `hag` green and violet). **She floats** (`def.hover` 4 px, bobbing on a swell,
+  her shadow left on the floor and shrinking as she rises), her tentacles never stop (`def.legFps` 7, against the warden's walk), her arms hang from the shoulders and gesture
+  (`HAG_POSES`: parted and raised for the tide, stirring in circles for the whirlpools through `HAG_OSC`, the lantern held up like a lure for the eels, rearing up and crashing down
+  for the slam, both arms up for the piranha). **She keeps her distance** (`def.keep`: backs away inside 210 px, glides closer beyond 330, closes in only when cornered) and the
+  tentacle slam (radius 150, range 190) is her answer to being rushed. **Rig additions, usable by any boss:** a pose has a `lift`, `def.hover` makes a boss float, `def.legFps`, per-boss
+  oscillations `BOSS_OSC`, per-boss roar `BOSS_ROAR`, `def.keep` for kiting (reusing the shooters' `keepRange`), and the part slots were resized for her (`BOSS_SLOTS`: body 40x46, arms 18x30,
+  tentacles 42x14). Rect by rect against the previous commit only `big:*` changed on all seven sheets (atlas 1024x788). The crude bot still reaches her (she drops to 55 to 68%
+  before it dies, as it ignores tides and whirlpools). Tests in `tests/hag.test.mjs` (floating, tentacle frames, stirring, kiting in all three bands, the slam's range and ring).
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

@@ -146,10 +146,14 @@ BOSSES.sunken = {
   id: 'sunken', name: 'SEA HAG', look: 'big', size: 80, contact: 2, knock: 0,
   fx: { danger: '40,210,190', light: '200,255,240', dust: '120,170,170', lair: '70,18,130', track: '40,200,190', water: '40,160,190', foam: '235,255,250' },
   hpBase: 100, hpPerDirectorHp: 30,
-  speeds: [58, 78, 98], // she glides slower than the warden walks
+  // A caster, not a fighter: she floats (`hover` native px off the floor, tentacles writhing at `legFps`), keeps her distance (`keep`: backs away inside
+  // keepMin, glides closer beyond keepMax, and when cornered closes in) and punishes anyone who rushes her with the tentacle slam.
+  hover: 4, legFps: 7,
+  keep: { keepMin: 210, keepMax: 330, cornerClose: true, cornerRelease: 1.4 },
+  speeds: [70, 90, 110],
   thinks: [1.0, 0.65, 0.4],
   wakeTime: 1.0, phase2At: 0.65, phase3At: 0.3, transitionTime: 1.2,
-  slam: { range: 150, windup: 0.85, radius: 118, damage: 2, recover: 0.7, ring: 10, ringSpeed: 170 },
+  slam: { range: 190, windup: 0.85, radius: 150, damage: 2, recover: 0.7, ring: 10, ringSpeed: 170 }, // tentacles burst up all round her
   // a band `thick` px across, `speed` px/s, over the whole room, with `gaps` safe gaps (`gapW` px wide) per band; `bands` of them per phase, `bandDelay` apart
   tide: { windup: 1.2, thick: 64, speed: 230, damage: 2, recover: 0.8, bands: [1, 2, 2], gaps: [1, 1, 2], gapW: [150, 140, 120], bandDelay: 0.9 },
   // `count` whirlpools per phase: pull radius `pullR`, a hurting core of `core` px, open for `life` s, pulling up to `pull` px/s

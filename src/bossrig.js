@@ -11,7 +11,7 @@ export const SETTLE = 0.45;
 
 const Z = { dx: 0, dy: 0, rot: 0 };
 const key = (o = {}) => ({
-  body: { ...Z, ...o.body }, offhand: { ...Z, ...o.offhand }, weapon: { ...Z, ...o.weapon },
+  body: { ...Z, ...o.body }, offhand: { ...Z, ...o.offhand }, weapon: { ...Z, ...o.weapon }, lift: o.lift ?? 0, // lift: the whole figure raised off the ground, in native pixels (a floating boss)
 });
 export const REST = key();
 
@@ -43,31 +43,37 @@ export const POSES = {
     strike: key({ body: { rot: 0.2, dx: 6 }, offhand: { dx: 12, dy: 1, rot: 0.15 }, weapon: { rot: 1.6, dx: -4 } }),
   },
 };
-// The Sea Hag's keyframes: she raises the trident for the tide, points it for the whirlpools, holds her lantern up like a lure for the eels, rears up and
-// comes down for the tentacle slam, and lifts both arms for the piranha.
+// ---- the Sea Hag: not a fighter but a conductor. She floats, her tentacles never rest, and her long arms do the work: raised and parted for the tide,
+// stirring for the whirlpools, a lantern held up like a lure for the eels. `offhand` is her left arm (lantern), `weapon` her right (the water orb); both hang from the
+// shoulders, and a positive turn raises the left arm and a negative one the right. `lift` raises the whole figure.
 export const HAG_POSES = {
   tide: {
-    wind: key({ weapon: { rot: -2.9, dy: -8 }, offhand: { dy: -4, rot: -0.3 }, body: { dy: -2, rot: -0.05 } }),
-    strike: key({ weapon: { rot: -0.9, dx: 4 }, offhand: { dx: 2 }, body: { rot: 0.14, dx: 4, dy: 2 } }),
+    wind: key({ offhand: { rot: 2.2 }, weapon: { rot: -2.2 }, lift: 8, body: { rot: -0.03 } }),
+    strike: key({ offhand: { rot: 0.35, dy: 1 }, weapon: { rot: -0.35, dy: 1 }, lift: 1, body: { dy: 2, rot: 0.05 } }),
   },
   whirl: {
-    wind: key({ weapon: { rot: -1.6, dx: 3, dy: -2 }, offhand: { rot: 0.4, dx: 2 }, body: { dy: -1, rot: -0.03 } }),
-    strike: key({ weapon: { rot: -0.2, dx: 2 }, offhand: { rot: -0.2, dy: -3 }, body: { rot: 0.08, dy: 1 } }),
+    wind: key({ offhand: { rot: 1.35 }, weapon: { rot: -1.35 }, lift: 6, body: { rot: 0.02 } }),
+    strike: key({ offhand: { rot: 0.2, dy: 1 }, weapon: { rot: -0.2, dy: 1 }, lift: 2 }),
   },
   eel: {
-    wind: key({ offhand: { dx: 2, dy: -8, rot: -0.4 }, weapon: { rot: -2.4, dy: -4 }, body: { dy: -1 } }),
-    strike: key({ offhand: { dy: -4 }, weapon: { rot: -1.4, dx: 2 }, body: { dx: -3, rot: -0.05 } }),
+    wind: key({ offhand: { rot: 2.7 }, weapon: { rot: -0.7 }, lift: 7, body: { rot: -0.08 } }),
+    strike: key({ offhand: { rot: 1.1 }, weapon: { rot: -1.9 }, lift: 4, body: { dx: -3, rot: 0.04 } }),
   },
   slam: {
-    wind: key({ body: { dy: -5, rot: -0.05 }, offhand: { dy: -3, dx: -3 }, weapon: { rot: -2.2, dy: -6 } }),
-    strike: key({ body: { dy: 3, rot: 0.06 }, offhand: { dy: 1 }, weapon: { rot: 0.3, dy: 2 } }),
+    wind: key({ offhand: { rot: 1.7 }, weapon: { rot: -1.7 }, lift: 13, body: { rot: -0.04 } }),
+    strike: key({ offhand: { rot: 0.25 }, weapon: { rot: -0.25 }, lift: -2, body: { dy: 3 } }),
   },
   summon: {
-    wind: key({ weapon: { rot: -3.14, dy: -10 }, offhand: { dx: 2, dy: -9, rot: -0.3 }, body: { dy: -3 } }),
-    strike: key({ weapon: { rot: -3, dy: -4 }, offhand: { dy: -3 }, body: { dy: 2 } }),
+    wind: key({ offhand: { rot: 2.8 }, weapon: { rot: -2.8 }, lift: 12, body: { dy: -1 } }),
+    strike: key({ offhand: { rot: 0.7 }, weapon: { rot: -0.7 }, lift: 3, body: { dy: 1 } }),
   },
 };
+// Things she does with her arms while an attack winds up (a stirring for the whirlpools): [amplitude (rad), frequency (rad/s), phase]
+export const HAG_OSC = { whirl: { offhand: [0.55, 9, 0], weapon: [0.55, 9, Math.PI] }, eel: { offhand: [0.1, 12, 0] }, tide: { offhand: [0.12, 8, 0], weapon: [0.12, 8, 1] } };
+export const HAG_ROAR = key({ offhand: { rot: 2.1 }, weapon: { rot: -2.1 }, lift: 12, body: { dy: -1 } });
 export const BOSS_POSES = { keep: POSES, sunken: HAG_POSES };
+export const BOSS_OSC = { sunken: HAG_OSC };
+export const BOSS_ROAR = { sunken: HAG_ROAR };
 
 // The roar between phases: blade up, shield flung out, shaking.
 export const ROAR = key({ weapon: { rot: -3.14, dy: -10 }, offhand: { dx: -5, dy: -6, rot: -0.5 }, body: { dy: -2, rot: -0.05 } });
@@ -77,8 +83,8 @@ const ease = (x) => x * x * (3 - 2 * x);
 const easeOut = (x) => 1 - (1 - x) * (1 - x);
 
 function mix(a, b, t) {
-  const out = {};
-  for (const part of Object.keys(REST)) {
+  const out = { lift: (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * t };
+  for (const part of ['body', 'offhand', 'weapon']) {
     out[part] = {
       dx: a[part].dx + (b[part].dx - a[part].dx) * t,
       dy: a[part].dy + (b[part].dy - a[part].dy) * t,
@@ -91,27 +97,32 @@ function mix(a, b, t) {
 // The pose of boss `e` at clock `T` (seconds). Returns { parts: { body, offhand, weapon }, leg: 0 | 1 | 2, cast: 0..1, swing: 0..1 }.
 // `cast` is how hard it is gathering power (the renderer glows with it), `swing` how far through a strike it is.
 export function bossPose(e, T) {
+  const id = e.def?.id;
+  const hover = e.def?.hover ?? 0; // a floating boss: how high it rides above the floor in its idle
+  const rest = hover ? key({ lift: hover }) : REST;
   const walkFrame = Math.floor(T * 5) % 4;
-  const leg = [0, 1, 2, 1][walkFrame];
-  let parts = mix(REST, REST, 0);
+  const leg = [0, 1, 2, 1][Math.floor(T * (e.def?.legFps ?? 5)) % 4];
+  let parts = mix(rest, rest, 0);
   let cast = 0;
   let swing = 0;
-  const atk = (e.def?.poses ?? BOSS_POSES[e.def?.id] ?? POSES)[e.attack]; // a boss may bring its own keyframes (def.poses, def.roar)
+  const atk = (e.def?.poses ?? BOSS_POSES[id] ?? POSES)[e.attack]; // a boss may bring its own keyframes (def.poses, def.roar)
+  const osc = e.def?.osc ?? BOSS_OSC[id];
   if (e.state === 'wake') {
     const p = clamp01(1 - e.stateT / (e.tellMax || 1));
-    parts = mix(key({ body: { dy: 8, rot: -0.1 }, weapon: { rot: 0.6 } }), REST, ease(p));
+    parts = mix(key({ body: { dy: 8, rot: -0.1 }, weapon: { rot: 0.6 }, lift: hover ? -2 : 0 }), rest, ease(p));
   } else if (e.state === 'transition') {
     const p = clamp01(1 - e.stateT / (e.tellMax || 1));
     const rise = ease(clamp01(p * 4)) * (1 - ease(clamp01((p - 0.8) * 5)));
-    const roar = e.def?.roar ?? ROAR;
-    parts = mix(REST, roar, rise);
+    const roar = e.def?.roar ?? BOSS_ROAR[id] ?? ROAR;
+    parts = mix(rest, roar, rise);
     parts.body.dx += Math.sin(T * 55) * 1.1 * rise;
     parts.body.dy += Math.sin(T * 47) * 0.8 * rise;
     cast = rise;
   } else if (e.state === 'windup' && atk) {
     const p = clamp01(1 - e.stateT / (e.tellMax || 1));
-    parts = mix(REST, atk.wind, ease(p));
+    parts = mix(rest, atk.wind, ease(p));
     parts.weapon.rot += Math.sin(T * 38) * 0.03 * p; // it trembles as it gathers
+    for (const [part, [amp, freq, ph]] of Object.entries(osc?.[e.attack] ?? {})) parts[part].rot += amp * Math.sin(freq * T + ph) * clamp01(p * 2.5); // e.g. the hag stirring the water
     cast = p;
   } else if (e.state === 'attack' && atk) { // the charge itself: held at the strike pose
     parts = mix(atk.strike, atk.strike, 0);
@@ -119,14 +130,21 @@ export function bossPose(e, T) {
   } else if (e.strikeT !== undefined && atk && e.strikeT < STRIKE + SETTLE) {
     const s = clamp01(e.strikeT / STRIKE);
     const back = ease(clamp01((e.strikeT - STRIKE) / SETTLE));
-    parts = mix(mix(atk.wind, atk.strike, easeOut(s)), REST, back);
+    parts = mix(mix(atk.wind, atk.strike, easeOut(s)), rest, back);
     swing = s * (1 - back);
+  } else if (hover) {
+    // floating: the figure rides up and down on its own slow swell, the arms drift, and nothing is planted on the ground
+    parts.lift = hover + 1.6 * Math.sin(T * 2.1);
+    parts.body.dy = 0;
+    parts.body.rot = 0.02 * Math.sin(T * 1.3);
+    parts.offhand.rot = 0.14 * Math.sin(T * 1.9);
+    parts.weapon.rot = -0.14 * Math.sin(T * 1.9 + 1.2);
   } else {
     // walking: the body bobs a pixel with the stride and the blade sways
     parts.body.dy = walkFrame % 2 ? 0 : 1;
     parts.weapon.rot = Math.sin(T * 3) * 0.05;
   }
-  return { parts, leg, cast, swing };
+  return { parts, leg, cast, swing, lift: parts.lift };
 }
 
 // Where a point of a part's canvas (native pixels) ends up after the pose: the part's own turn about its pivot, then the body's lean.

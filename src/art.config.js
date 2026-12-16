@@ -205,7 +205,7 @@ export const SPRITE_SIZE = {
 // atlas slot (native pixels, x2 on the sheet; a design's part grid is padded into it), so every theme's boss shares one layout.
 // The assembled boss is 44x48 native = 88x96 px (about three times a regular mob), hitbox 80 px.
 export const BOSS_SLOTS = {
-  body: { w: 40, h: 44 }, offhand: { w: 18, h: 30 }, weapon: { w: 14, h: 30 }, legs0: { w: 28, h: 13 }, legs1: { w: 28, h: 13 }, legs2: { w: 28, h: 13 },
+  body: { w: 40, h: 46 }, offhand: { w: 18, h: 30 }, weapon: { w: 18, h: 30 }, legs0: { w: 42, h: 14 }, legs1: { w: 42, h: 14 }, legs2: { w: 42, h: 14 },
 };
 
 // A soft ground shadow under every creature (baked into the atlas, no draw cost). Set false to drop it.

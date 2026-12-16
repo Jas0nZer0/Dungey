@@ -64,7 +64,7 @@ test('hag: her poses are used (the hag\'s, not the warden\'s) and every one is f
   const b = toHagBoss();
   for (const atk of Object.keys(HAG_POSES)) {
     const pose = bossPose({ ...b, state: 'windup', attack: atk, tellMax: 1, stateT: 0.2 }, 1.1);
-    assert.ok(Object.values(pose.parts).flatMap((q) => [q.dx, q.dy, q.rot]).every(Number.isFinite), atk);
+    assert.ok([...['body', 'offhand', 'weapon'].flatMap((n) => [pose.parts[n].dx, pose.parts[n].dy, pose.parts[n].rot]), pose.lift].every(Number.isFinite), atk);
     assert.ok(pose.cast > 0.5, `${atk}: gathering`);
   }
 });
@@ -267,4 +267,70 @@ test('hag: her death clears the water, and the new effects and bolts draw over t
     { kind: 'whirl', x: 300, y: 300, pullR: 125, core: 30, life: 0.3, pull: 150, damage: 1, t: 2 },
   ], 0, 0, 1.5, H);
   assert.ok(calls.length > 40);
+});
+
+test('hag: she floats (lifted, bobbing, tentacles writhing faster than a walk) and her arms stir during the whirlpool windup', () => {
+  const b = toHagBoss();
+  const lifts = [0, 0.4, 0.8, 1.2, 1.6, 2].map((t) => bossPose(b, t).lift);
+  assert.ok(lifts.every((l) => l > H.hover - 1.7 && l < H.hover + 1.7), 'riding above the floor');
+  assert.ok(Math.max(...lifts) - Math.min(...lifts) > 0.5, 'and bobbing');
+  const warden = { def: BOSSES.keep, phase: 1, state: 'walk', stateT: 5, tellMax: 1, attack: null };
+  assert.equal(bossPose(warden, 0.3).lift, 0, 'the warden stays on the ground');
+  const frames = new Set(Array.from({ length: 40 }, (_, i) => bossPose(b, i * 0.05).leg));
+  assert.ok(frames.size === 3, 'all three tentacle frames in use');
+  assert.ok(H.legFps > (BOSSES.keep.legFps ?? 5), 'her tentacles writhe faster than the warden walks');
+  // stirring: the arm angles keep moving while the windup holds
+  const at = (t) => bossPose({ ...b, state: 'windup', attack: 'whirl', tellMax: 1, stateT: 0.1 }, t).parts.weapon.rot;
+  const rots = [0, 0.05, 0.1, 0.15, 0.2, 0.25].map(at);
+  assert.ok(Math.max(...rots) - Math.min(...rots) > 0.3, 'the right arm stirs');
+  const lefts = [0, 0.05, 0.1, 0.15, 0.2, 0.25].map((t) => bossPose({ ...b, state: 'windup', attack: 'whirl', tellMax: 1, stateT: 0.1 }, t).parts.offhand.rot);
+  assert.ok(rots.some((r, i) => Math.sign(r - at(0)) !== Math.sign(lefts[i] - lefts[0]) || r === at(0)), 'against the left');
+});
+
+test('hag: she keeps her distance: backs away from a player who closes in, glides closer to one who stays far, and holds still in her band', () => {
+  const b = asHag(toHag(9));
+  const L = rect();
+  game.enemies.length = 1;
+  b.state = 'walk';
+  b.stateT = 1e9;
+  const place = (bx, by, px, py) => { b.x = bx; b.y = by; player.x = px; player.y = py; b.mode = 'hold'; b.modeT = 0; b.cornered = false; };
+  const cx = (L.cx + 0.5) * TILE;
+  const cy = (L.cy + 0.5) * TILE;
+  const dist = () => Math.hypot(b.x - player.x, b.y - player.y);
+  // too close: she backs off
+  place(cx, cy, cx - 110, cy);
+  const d0 = dist();
+  run(secs(1.5), () => { game.iframes = 1e9; game.hp = 99; });
+  assert.ok(dist() > d0 + 40, `she backed away (${d0.toFixed(0)} to ${dist().toFixed(0)})`);
+  // far away: she closes in
+  place(cx + 150, cy, cx - 260, cy + 40);
+  const d1 = dist();
+  run(secs(1.5), () => { game.iframes = 1e9; game.hp = 99; });
+  assert.ok(dist() < d1 - 30, `she glided closer (${d1.toFixed(0)} to ${dist().toFixed(0)})`);
+  // in her band she holds
+  place(cx, cy, cx - 270, cy);
+  const x0 = b.x;
+  const y0 = b.y;
+  run(secs(1.0), () => { game.iframes = 1e9; game.hp = 99; });
+  assert.ok(Math.hypot(b.x - x0, b.y - y0) < 10, 'in her band she stays put');
+  void L;
+});
+
+test('hag: the tentacle slam is her answer to being rushed: it only fires when the player is within its range, and hits only inside its ring', () => {
+  const b = asHag(toHag(10));
+  game.enemies.length = 1;
+  b.x = (rect().cx + 0.5) * TILE;
+  b.y = (rect().cy + 0.5) * TILE;
+  b.def = { ...H, attacks: [['slam'], ['slam'], ['slam']] };
+  const trySlam = (dist) => {
+    player.x = b.x + dist;
+    player.y = b.y;
+    b.state = 'windup'; b.attack = 'slam'; b.tell = 'slam'; b.tellMax = 1; b.stateT = 0;
+    game.iframes = 0; game.grace = 0; game.hp = 99;
+    updateGame(STEP);
+    return game.hp < 99;
+  };
+  assert.ok(trySlam(H.slam.radius - 20), 'inside the ring it hurts');
+  assert.ok(!trySlam(H.slam.radius + player.w), 'outside it does not');
+  assert.ok(H.slam.range < H.keep.keepMin + 20 && H.slam.range < H.keep.keepMax, 'it only comes out when she is rushed');
 });

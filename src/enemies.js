@@ -47,6 +47,7 @@ export function makeBoss(x, y, base, def = BOSS) {
     contact: def.contact, knock: def.knock, def,
     state: 'wake', stateT: def.wakeTime, cd: 0, tell: 'wake', tellMax: def.wakeTime, aim: 0, attack: null, atkIdx: 0,
     wpT: n % FLOW.repath, wpx: x, wpy: y, phase: 1, owner: null, minions: 0, invuln: false, stuckT: 0, unstick: 0,
+    mode: 'hold', modeT: 0, cornered: false, // for a boss that keeps its distance (def.keep)
   };
 }
 
@@ -527,7 +528,8 @@ function thinkBoss(e, ctx, dt) {
       if (e.stateT <= 0) { e.invuln = false; e.state = 'walk'; e.stateT = bossThink(e); endTell(e); }
       break;
     case 'walk':
-      chase(e, ctx, bossSpeed(e), dt);
+      if (B.keep) { e.speed = bossSpeed(e); keepRange(e, ctx, B.keep, dt); } else chase(e, ctx, bossSpeed(e), dt); // a caster holds her distance
+      
       if (e.stateT <= 0) {
         e.attack = waveDue(e) ? 'summon' : pickBossAttack(e, ctx);
         e.strikeT = undefined;
