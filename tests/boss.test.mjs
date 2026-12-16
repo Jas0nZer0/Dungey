@@ -42,10 +42,16 @@ test('T7: every theme has a boss definition (the Keep warden until its own exist
       x0 = Math.min(x0, p.ox); y0 = Math.min(y0, p.oy);
       x1 = Math.max(x1, p.ox + Math.max(...p.rows.map((r) => r.length))); y1 = Math.max(y1, p.oy + p.rows.length);
     }
-    assert.ok(x1 <= BOSS_CANVAS.w && y1 <= BOSS_CANVAS.h, `${id}: inside the 44x48 canvas`);
-    assert.ok((x1 - x0) * 2 <= def.size + 8, `${id}: at most hitbox + 8 wide (${(x1 - x0) * 2} px)`);
+    const cv = design.canvas ?? BOSS_CANVAS;
+    assert.ok(x1 <= cv.w && y1 <= cv.h, `${id}: inside its canvas (${cv.w}x${cv.h})`);
     const tall = (y1 - y0) * 2;
-    assert.ok(tall >= 84 && tall <= 96, `${id}: about three times a regular mob (${tall} px tall)`);
+    assert.ok(tall >= 84, `${id}: at least about three times a regular mob (${tall} px tall)`);
+    if (!design.canvas) { // the default canvas keeps the old guideline; a boss with a canvas of its own may be as big as its design needs
+      assert.ok((x1 - x0) * 2 <= def.size + 8, `${id}: at most hitbox + 8 wide (${(x1 - x0) * 2} px)`);
+      assert.ok(tall <= 96, `${id}: at most 96 px tall`);
+    } else {
+      assert.ok((x1 - x0) * 2 <= 150 && tall <= 160, `${id}: still a sane size (${(x1 - x0) * 2}x${tall} px)`);
+    }
     for (const piv of ['body', 'offhand', 'weapon']) assert.equal(design.pivots[piv].length, 2);
     for (const attack of def.attacks.flat()) assert.ok(def[attack].windup > 0.5, `${id}: ${attack} has a tell of at least half a second`);
     assert.equal(def.looks.length, 3, `${id}: a look per phase`);

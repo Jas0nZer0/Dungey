@@ -1244,6 +1244,12 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   oscillations `BOSS_OSC`, per-boss roar `BOSS_ROAR`, `def.keep` for kiting (reusing the shooters' `keepRange`), and the part slots were resized for her (`BOSS_SLOTS`: body 40x46, arms 18x30,
   tentacles 42x14). Rect by rect against the previous commit only `big:*` changed on all seven sheets (atlas 1024x788). The crude bot still reaches her (she drops to 55 to 68%
   before it dies, as it ignores tides and whirlpools). Tests in `tests/hag.test.mjs` (floating, tentacle frames, stirring, kiting in all three bands, the slam's range and ring).
+- T7.8 follow-up (owner, 2026-12-16: pixels missing from the top of the hag, tentacles wanted at the bottom, and the boss size limit "was more of a guideline"): the mantle's tip
+  was drawn above the top of the 44x48 canvas and clipped. A design may now have a canvas of its own (`design.canvas`, the hag's is 56x68 native = 112x136 px) and its own
+  shadow width (`design.shadow`); the renderer reads both; the part slots in `BOSS_SLOTS` grew to fit (body 44x52, arms 20x32, tentacles 56x26; atlas 1024x804, 3.2 MB, under the 4 MB cap).
+  The size guideline (hitbox + 8 wide, 84 to 96 tall) now only binds a boss on the default canvas; a boss with its own canvas must fit it, be at least 84 px tall and stay under 150x160.
+  The hag's mantle is drawn whole, and she has a skirt of seven long tentacles with suckers (15 to 18 px long, splaying outward, each curling a different way in each of three frames).
+  Her hitbox stays 80 px. Rect by rect against the previous commit only `big:*` changed on all seven sheets.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it
