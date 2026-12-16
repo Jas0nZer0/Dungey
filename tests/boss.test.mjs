@@ -38,7 +38,7 @@ test('T7: every theme has a boss definition (the Keep warden until its own exist
     let x0 = 99; let y0 = 99; let x1 = 0; let y1 = 0;
     for (const [name, slot] of Object.entries(BOSS_SLOTS)) {
       const p = design.parts[name];
-      if (!p) { assert.ok(/^hand/.test(name) || design.tentacles || design.legless, `${id}: only a boss with procedural tentacles or no legs may leave a part out (the grave hands are the lich's)`); continue; }
+      if (!p) { assert.ok(/^(hand|rune)/.test(name) || design.tentacles || design.legless, `${id}: only a boss with procedural tentacles or no legs may leave a part out (the grave hands are the lich's)`); continue; }
       assert.ok(p.rows.length <= slot.h && p.rows.every((r) => r.length <= slot.w), `${id}: ${name} fits its atlas slot`);
       x0 = Math.min(x0, p.ox); y0 = Math.min(y0, p.oy);
       x1 = Math.max(x1, p.ox + Math.max(...p.rows.map((r) => r.length))); y1 = Math.max(y1, p.oy + p.rows.length);
@@ -57,7 +57,7 @@ test('T7: every theme has a boss definition (the Keep warden until its own exist
     for (const attack of def.attacks.flat()) assert.ok(def[attack].windup > 0.5, `${id}: ${attack} has a tell of at least half a second`);
     assert.equal(def.looks.length, 3, `${id}: a look per phase`);
   }
-  assert.deepEqual(Object.keys(BOSS_DESIGNS.keep.parts).sort(), Object.keys(BOSS_SLOTS).filter((k) => !/^hand/.test(k)).sort());
+  assert.deepEqual(Object.keys(BOSS_DESIGNS.keep.parts).sort(), Object.keys(BOSS_SLOTS).filter((k) => !/^(hand|rune)/.test(k)).sort());
 });
 
 test('T7: in the arena the boss has its definition (80 px body), wakes, and never leaves the lair', () => {
@@ -137,7 +137,7 @@ test('T7: every theme sheet carries the same big:* keys', async () => {
   const art = Sheet.createArt({ makeCanvas: fake.offscreen });
   const lay = Sheet.layout();
   const keys = Object.keys(lay.rects).filter((k) => k.startsWith('big:'));
-  assert.equal(keys.length, 17, '6 parts with a flash silhouette each, and the lich\'s 5 grave-hand frames (no flash)');
+  assert.equal(keys.length, 21, '6 parts with a flash silhouette each, and the lich\'s 5 grave-hand and 4 rune frames (no flash)');
   for (const id of THEMES) assert.ok(art.rawPixels(id).data.length > 0);
 });
 

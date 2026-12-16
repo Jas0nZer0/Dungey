@@ -149,8 +149,10 @@ test('lich tells and effects draw for every attack, the soul wisp, the grave han
     b.def = L; b.attack = a; b.tell = a; b.aim = 0.3;
     b.plan = a === 'hands' ? { kind: 'hands', spots: [{ x: b.x + 100, y: b.y }, { x: b.x - 80, y: b.y + 60 }], radius: L.hands.radius, stagger: 0.16 } : a === 'blink' ? { kind: 'blink', x: b.x + 150, y: b.y + 40 } : null;
     const { ctx, calls } = fake();
-    assert.ok(drawBossTell(ctx, b, L, 100, 100, 0.7, 2, { n: 3, rows: 1 }), `${a} has a tell`);
-    assert.ok(calls.length > 5, `${a} tell draws something`);
+    const spr = { img: {}, rects: Object.fromEntries([0, 1, 2, 3].map((i) => [`big:rune${i}`, { x: i * 60, y: 0, w: 104, h: 104 }])) };
+    assert.ok(drawBossTell(ctx, b, L, 100, 100, 0.7, 2, { n: 3, rows: 1 }, spr), `${a} has a tell`);
+    assert.ok(calls.length > 2, `${a} tell draws something`);
+    if (a === 'hands') assert.equal(calls.filter((c) => c.k === 'drawImage').length, 2, 'one rune-circle sprite per grave');
     assert.ok(!calls.some((c) => c.k === 'strokeRect'), 'no hard outlines');
   }
   const f = fake();

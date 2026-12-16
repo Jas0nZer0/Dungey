@@ -86,7 +86,7 @@ function bossEntries(theme) {
     const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part]?.rows[y] ?? '').padEnd(slot.w, '.')); // a design may leave a part out (the hag has procedural tentacles, no legs)
     const base = { pw: slot.w * SCALE, ph: slot.h * SCALE, layers: [{ rows, legend }] };
     out.push({ key: `big:${part}`, ...base });
-    if (!/^hand/.test(part)) out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' }); // the grave hands never flash
+    if (!/^(hand|rune)/.test(part)) out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' }); // the grave hands never flash
   }
   return out;
 }

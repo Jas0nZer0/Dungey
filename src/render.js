@@ -582,7 +582,7 @@ function drawTell(e) {
   const B = e.def ?? BOSS;
   if (e.type === 'boss') {
     const rows = !B.fan ? 1 : e.phase >= 3 ? (B.fan.rows3 ?? 1) : e.phase === 2 ? (B.fan.rows2 ?? 1) : 1;
-    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: B.fan ? fanBolts(B, e.phase) : 0, rows, eels: B.eel ? B.eel.count[Math.min(e.phase, B.eel.count.length) - 1] : 0, lash: B.lash ? lashRays(e, B) : 0 })) return;
+    if (drawBossTell(ctx, e, B, sx, sy, p, T, { n: B.fan ? fanBolts(B, e.phase) : 0, rows, eels: B.eel ? B.eel.count[Math.min(e.phase, B.eel.count.length) - 1] : 0, lash: B.lash ? lashRays(e, B) : 0 }, { img: S.canvas, rects: R })) return;
   }
   switch (e.tell) {
     case 'sweep': { // the cone the blade will cover: it fills in as the strike nears

@@ -294,7 +294,7 @@ function gatherTell(ctx, sx, sy, e, B, p, T, F) {
 }
 
 // Draws the tell of boss `e`; returns false for a tell this module does not own (the caller falls back).
-export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount) {
+export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount, sprites = null) {
   const F = fxOf(B);
   switch (e.tell) {
     case 'sweep': sweepTell(ctx, sx, sy, e, B, p, T, F); return true;
@@ -307,9 +307,9 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount) {
     case 'whirl': whirlTell(ctx, sx, sy, e, B, p, T); return true;
     case 'eel': eelTell(ctx, sx, sy, e, B, p, T, fanCount.eels ?? 5); return true;
     case 'souls': soulsTell(ctx, sx, sy, e, B, p, T); return true;
-    case 'hands': handsTell(ctx, sx, sy, e, B, p, T); return true;
+    case 'hands': handsTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'nova': novaTell(ctx, sx, sy, e, B, p, T); return true;
-    case 'blink': blinkTell(ctx, sx, sy, e, B, p, T); return true;
+    case 'blink': blinkTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F); return true;
     default: return false;
   }

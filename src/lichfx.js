@@ -7,27 +7,16 @@ import {
 
 const byPhase = (list, e) => list[Math.min(e.phase, list.length) - 1];
 
-// A circle of runes on the floor: a dark pool inside, a soft green rim, a turning ring of glyph ticks and a five-pointed star. `k` is its strength (0..1).
-function runeCircle(ctx, x, y, r, k, T, F, seed = 0) {
-  const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r);
-  g.addColorStop(0, rgba(F.void ?? '8,24,16', 0.5 * k));
-  g.addColorStop(0.7, rgba(F.danger, 0.1 + 0.2 * k));
-  g.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'lighter';
-  soft(ctx, F.danger, 8, 0.3 + 0.5 * k, (c) => c.arc(x, y, r * 0.94, 0, TAU));
-  soft(ctx, F.soul ?? F.light, 5, 0.2 + 0.4 * k, (c) => c.arc(x, y, r * 0.66, 0, TAU));
-  const spin = T * 0.8 + seed;
-  for (let i = 0; i < 12; i++) { // glyph ticks between the two rings
-    const a = spin + (i / 12) * TAU;
-    const r0 = r * (0.72 + 0.05 * (i % 2));
-    soft(ctx, F.light, 4, 0.25 + 0.4 * k, (c) => { c.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); c.lineTo(x + Math.cos(a) * r * 0.88, y + Math.sin(a) * r * 0.88); });
-  }
-  soft(ctx, F.soul ?? F.light, 4, 0.15 + 0.35 * k, (c) => { // the star
-    for (let i = 0; i <= 5; i++) { const a = -spin * 0.6 + ((i * 2) % 5) * (TAU / 5) - Math.PI / 2; const px = x + Math.cos(a) * r * 0.6; const py = y + Math.sin(a) * r * 0.6; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
-  });
-  ctx.globalCompositeOperation = 'source-over';
+// A circle of runes on the floor: the pixel-art rune circle from the atlas (`big:rune0..3`, four frames with the glyphs and the star turning), drawn with strength `k`
+// (its opacity). `r` is the circle's radius in px: the sprite's ring is 46 px, so it is drawn at its own size for the grave hands and scaled for a larger circle.
+function runeCircle(ctx, x, y, r, k, T, F, seed = 0, sprites = null) {
+  const rc = sprites?.rects?.[`big:rune${Math.floor(T * 8 + seed) % 4}`];
+  if (!rc || !sprites.img) return;
+  const s = r / 46;
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * clamp01(k);
+  ctx.drawImage(sprites.img, rc.x, rc.y, rc.w, rc.h, Math.round(x - (rc.w / 2) * s), Math.round(y - (rc.h / 2) * s), Math.round(rc.w * s), Math.round(rc.h * s));
+  ctx.globalAlpha = prev;
 }
 
 // ---------- telegraphs ----------
@@ -58,14 +47,14 @@ export function soulsTell(ctx, sx, sy, e, B, p, T) {
 }
 
 // The graves: a circle of runes at every spot, filling in as the attack nears; the later ones are a little fainter (they open later).
-export function handsTell(ctx, sx, sy, e, B, p, T) {
+export function handsTell(ctx, sx, sy, e, B, p, T, sprites = null) {
   const pl = e.plan;
   if (!pl) return;
   const F = fxOf(B);
   const ox = sx - e.x;
   const oy = sy - e.y;
   ctx.save();
-  pl.spots.forEach((s, i) => runeCircle(ctx, s.x + ox, s.y + oy, pl.radius, (0.35 + 0.65 * p) * (1 - 0.04 * i), T, F, i * 1.3));
+  pl.spots.forEach((s, i) => runeCircle(ctx, s.x + ox, s.y + oy, pl.radius, (0.35 + 0.65 * p) * (1 - 0.04 * i), T, F, i * 1.3, sprites));
   ctx.restore();
 }
 
@@ -95,7 +84,7 @@ export function novaTell(ctx, sx, sy, e, B, p, T) {
 }
 
 // The blink: smoke gathering round him and a circle of runes where he will step out.
-export function blinkTell(ctx, sx, sy, e, B, p, T) {
+export function blinkTell(ctx, sx, sy, e, B, p, T, sprites = null) {
   const pl = e.plan;
   if (!pl) return;
   const F = fxOf(B);
@@ -110,7 +99,7 @@ export function blinkTell(ctx, sx, sy, e, B, p, T) {
   const dx = pl.x + ox;
   const dy = pl.y + oy;
   ctx.globalCompositeOperation = 'source-over';
-  runeCircle(ctx, dx, dy, e.w * 0.85, 0.3 + 0.7 * p, T, F, 2);
+  runeCircle(ctx, dx, dy, e.w * 0.85, 0.3 + 0.7 * p, T, F, 2, sprites);
   ctx.globalCompositeOperation = 'lighter';
   const col = ctx.createLinearGradient(0, dy - 150, 0, dy);
   col.addColorStop(0, rgba(F.light, 0));
@@ -132,16 +121,14 @@ export function handHazard(ctx, h, camX, camY, T, def, sprites) {
   const y = h.y - camY;
   ctx.save();
   if (h.delay > 0) {
-    runeCircle(ctx, x, y, h.r, 1, T, F, h.seed);
+    runeCircle(ctx, x, y, h.r, 1, T, F, h.seed, sprites);
     ctx.restore();
     return;
   }
   const total = h.erupt + h.linger;
   const fade = h.t < total - 0.3 ? 1 : clamp01((total - h.t) / 0.3);
   // the ring: the grave's reach
-  ctx.globalAlpha = (h.t < h.erupt ? 0.9 : 0.55) * fade;
-  runeCircle(ctx, x, y, h.r, h.t < h.erupt ? 1 : 0.6, T, F, h.seed);
-  ctx.globalAlpha = 1;
+  runeCircle(ctx, x, y, h.r, (h.t < h.erupt ? 0.9 : 0.55) * fade, T, F, h.seed, sprites);
   ctx.globalCompositeOperation = 'lighter';
   if (h.t < h.erupt + 0.12) { // the burst: a ring flying out
     const f = clamp01(h.t / (h.erupt + 0.12));

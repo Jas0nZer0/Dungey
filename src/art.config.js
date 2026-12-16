@@ -210,7 +210,7 @@ export const SPRITE_SIZE = {
 // The assembled boss is 44x48 native = 88x96 px (about three times a regular mob), hitbox 80 px.
 export const BOSS_SLOTS = {
   body: { w: 64, h: 100 }, offhand: { w: 20, h: 54 }, weapon: { w: 20, h: 92 }, legs0: { w: 24, h: 12 }, legs1: { w: 24, h: 12 }, legs2: { w: 24, h: 12 },
-  hand0: { w: 48, h: 60 }, hand1: { w: 48, h: 60 }, hand2: { w: 48, h: 60 }, hand3: { w: 48, h: 60 }, hand4: { w: 48, h: 60 }, // the lich's grave hand rising out of the floor (rest of the designs leave them blank)
+  hand0: { w: 48, h: 60 }, hand1: { w: 48, h: 60 }, hand2: { w: 48, h: 60 }, hand3: { w: 48, h: 60 }, hand4: { w: 48, h: 60 }, rune0: { w: 52, h: 52 }, rune1: { w: 52, h: 52 }, rune2: { w: 52, h: 52 }, rune3: { w: 52, h: 52 }, // the lich's grave hand rising out of the floor, and his turning rune circle (the rest of the designs leave them blank)
 };
 
 // A soft ground shadow under every creature (baked into the atlas, no draw cost). Set false to drop it.
