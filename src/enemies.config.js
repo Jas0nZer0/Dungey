@@ -185,4 +185,38 @@ BOSSES.sunken = {
   ],
 };
 
+// T7 Crypt: the Lich. A tall, still caster: he floats, drifts slowly and keeps his distance, and BLINKS across the room between spells. His own attacks:
+// `souls` (a fan of wisps that wobble across their line), `hands` (skeletal hands burst from the floor under circles that were marked a moment before: the first
+// under the player, the rest around), `nova` (rings of bone-bolts with gaps), `summon` (the dead rise) and `blink` (he vanishes and returns elsewhere; the telegraph
+// marks where). Every attack has a windup and a telegraph that shows exactly what it will cover.
+BOSSES.crypt = {
+  id: 'crypt', name: 'THE LICH', look: 'big', size: 64, contact: 2, knock: 0,
+  fx: { danger: '70,230,130', light: '210,255,225', dust: '120,140,130', lair: '20,110,60', track: '60,220,120', soul: '130,255,180', bone: '236,226,196', void: '8,24,16' },
+  hpBase: 150, hpPerDirectorHp: 44, // a tall target (his hurtbox is the whole figure), so he has the most health of the bosses so far
+  hover: 6, legFps: 4,
+  hurt: { w: 100, h: 184, dy: -80 }, // the whole tall figure, crown to hem
+  keep: { keepMin: 230, keepMax: 380, cornerClose: false, cornerRelease: 1.4 },
+  speeds: [30, 40, 52], thinks: [1.1, 0.7, 0.45],
+  wakeTime: 1.1, phase2At: 0.65, phase3At: 0.3, transitionTime: 1.2,
+  // `count` wisps per phase, spread over `spread` rad, weaving `amp` px across their line at `freq`
+  souls: { windup: 0.8, count: [3, 5, 7], spread: 1.0, speed: 215, damage: 1, life: 3.2, r: 5, amp: 14, freq: 5, recover: 0.55 },
+  // `count` hands per phase, each a circle `radius` px across, one `stagger` s after the last; the grave opens `erupt` s after it fires and the hand lingers `linger` s
+  hands: { windup: 1.1, count: [3, 5, 7], radius: 46, stagger: 0.16, erupt: 0.45, linger: 0.9, damage: 2, recover: 0.8 },
+  // rings of `bolts` bone-bolts with `gaps` evenly spaced gaps; later rings are slower and turned half a step
+  nova: { windup: 1.0, rings: [1, 2, 2], bolts: 16, gaps: 2, speed: 160, slower: 0.3, damage: 1, life: 3.2, r: 5, recover: 0.9 },
+  summon: { windup: 0.9, count: 5, lowCount: 8, maxMinions: 12, minion: 'chaser', recover: 0.6 }, // the dead rise
+  blink: { windup: 0.6, minDist: 220, maxDist: 440, recover: 0.4 },
+  waveEvery: [18, 12, 8],
+  looks: [
+    null,
+    { tint: '60,230,130', a: 0.2, glow: '140,255,190', flames: 1, aura: 5 },
+    { tint: '130,70,210', a: 0.32, glow: '210,150,255', flames: 2, aura: 10, cracks: true },
+  ],
+  attacks: [
+    ['souls', 'hands', 'blink', 'souls', 'summon', 'hands'],
+    ['hands', 'blink', 'souls', 'nova', 'hands', 'summon', 'blink', 'souls'],
+    ['nova', 'hands', 'blink', 'souls', 'hands', 'nova', 'summon', 'blink', 'souls', 'hands'],
+  ],
+};
+
 export const bossDef = (theme) => BOSSES[theme] ?? BOSSES.keep;

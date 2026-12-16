@@ -915,6 +915,18 @@ function updateHazards(dt) {
       game.effects.push({ kind: 'lashHit', x: h.x, y: h.y, r: h.length, t: 0.85, max: 0.85, a: h.base, w: h.width, n: h.n, seed: Math.floor(h.base * 100) + h.n, def: game.boss?.def, rise: bossRise(game.boss) });
       emit('slam', { x: h.x, y: h.y });
       list.splice(i, 1);
+    } else if (h.kind === 'hand') {
+      // a grave hand: marked by its circle until `delay` is up, then it bursts out and hurts what stands in the circle (once); it lingers `linger` s, then sinks away
+      if (h.delay > 0) { h.delay -= dt; if (h.delay > 0) continue; h.t = 0; }
+      if (!h.fired) {
+        h.fired = true;
+        emit('slam', { x: h.x, y: h.y });
+      }
+      if (h.t >= h.erupt && !h.hit) { // the hand is up: it grabs
+        h.hit = true;
+        if (Math.hypot(player.x - h.x, player.y - h.y) <= h.r + player.w / 2) hurtPlayer(h.damage);
+      }
+      if (h.t >= h.erupt + h.linger) list.splice(i, 1);
     } else if (h.kind === 'whirl') {
       h.life -= dt;
       if (h.life <= 0) { list.splice(i, 1); continue; }

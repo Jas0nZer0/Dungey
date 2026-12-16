@@ -76,9 +76,34 @@ export const HAG_POSES = {
 // Things she does with her arms while an attack winds up (a stirring for the whirlpools): [amplitude (rad), frequency (rad/s), phase]
 export const HAG_OSC = { whirl: { offhand: [0.55, 9, 0], weapon: [0.55, 9, Math.PI] }, eel: { offhand: [0.1, 12, 0] }, tide: { offhand: [0.12, 8, 0], weapon: [0.12, 8, 1] } };
 export const HAG_ROAR = key({ offhand: { rot: 2.1 }, weapon: { rot: -2.1 }, lift: 12, body: { dy: -1 } });
-export const BOSS_POSES = { keep: POSES, sunken: HAG_POSES };
-export const BOSS_OSC = { sunken: HAG_OSC };
-export const BOSS_ROAR = { sunken: HAG_ROAR };
+// The Lich: tall and still. The staff is upright in his right fist and the witchfire hand hangs at his left; a cast raises them.
+export const LICH_POSES = {
+  souls: {
+    wind: key({ offhand: { rot: 2.5 }, weapon: { rot: -0.45, dy: -4 }, lift: 9, body: { rot: -0.03 } }),
+    strike: key({ offhand: { rot: 0.9 }, weapon: { rot: 0.35, dy: 2 }, lift: 4, body: { dy: 1, rot: 0.04 } }),
+  },
+  hands: {
+    wind: key({ offhand: { rot: 1.4 }, weapon: { rot: 0, dy: -9 }, lift: 8, body: { rot: -0.02 } }),
+    strike: key({ offhand: { rot: 0.4 }, weapon: { rot: 0, dy: 7 }, lift: 3, body: { dy: 3, rot: 0.03 } }),
+  },
+  nova: {
+    wind: key({ offhand: { rot: 2.7 }, weapon: { rot: -1.05 }, lift: 16, body: { rot: 0 } }),
+    strike: key({ offhand: { rot: 0.15, dy: 1 }, weapon: { rot: 0.1, dy: 1 }, lift: 3, body: { dy: 2 } }),
+  },
+  summon: {
+    wind: key({ offhand: { rot: 3.0 }, weapon: { rot: 0, dy: -11 }, lift: 12, body: { rot: -0.04 } }),
+    strike: key({ offhand: { rot: 0.5 }, weapon: { rot: 0, dy: 6 }, lift: 3, body: { dy: 3 } }),
+  },
+  blink: {
+    wind: key({ offhand: { rot: 1.0 }, weapon: { rot: -0.3 }, lift: 4, body: { rot: -0.06 } }),
+    strike: key({ offhand: { rot: 0.3 }, weapon: { rot: 0.1 }, lift: 6, body: { rot: 0.02 } }),
+  },
+};
+export const LICH_OSC = { summon: { offhand: [0.12, 10, 0] }, nova: { offhand: [0.1, 8, 0], weapon: [0.1, 8, Math.PI] } };
+export const LICH_ROAR = key({ offhand: { rot: 2.8 }, weapon: { rot: -1.2, dy: -6 }, lift: 16, body: { dy: -1 } });
+export const BOSS_POSES = { keep: POSES, sunken: HAG_POSES, crypt: LICH_POSES };
+export const BOSS_OSC = { sunken: HAG_OSC, crypt: LICH_OSC };
+export const BOSS_ROAR = { sunken: HAG_ROAR, crypt: LICH_ROAR };
 
 // The roar between phases: blade up, shield flung out, shaking.
 export const ROAR = key({ weapon: { rot: -3.14, dy: -10 }, offhand: { dx: -5, dy: -6, rot: -0.5 }, body: { dy: -2, rot: -0.05 } });

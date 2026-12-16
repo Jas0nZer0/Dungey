@@ -4,6 +4,7 @@
 import {
   TAU, rgba, clamp01, easeOut, rnd, soft, fxOf,
 } from './fxkit.js';
+import { handHazard } from './lichfx.js';
 
 // ---------- telegraphs ----------
 
@@ -226,6 +227,8 @@ export function drawHazards(ctx, list, camX, camY, T, def) {
       ctx.restore();
     } else if (h.kind === 'whirl') {
       whirlpool(ctx, h, camX, camY, T, F, W, foam);
+    } else if (h.kind === 'hand') {
+      handHazard(ctx, h, camX, camY, T, def); // the lich's grave hands
     }
   }
 }

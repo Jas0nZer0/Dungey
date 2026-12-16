@@ -10,6 +10,9 @@
 import {
   tideTell, lashTell, whirlTell, eelTell, splash, lashHit, sever, drawEelBolt,
 } from './hagfx.js';
+import {
+  soulsTell, handsTell, novaTell, blinkTell, drawSoulBolt, soulBurst, blinkOut, blinkIn,
+} from './lichfx.js';
 
 export { drawHazards } from './hagfx.js';
 
@@ -303,6 +306,10 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount) {
     case 'lash': lashTell(ctx, sx, sy, e, B, p, T, fanCount.lash ?? B.lash.rays[Math.min(e.phase, B.lash.rays.length) - 1]); return true;
     case 'whirl': whirlTell(ctx, sx, sy, e, B, p, T); return true;
     case 'eel': eelTell(ctx, sx, sy, e, B, p, T, fanCount.eels ?? 5); return true;
+    case 'souls': soulsTell(ctx, sx, sy, e, B, p, T); return true;
+    case 'hands': handsTell(ctx, sx, sy, e, B, p, T); return true;
+    case 'nova': novaTell(ctx, sx, sy, e, B, p, T); return true;
+    case 'blink': blinkTell(ctx, sx, sy, e, B, p, T); return true;
     case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F); return true;
     default: return false;
   }
@@ -320,6 +327,7 @@ export function drawBossBolt(ctx, b, x, y, T, def) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   if (b.style === 'eel') { ctx.restore(); drawEelBolt(ctx, b, x, y, T, def); return; } // the hag's own, in src/hagfx.js
+  if (b.style === 'soul') { ctx.restore(); drawSoulBolt(ctx, b, x, y, T, def); return; } // the lich's, in src/lichfx.js
   if (b.style === 'orb') {
     const pulse = 0.8 + 0.2 * Math.sin(T * 20 + b.x * 0.05);
     const g = ctx.createRadialGradient(x, y, 0, x, y, 12 * pulse);
@@ -696,6 +704,9 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H) {
     case 'splash': splash(ctx, fx, sx, sy, k, T, def); return true;
     case 'lashHit': lashHit(ctx, fx, sx, sy, k, T, def); return true;
     case 'sever': sever(ctx, fx, sx, sy, k, T, def); return true;
+    case 'soulBurst': soulBurst(ctx, fx, sx, sy, k, T, def); return true;
+    case 'blinkOut': blinkOut(ctx, fx, sx, sy, k, T, def); return true;
+    case 'blinkIn': blinkIn(ctx, fx, sx, sy, k, T, def); return true;
     case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H); return true;
     case 'bossdeath': death(ctx, fx, sx, sy, k, T, F); return true;
     default: return false;

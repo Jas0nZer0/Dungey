@@ -390,10 +390,57 @@ function planWhirl(e, ctx, B) {
   e.plan = { kind: 'whirl', spots, pullR: B.whirl.pullR, core: B.whirl.core };
 }
 
+// Grave hands: the first circle is under the player, the rest scatter round them, kept apart and inside the room.
+function planHands(e, ctx, B) {
+  const L = ctx.game.layout.lair;
+  if (!L) return;
+  const n = (e.atkN = (e.atkN ?? 0) + 1);
+  const H = B.hands;
+  const m = 60;
+  const cx = (v) => Math.max(L.x * TILE + m, Math.min((L.x + L.w) * TILE - m, v));
+  const cy = (v) => Math.max(L.y * TILE + m, Math.min((L.y + L.h) * TILE - m, v));
+  const spots = [{ x: cx(ctx.player.x), y: cy(ctx.player.y) }];
+  const count = byPhase(H.count, e);
+  for (let i = 1; i < count; i++) {
+    let pick = null;
+    for (let t = 0; t < 8 && !(pick && pick.ok); t++) {
+      const a = h01(n * 19 + i, 60 + t) * TAU2;
+      const r = 70 + 150 * h01(n * 23 + i, 90 + t);
+      const s = { x: cx(ctx.player.x + Math.cos(a) * r), y: cy(ctx.player.y + Math.sin(a) * r) };
+      s.ok = spots.every((o) => Math.hypot(o.x - s.x, o.y - s.y) >= H.radius * 1.7);
+      if (!pick || s.ok) pick = s;
+    }
+    spots.push({ x: pick.x, y: pick.y });
+  }
+  e.plan = { kind: 'hands', spots, radius: H.radius, stagger: H.stagger };
+}
+
+// Where the lich will reappear: inside the room, clear of walls, between minDist and maxDist from the player and well away from where he is.
+function planBlink(e, ctx, B) {
+  const L = ctx.game.layout.lair;
+  if (!L) return;
+  const n = (e.atkN = (e.atkN ?? 0) + 1);
+  const K = B.blink;
+  const m = 80;
+  let best = null;
+  for (let t = 0; t < 14; t++) {
+    const x = L.x * TILE + m + (L.w * TILE - 2 * m) * h01(n * 29 + t, 110);
+    const y = L.y * TILE + m + (L.h * TILE - 2 * m) * h01(n * 31 + t, 120);
+    const dp = Math.hypot(x - ctx.player.x, y - ctx.player.y);
+    const de = Math.hypot(x - e.x, y - e.y);
+    if (dp < K.minDist || dp > K.maxDist || de < 140 || !boxClear(x, y, e.w)) continue;
+    best = { x, y };
+    break;
+  }
+  e.plan = { kind: 'blink', x: best ? best.x : e.x, y: best ? best.y : e.y, from: { x: e.x, y: e.y } };
+}
+
 function planAttack(e, ctx, B) {
   e.plan = null;
   if (e.attack === 'tide') planTide(e, ctx, B);
   else if (e.attack === 'whirl') planWhirl(e, ctx, B);
+  else if (e.attack === 'hands') planHands(e, ctx, B);
+  else if (e.attack === 'blink') planBlink(e, ctx, B);
 }
 
 // Bolts in one volley (a row of the wall).
@@ -494,6 +541,60 @@ function resolveBossAttack(e, ctx) {
       e.state = 'recover';
       e.strikeT = 0;
       e.stateT = E.recover;
+      break;
+    }
+    case 'souls': { // a fan of soul wisps that weave across their line
+      const S = B.souls;
+      const n = byPhase(S.count, e);
+      for (let i = 0; i < n; i++) {
+        const a = e.aim + S.spread * (n === 1 ? 0 : i / (n - 1) - 0.5);
+        ctx.shoot(e.x, e.y, a, S.speed, S.damage, S.life, S.r, 'soul', { amp: S.amp, freq: S.freq, phase: (i % 2) * Math.PI });
+      }
+      ctx.effect('soulBurst', e.x, e.y - 70, e.w, 0.6);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = S.recover;
+      break;
+    }
+    case 'hands': { // the circles that were marked open: a hand bursts from each, one after the other
+      const pl = e.plan;
+      const H = B.hands;
+      if (pl) pl.spots.forEach((s, i) => ctx.hazard({ kind: 'hand', x: s.x, y: s.y, r: H.radius, delay: i * H.stagger, erupt: H.erupt, linger: H.linger, damage: H.damage, t: 0, fired: false, hit: false, seed: i * 7 + 3 }));
+      ctx.effect('soulBurst', e.x, e.y - 70, e.w, 0.6);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = H.recover;
+      break;
+    }
+    case 'nova': { // rings of bone-bolts, each with gaps, the later ones slower and turned half a step
+      const N = B.nova;
+      const rings = byPhase(N.rings, e);
+      const per = N.bolts / N.gaps;
+      for (let r = 0; r < rings; r++) {
+        for (let i = 0; i < N.bolts; i++) {
+          if (i % per === 0) continue; // a gap
+          ctx.shoot(e.x, e.y, e.aim + ((i + (r % 2 ? 0.5 : 0)) / N.bolts) * TAU2, N.speed * (1 - N.slower * r), N.damage, N.life, N.r, 'soul');
+        }
+      }
+      ctx.effect('soulBurst', e.x, e.y - 70, e.w * 1.6, 0.8);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = N.recover;
+      break;
+    }
+    case 'blink': { // he is gone in smoke and returns where the telegraph marked
+      const pl = e.plan;
+      if (pl && boxClear(pl.x, pl.y, e.w)) {
+        ctx.effect('blinkOut', e.x, e.y - 70, e.w, 0.8);
+        e.x = pl.x;
+        e.y = pl.y;
+        e.vx = 0;
+        e.vy = 0;
+        ctx.effect('blinkIn', e.x, e.y - 70, e.w, 0.8);
+      }
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = B.blink.recover;
       break;
     }
     case 'charge':
