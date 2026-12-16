@@ -55,6 +55,8 @@ export const PALETTE = {
     bossB1: '#360c28', bossB2: '#781a3a', bossB3: '#b8344a', // cape
     hag1: '#0a1f26', hag2: '#17454c', hag3: '#2a7274', hag4: '#5ab0a4', hag5: '#b8ecd8', // the Sea Hag (T7): teal robes and sea-green skin
     hagB1: '#2a1040', hagB2: '#5a2a82', hagB3: '#a860c8', // her hair and tentacles
+    lich1: '#0e121a', lich2: '#1e2634', lich3: '#34425a', lich4: '#58687e', lich5: '#96a8bc', // the Crypt Lich (T7): black-blue robes
+    lichB1: '#0a2c1c', lichB2: '#28be64', lichB3: '#78ffaa', // his soul-fire
     // ----- shared materials -----
     bone1: '#7e6a58', bone2: '#c4ae8c', bone3: '#f2e6c4',
     iron1: '#2a2d3e', iron2: '#555c74', iron3: '#9aa4bc',
@@ -137,6 +139,8 @@ export const PALETTE = {
     bossB1: '#16060e', bossB2: '#3a0e1e', bossB3: '#66182e',
     hag1: '#0a1f26', hag2: '#17454c', hag3: '#2a7274', hag4: '#5ab0a4', hag5: '#b8ecd8',
     hagB1: '#2a1040', hagB2: '#5a2a82', hagB3: '#a860c8',
+    lich1: '#0e121a', lich2: '#1e2634', lich3: '#34425a', lich4: '#58687e', lich5: '#96a8bc',
+    lichB1: '#0a2c1c', lichB2: '#28be64', lichB3: '#78ffaa',
     bone1: '#504a48', bone2: '#9a9288', bone3: '#d8d0c0',
     iron1: '#141420', iron2: '#383a4c', iron3: '#767a90',
     gold1: '#3a2c20', gold2: '#7e6a48', gold3: '#c4b080',
@@ -205,7 +209,7 @@ export const SPRITE_SIZE = {
 // atlas slot (native pixels, x2 on the sheet; a design's part grid is padded into it), so every theme's boss shares one layout.
 // The assembled boss is 44x48 native = 88x96 px (about three times a regular mob), hitbox 80 px.
 export const BOSS_SLOTS = {
-  body: { w: 44, h: 52 }, offhand: { w: 20, h: 32 }, weapon: { w: 20, h: 32 }, legs0: { w: 24, h: 12 }, legs1: { w: 24, h: 12 }, legs2: { w: 24, h: 12 },
+  body: { w: 64, h: 100 }, offhand: { w: 20, h: 54 }, weapon: { w: 20, h: 92 }, legs0: { w: 24, h: 12 }, legs1: { w: 24, h: 12 }, legs2: { w: 24, h: 12 },
 };
 
 // A soft ground shadow under every creature (baked into the atlas, no draw cost). Set false to drop it.
