@@ -1204,6 +1204,13 @@ easy at level 1. So: (1) the boss room is part of the real map and the player is
   to be discussed in a later milestone (today it is the ordinary pick of three). Tests: `tests/boss.test.mjs` (charge to a wall, to the player, to a
   prop, telegraph = real end; camera holds the room and eases back), `tests/bossfx.test.mjs`, `tests/transition.test.mjs` (camera x, y only).
   Crude bot: 0 of 40 wins with the longer charge (it only sidesteps; fights last about 30 to 60 s), so the fight is no easier than before.
+- T7.7 fix (owner, 2026-12-16: "when the boss charges and hits a wall or object at an angle he slides; he should stop no matter the angle"): the stop
+  check only saw a wall after two ticks of no headway along the line, and the collision slides a body along a wall, so at an angle it kept going; it also
+  took one more step after the stop was decided. Now, before each step of a charge, `thinkBoss` tests whether the next step would overlap a wall or a prop
+  (`boxClear`); if so it closes the last gap in a straight line (a short binary search, so it lands flush), zeroes its velocity and ends the charge (wall
+  stun, crash). Touching the player also zeroes its velocity at once. Tests (`tests/boss.test.mjs`) charge at an angle into the east wall, the north wall
+  and a prop and into the player: the whole run stays on its aim line (off by under 1.5 px; the old code was off by 4.75 px and fails the test) and the
+  boss does not move after it stops.
 - T7.2 Keep warden (built; waiting for the owner's look): `BOSSES.keep` in `src/enemies.config.js`, hitbox 80 px, three phases
   (below 65% and 30% of its health; each an invulnerable roar), health 100 + 30 x the director's HP (was 60 + 12 x), walking
   speed 66/88/110 and 1.1/0.7/0.45 s between attacks (was 62/88 and 1.3/0.8). Attacks, each with a tell (a windup in which it

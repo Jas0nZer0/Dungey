@@ -452,9 +452,23 @@ function thinkBoss(e, ctx, dt) {
         const hit = Math.abs(e.x - player.x) < (e.w + player.w) / 2 && Math.abs(e.y - player.y) < (e.h + player.h) / 2;
         let end = null;
         if (hit) end = 'player';
-        else if (e.chargeBlocked >= 2) end = 'wall';
-        else if (e.stateT <= 0) end = 'time';
+        else {
+          // A wall or an object ends it before it can touch it, at any angle: if this tick's step would overlap one, it closes the last gap
+          // in a straight line (so it lands flush, never sliding along it) and stops.
+          const step = B.charge.speed * dt;
+          if (!boxClear(e.x + ux * step, e.y + uy * step, e.w)) {
+            let lo = 0;
+            let hi = step;
+            for (let i = 0; i < 5; i++) { const mid = (lo + hi) / 2; if (boxClear(e.x + ux * mid, e.y + uy * mid, e.w)) lo = mid; else hi = mid; }
+            e.x += ux * lo;
+            e.y += uy * lo;
+            end = 'wall';
+          } else if (e.chargeBlocked >= 2) end = 'wall'; // anything else that stops it dead (a backstop)
+          else if (e.stateT <= 0) end = 'time';
+        }
         if (end) {
+          e.vx = 0; // no step this tick: the boss stops where it is, whatever the angle
+          e.vy = 0;
           if (end === 'player') ctx.hurt(B.charge.damage);
           if (end === 'wall') ctx.effect('crash', e.x + ux * (e.w / 2), e.y + uy * (e.w / 2), e.w, 0.9, e.aim); // into the wall: rubble, sparks, a shake
           else ctx.effect('stomp', e.x, e.y, e.w * 0.9, 0.7); // otherwise it lands in a burst of dust

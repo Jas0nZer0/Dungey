@@ -296,3 +296,56 @@ test('T7 camera: it holds the whole room in view for the fight, and eases back t
   const want = { x: Math.round(Math.max(0, Math.min(mapWidth * TILE - VIEW_W, player.x - VIEW_W / 2))), y: Math.round(Math.max(0, Math.min(mapHeight * TILE - VIEW_H, player.y - VIEW_H / 2))) };
   assert.deepEqual({ x: camera.x, y: camera.y }, want, 'and is back on the player');
 });
+
+test('T7 charge: at an angle into a wall or an object it stops dead where it hits, and never slides along it', async () => {
+  const { map } = await import('../src/map.js');
+  const cases = [
+    { name: 'east wall', aim: 0.5, sx: 4, sy: 0.5 }, // down and to the right into the east wall
+    { name: 'north wall', aim: -1.2, sx: 12, sy: 0.7 },
+    { name: 'a prop', aim: 0.4, sx: 4, sy: 0.5, prop: [12, 0] },
+  ];
+  for (const c of cases) {
+    const b = toArena();
+    const L = game.layout.lair;
+    const x0 = (L.x + c.sx) * TILE;
+    const y0 = (L.y + L.h * c.sy) * TILE;
+    player.x = (L.x + 2) * TILE; // out of the way
+    player.y = (L.y + L.h - 2) * TILE;
+    if (c.prop) { map[Math.floor(y0 / TILE) + 1][L.x + c.prop[0]] = 'o'; map[Math.floor(y0 / TILE) + 2][L.x + c.prop[0]] = 'o'; game.mapVersion++; }
+    setCharge(b, x0, y0, c.aim);
+    let t = 0;
+    while (b.state === 'attack' && t < 6) { game.hp = 99; game.iframes = 1e9; updateGame(STEP); t += STEP; }
+    assert.equal(b.state, 'recover', `${c.name}: it stopped`);
+    const stop = { x: b.x, y: b.y };
+    // the whole run was one straight line along its aim: nothing perpendicular, so no sliding
+    const dx = stop.x - x0;
+    const dy = stop.y - y0;
+    const cross = Math.abs(dx * Math.sin(c.aim) - dy * Math.cos(c.aim));
+    assert.ok(cross < 1.5, `${c.name}: it ran straight (off its line by ${cross.toFixed(2)} px)`);
+    for (let i = 0; i < 25; i++) { game.hp = 99; game.iframes = 1e9; updateGame(STEP); }
+    assert.ok(Math.abs(b.x - stop.x) < 0.01 && Math.abs(b.y - stop.y) < 0.01, `${c.name}: and it stays where it stopped`);
+    assert.equal(b.vx, 0);
+    assert.equal(b.vy, 0);
+    if (c.prop) { map[Math.floor(y0 / TILE) + 1][L.x + c.prop[0]] = '.'; map[Math.floor(y0 / TILE) + 2][L.x + c.prop[0]] = '.'; game.mapVersion++; }
+  }
+});
+
+test('T7 charge: it stops the moment it reaches the player, at any angle, with no extra step', () => {
+  const b = toArena();
+  const L = game.layout.lair;
+  b.x = (L.x + 4) * TILE;
+  b.y = (L.y + 4) * TILE;
+  player.x = b.x + 220;
+  player.y = b.y + 140;
+  setCharge(b, b.x, b.y, Math.atan2(140, 220));
+  game.iframes = 0;
+  game.grace = 0;
+  game.hp = 5;
+  let t = 0;
+  while (b.state === 'attack' && t < 6) { updateGame(STEP); t += STEP; }
+  const stop = { x: b.x, y: b.y };
+  assert.equal(b.state, 'recover');
+  assert.ok(game.hp <= 3, 'the player was hit');
+  for (let i = 0; i < 20; i++) { game.iframes = 1e9; updateGame(STEP); }
+  assert.ok(Math.abs(b.x - stop.x) < 0.01 && Math.abs(b.y - stop.y) < 0.01, 'it does not move on after the hit');
+});
