@@ -156,109 +156,80 @@ export function handHazard(ctx, h, camX, camY, T, def, sprites) {
 
 // ---------- bolts ----------
 
-// A soul wisp: a pale-green orb with a small skull face, a long weaving tail of fading light. A wobbling one (b.wob) follows its sine; a plain one runs straight.
-export function drawSoulBolt(ctx, b, x, y, T, def) {
-  const F = fxOf(def);
+// ---------- sprites ----------
+// The wisp, the cast flare and the blink are pixel-art sprites from the effects atlas (src/art/fxsheet.js, the `lich:*` set), drawn rotated, faded and placed
+// each frame: a few drawImage calls and no gradients.
+
+// Draw frame `i` of sprite `name` with its pixel (ax, ay) at (x, y) (native pixels of the sprite), at opacity `a`, turned by `rot` about that point.
+function blit(ctx, fxs, name, i, x, y, ax, ay, a = 1, rot = 0, flip = false) {
+  const r = fxs?.rects?.[`lich:${name}:${i}`];
+  if (!r || !fxs.img || a <= 0.01) return;
+  const prev = ctx.globalAlpha;
+  ctx.globalAlpha = prev * clamp01(a);
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  if (rot) ctx.rotate(rot);
+  if (flip) ctx.scale(1, -1); // so a sprite heading left is mirrored, not upside down
+  ctx.drawImage(fxs.img, r.x, r.y, r.w, r.h, -ax * 2, -ay * 2, r.w, r.h);
+  ctx.restore();
+  ctx.globalAlpha = prev;
+}
+const RING_PX = [14, 28, 42, 56, 66]; // the radius of each ring frame in px
+const ringFor = (rpx) => { let best = 0; for (let i = 1; i < RING_PX.length; i++) if (Math.abs(RING_PX[i] - rpx) < Math.abs(RING_PX[best] - rpx)) best = i; return best; };
+
+// A soul wisp: a pale-green orb with a tiny skull face and a flickering tail, the sprite turned to face where it is going, with fading ghosts of the orb along
+// the weaving line it has just swum. A wobbling one (b.wob) follows its sine; a plain one runs straight.
+export function drawSoulBolt(ctx, b, x, y, T, def, fxs = null) {
   const sp = Math.hypot(b.vx, b.vy) || 1;
-  const ux = b.vx / sp;
-  const uy = b.vy / sp;
   const pts = [];
   for (let k = 0; k <= 9; k++) {
     const tau = k * 0.03;
     const t = (b.t ?? 0) - tau;
     if (t < 0) break;
     const off = b.wob ? b.wob.amp * Math.sin(b.wob.freq * t + b.wob.phase) : 0;
-    pts.push([(b.bx ?? b.x) - b.vx * tau - uy * off - (b.x - x), (b.by ?? b.y) - b.vy * tau + ux * off - (b.y - y)]);
+    pts.push([(b.bx ?? b.x) - b.vx * tau - (b.vy / sp) * off - (b.x - x), (b.by ?? b.y) - b.vy * tau + (b.vx / sp) * off - (b.y - y)]);
   }
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  for (let k = pts.length - 1; k > 0; k--) {
-    const f = 1 - k / pts.length;
-    soft(ctx, k % 2 ? F.danger : (F.soul ?? F.light), 4 + 9 * f, 0.2 + 0.5 * f, (g) => { g.moveTo(pts[k][0], pts[k][1]); g.lineTo(pts[k - 1][0], pts[k - 1][1]); });
-  }
-  const pulse = 0.85 + 0.15 * Math.sin(T * 14 + b.x * 0.07);
-  const glow = ctx.createRadialGradient(x, y, 0, x, y, 13 * pulse);
-  glow.addColorStop(0, rgba('255,255,255', 0.9));
-  glow.addColorStop(0.35, rgba(F.light, 0.7));
-  glow.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(x, y, 13 * pulse, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = rgba('8,24,16', 0.75); // the face
-  ctx.beginPath(); ctx.arc(x - 2 * uy + ux, y + 2 * ux + uy * 0 - 1, 1.1, 0, TAU); ctx.arc(x + 2 * uy + ux, y - 2 * ux - 1, 1.1, 0, TAU); ctx.fill();
-  ctx.restore();
+  // the heading follows the weave: from the point just behind to the head
+  const hx = pts.length > 2 ? x - pts[2][0] : b.vx;
+  const hy = pts.length > 2 ? y - pts[2][1] : b.vy;
+  for (let k = 8; k >= 3; k -= 2) if (pts[k]) blit(ctx, fxs, 'ghost', 0, pts[k][0], pts[k][1], 4, 4, 0.55 - k * 0.045);
+  const ang = Math.atan2(hy, hx);
+  blit(ctx, fxs, 'wisp', Math.floor(T * 12 + b.x * 0.05) % 4, x, y, 16, 7, 1, ang, Math.abs(ang) > Math.PI / 2);
 }
 
 // ---------- impacts ----------
 
-// A cast: a soft ring of green light flying out and motes thrown up round him.
-export function soulBurst(ctx, fx, sx, sy, k, T, def) {
-  const F = fxOf(def);
+// A cast: a ring of green light flying out round him and sparks thrown up.
+export function soulBurst(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const u = 1 - k;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  soft(ctx, F.soul ?? F.light, 10 * k + 2, k * 0.7, (c) => c.arc(sx, sy, fx.r * (0.3 + 1.4 * easeOut(u)), 0, TAU));
-  const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, fx.r * 0.9);
-  g.addColorStop(0, rgba(F.light, 0.45 * k * k));
-  g.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(sx, sy, fx.r * 0.9, 0, TAU); ctx.fill();
-  for (let i = 0; i < 10; i++) {
+  blit(ctx, fxs, 'ring', ringFor(fx.r * (0.3 + 1.4 * easeOut(u))), sx, sy, 35, 35, k * 0.9);
+  for (let i = 0; i < 8; i++) {
     const a = rnd(fx.seed ?? 3, i) * TAU;
     const d = fx.r * (0.4 + 1.2 * easeOut(u)) * (0.5 + 0.5 * rnd(fx.seed ?? 3, i + 20));
-    ctx.fillStyle = rgba(F.soul ?? F.light, 0.7 * k);
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.7 - u * 26, 2.4 * k + 0.6, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'spark', Math.floor(u * 6 + i) % 3, sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.7 - u * 26, 3, 3, k);
   }
-  ctx.restore();
 }
 
-// He leaves: a column of light and green smoke thrown out and drifting, a ring collapsing.
-export function blinkOut(ctx, fx, sx, sy, k, T, def) {
-  const F = fxOf(def);
+// He leaves: a column of light, grave smoke puffing out and drifting, a ring collapsing.
+export function blinkOut(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const u = 1 - k;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const col = ctx.createLinearGradient(0, sy - 150, 0, sy + 30);
-  col.addColorStop(0, rgba(F.light, 0));
-  col.addColorStop(0.6, rgba(F.soul ?? F.light, 0.35 * k));
-  col.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = col;
-  ctx.fillRect(sx - 30 * k - 6, sy - 150, 60 * k + 12, 180);
-  ctx.globalCompositeOperation = 'source-over';
-  for (let i = 0; i < 9; i++) { // smoke puffs
+  blit(ctx, fxs, 'column', Math.floor(T * 14) % 4, sx, sy + 30, 13, 96, k * 0.85);
+  for (let i = 0; i < 7; i++) { // smoke puffs
     const a = rnd(fx.seed ?? 5, i) * TAU;
     const d = 12 + 46 * easeOut(u) * (0.4 + 0.6 * rnd(fx.seed ?? 5, i + 9));
-    const g = ctx.createRadialGradient(sx + Math.cos(a) * d, sy - 30 + Math.sin(a) * d * 0.6 - u * 30, 0, sx + Math.cos(a) * d, sy - 30 + Math.sin(a) * d * 0.6 - u * 30, 22 + 14 * u);
-    g.addColorStop(0, rgba(F.void ?? '8,24,16', 0.5 * k));
-    g.addColorStop(1, rgba(F.danger, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * d, sy - 30 + Math.sin(a) * d * 0.6 - u * 30, 22 + 14 * u, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'smoke', Math.min(4, Math.floor(u * 5 + rnd(i, 4) * 0.8)), sx + Math.cos(a) * d, sy - 30 + Math.sin(a) * d * 0.6 - u * 30, 17, 17, k * 1.1);
   }
-  ctx.globalCompositeOperation = 'lighter';
-  soft(ctx, F.soul ?? F.light, 8 * k + 2, k * 0.6, (c) => c.arc(sx, sy, fx.r * (1.1 - 0.7 * easeOut(u)), 0, TAU));
-  ctx.restore();
+  blit(ctx, fxs, 'ring', ringFor(fx.r * (1.1 - 0.7 * easeOut(u))), sx, sy, 35, 35, k * 0.8);
 }
 
-// He arrives: a column of light that thins, a ring bursting outward, and drifting motes.
-export function blinkIn(ctx, fx, sx, sy, k, T, def) {
-  const F = fxOf(def);
+// He arrives: a column of light, a ring bursting outward and sparks drifting up.
+export function blinkIn(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const u = 1 - k;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const col = ctx.createLinearGradient(0, sy - 170, 0, sy + 30);
-  col.addColorStop(0, rgba(F.light, 0));
-  col.addColorStop(0.5, rgba(F.soul ?? F.light, 0.5 * k));
-  col.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = col;
-  const w = 8 + 34 * k;
-  ctx.fillRect(sx - w / 2, sy - 170, w, 200);
-  soft(ctx, F.light, 8 * k + 2, k * 0.8, (c) => c.arc(sx, sy, fx.r * (0.4 + 1.4 * easeOut(u)), 0, TAU));
-  for (let i = 0; i < 12; i++) {
+  blit(ctx, fxs, 'column', Math.floor(T * 14) % 4, sx, sy + 30, 13, 96, k);
+  blit(ctx, fxs, 'ring', ringFor(fx.r * (0.4 + 1.4 * easeOut(u))), sx, sy, 35, 35, k * 0.9);
+  for (let i = 0; i < 10; i++) {
     const a = rnd(fx.seed ?? 7, i) * TAU;
     const d = fx.r * (0.3 + 1.1 * easeOut(u)) * (0.5 + 0.5 * rnd(fx.seed ?? 7, i + 30));
-    ctx.fillStyle = rgba(F.soul ?? F.light, 0.7 * k);
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.5 - u * 34, 2.2 * k + 0.6, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'spark', Math.floor(u * 6 + i) % 3, sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.5 - u * 34, 3, 3, k);
   }
-  ctx.restore();
 }

@@ -318,7 +318,7 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount, sprites = null) 
 // ---------- the boss's own bolts ----------
 
 // A quarrel or an orb with a glowing trail. `b` is an enemy projectile with a `style` ('quarrel' or 'orb').
-export function drawBossBolt(ctx, b, x, y, T, def) {
+export function drawBossBolt(ctx, b, x, y, T, def, fxs = null) {
   const F = fxOf(def);
   const sp = Math.hypot(b.vx, b.vy) || 1;
   const ux = b.vx / sp;
@@ -327,7 +327,7 @@ export function drawBossBolt(ctx, b, x, y, T, def) {
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   if (b.style === 'eel') { ctx.restore(); drawEelBolt(ctx, b, x, y, T, def); return; } // the hag's own, in src/hagfx.js
-  if (b.style === 'soul') { ctx.restore(); drawSoulBolt(ctx, b, x, y, T, def); return; } // the lich's, in src/lichfx.js
+  if (b.style === 'soul') { ctx.restore(); drawSoulBolt(ctx, b, x, y, T, def, fxs); return; } // the lich's, in src/lichfx.js
   if (b.style === 'orb') {
     const pulse = 0.8 + 0.2 * Math.sin(T * 20 + b.x * 0.05);
     const g = ctx.createRadialGradient(x, y, 0, x, y, 12 * pulse);
@@ -693,7 +693,7 @@ function crash(ctx, fx, sx, sy, k, T, F) {
 }
 
 // Draws one boss effect; returns false for a kind this module does not own.
-export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H) {
+export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H, fxs = null) {
   const F = fxOf(def);
   switch (fx.kind) {
     case 'sweepHit': sweepHit(ctx, fx, sx, sy, k, T, F); return true;
@@ -704,9 +704,9 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H) {
     case 'splash': splash(ctx, fx, sx, sy, k, T, def); return true;
     case 'lashHit': lashHit(ctx, fx, sx, sy, k, T, def); return true;
     case 'sever': sever(ctx, fx, sx, sy, k, T, def); return true;
-    case 'soulBurst': soulBurst(ctx, fx, sx, sy, k, T, def); return true;
-    case 'blinkOut': blinkOut(ctx, fx, sx, sy, k, T, def); return true;
-    case 'blinkIn': blinkIn(ctx, fx, sx, sy, k, T, def); return true;
+    case 'soulBurst': soulBurst(ctx, fx, sx, sy, k, T, def, fxs); return true;
+    case 'blinkOut': blinkOut(ctx, fx, sx, sy, k, T, def, fxs); return true;
+    case 'blinkIn': blinkIn(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H); return true;
     case 'bossdeath': death(ctx, fx, sx, sy, k, T, F); return true;
     default: return false;

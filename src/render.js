@@ -78,6 +78,7 @@ let minimap = makeMinimap();
 export const getMinimap = () => minimap;
 export const artBuildLog = () => getArt().buildLog; // atlas builds so far, for profiling
 const getArt = () => (art ??= createArt({ makeCanvas: (w, h) => makeCanvas(w, h) }));
+const fxSprites = () => { const f = getArt().fx(); return { img: f.canvas, rects: f.rects }; }; // the effect sprites (src/art/fxsheet.js)
 
 // The sheet in use for the world being drawn: S.canvas is the atlas, R the rectangle table.
 let S = null;
@@ -911,7 +912,7 @@ function drawEffect(fx) {
   const sy = Math.round(fx.y - camera.y);
   if (sx < -200 || sx > VIEW_W + 200 || sy < -200 || sy > VIEW_H + 200) return;
   const k = fx.t / fx.max; // 1 at the start, 0 at the end
-  if (drawBossEffect(ctx, fx, sx, sy, k, T, fx.def ?? game.boss?.def ?? BOSSES.keep, VIEW_W, VIEW_H)) return;
+  if (drawBossEffect(ctx, fx, sx, sy, k, T, fx.def ?? game.boss?.def ?? BOSSES.keep, VIEW_W, VIEW_H, fxSprites())) return;
   switch (fx.kind) {
     case 'spark': blitC(`spark:${Math.min(ANIM.spark.frames - 1, Math.floor((1 - k) * ANIM.spark.frames))}`, sx, sy, 1.4); break;
     case 'puff': blitC(`puff:${Math.min(ANIM.puff.frames - 1, Math.floor((1 - k) * ANIM.puff.frames))}`, sx, sy, Math.max(1, fx.r / 16)); break;
@@ -954,7 +955,7 @@ function drawEnemyProjectiles() {
     const x = Math.round(b.x - camera.x);
     const y = Math.round(b.y - camera.y);
     if (x < -20 || x > VIEW_W + 20 || y < -20 || y > VIEW_H + 20) continue;
-    if (b.style) drawBossBolt(ctx, b, x, y, T, game.boss?.def ?? BOSSES.keep);
+    if (b.style) drawBossBolt(ctx, b, x, y, T, game.boss?.def ?? BOSSES.keep, fxSprites());
     else blitC(`ebolt:${frameAt(ANIM.bolt)}`, x, y, wholeScale((b.r + 2) * 2, 12));
   }
 }

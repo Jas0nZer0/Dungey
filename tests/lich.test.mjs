@@ -10,6 +10,7 @@ import { drawBossTell, drawHazards, drawBossBolt, drawBossEffect } from '../src/
 import { bossDesignOf } from '../src/art/data.js';
 import { BOSS_SLOTS } from '../src/art.config.js';
 import { boxClear } from '../src/flowfield.js';
+import { FX_SPRITES } from '../src/art/fxdata.js';
 
 const L = BOSSES.crypt;
 const run = (ticks) => { for (let i = 0; i < ticks; i++) updateGame(STEP); };
@@ -155,13 +156,18 @@ test('lich tells and effects draw for every attack, the soul wisp, the grave han
     if (a === 'hands') assert.equal(calls.filter((c) => c.k === 'drawImage').length, 2, 'one rune-circle sprite per grave');
     assert.ok(!calls.some((c) => c.k === 'strokeRect'), 'no hard outlines');
   }
+  // the wisp, the cast flare and the blink are sprites from the effects atlas
+  const fxs = { img: {}, rects: Object.fromEntries(Object.keys(FX_SPRITES).flatMap((n) => FX_SPRITES[n].frames.map((rows, i) => [`${n}:${i}`, { x: i * 10, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
   const f = fake();
-  drawBossBolt(f.ctx, { x: 50, y: 50, vx: 100, vy: 20, t: 0.4, bx: 40, by: 48, style: 'soul', wob: { amp: 14, freq: 5, phase: 0 } }, 50, 50, 1, L);
-  assert.ok(f.calls.length > 10, 'the soul wisp draws');
+  drawBossBolt(f.ctx, { x: 50, y: 50, vx: 100, vy: 20, t: 0.4, bx: 40, by: 48, style: 'soul', wob: { amp: 14, freq: 5, phase: 0 } }, 50, 50, 1, L, fxs);
+  const wisps = f.calls.filter((c) => c.k === 'drawImage');
+  assert.ok(wisps.length >= 3, `the wisp and its ghosts are sprites (${wisps.length} blits)`);
+  assert.ok(f.calls.some((c) => c.k === 'rotate'), 'the wisp is turned to face where it goes');
   for (const [kind, r] of [['soulBurst', 60], ['blinkOut', 60], ['blinkIn', 60]]) {
     const g = fake();
-    assert.ok(drawBossEffect(g.ctx, { kind, r, t: 0.5, max: 0.8, seed: 3, def: L }, 100, 100, 0.6, 1, L, 960, 540), `${kind} is drawn`);
-    assert.ok(g.calls.length > 5);
+    assert.ok(drawBossEffect(g.ctx, { kind, r, t: 0.5, max: 0.8, seed: 3, def: L }, 100, 100, 0.6, 1, L, 960, 540, fxs), `${kind} is drawn`);
+    assert.ok(g.calls.filter((c) => c.k === 'drawImage').length >= 4, `${kind} is made of sprites`);
+    assert.ok(!g.calls.some((c) => c.k === 'createRadialGradient' || c.k === 'arc'), `${kind} builds no gradients or paths`);
   }
   const h = fake();
   drawHazards(h.ctx, [{ kind: 'hand', x: 100, y: 100, r: 46, delay: 0.3, erupt: 0.45, linger: 0.9, t: 0, seed: 1 }, { kind: 'hand', x: 200, y: 100, r: 46, delay: 0, erupt: 0.45, linger: 0.9, t: 0.5, seed: 2 }], 0, 0, 1, L);

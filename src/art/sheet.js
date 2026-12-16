@@ -6,6 +6,7 @@ import {
   PALETTE, SCALE, SPRITE_SIZE, THEMES, CREATURE_SHADOW, PLAYER_LOOK, BOSS_SLOTS,
 } from '../art.config.js';
 import { VIEW_W, VIEW_H } from '../config.js';
+import { buildFxSheet } from './fxsheet.js';
 import {
   CREATURES, SMALL, TELEGRAPH, CURSOR, ICONS, ICON_LEGEND, PANEL, SOCKET,
   creatureLegend, creatureFrames, creatureDecals, tileEntries, bossDesignOf,
@@ -243,6 +244,7 @@ export function createArt({ makeCanvas }) {
   const buildLog = []; // { theme, ms } for each atlas build, newest last, capped (profiling and tests)
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let statics = null;
+  let fxSheet = null;
   const lay = layout();
   function build(theme) {
     const colors = paletteOf(theme);
@@ -282,6 +284,8 @@ export function createArt({ makeCanvas }) {
       return s;
     },
     cachedThemes: () => [...cache.keys()],
+    // The effects atlas (src/art/fxsheet.js): one small canvas for every theme, built the first time it is drawn.
+    fx() { fxSheet ??= buildFxSheet(makeCanvas); return fxSheet; },
     // The full-size edge images, built the first time each is drawn: 'hurt' (red) or a theme's dark
     // edge in its `vignetteColor`.
     vignette(kind, rgb = [8, 2, 14]) {
