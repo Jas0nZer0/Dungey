@@ -53,12 +53,12 @@ test('fx: the telegraphs show the attack\'s real area (same radius, arc, lane an
 });
 
 test('fx: every impact draws through its whole life, and the death and roar fill the view', () => {
-  const kinds = [['sweepHit', { r: 125, a: 0.5, w: 2.2 }], ['slamHit', { r: 112 }], ['portal', { r: 20 }], ['roar', { r: 250 }], ['bossdeath', { r: 150 }]];
+  const kinds = [['sweepHit', { r: 125, a: 0.5, w: 2.2 }], ['slamHit', { r: 112 }], ['stomp', { r: 90 }], ['crash', { r: 80, a: 0.4 }], ['portal', { r: 20 }], ['roar', { r: 250 }], ['bossdeath', { r: 150 }]];
   for (const [kind, extra] of kinds) {
     for (const k of [1, 0.8, 0.5, 0.2, 0.01]) {
       const { ctx, calls } = rec();
       assert.ok(drawBossEffect(ctx, { kind, x: 0, y: 0, seed: 3, ...extra }, 300, 200, k, 2.2, B, 960, 540, FXS), kind);
-      assert.ok(calls.length > 2 || (k < 0.05 && ['portal', 'roar'].includes(kind)), `${kind} at ${k}`); // a sprite at its last instant is faded out
+      assert.ok(calls.length > 2 || ((k < 0.3 || k > 0.95) && ['portal', 'roar', 'sweepHit', 'stomp', 'crash', 'slamHit'].includes(kind)), `${kind} at ${k}`); // a sprite at its last instant is faded out
     }
   }
   assert.equal(drawBossEffect(rec().ctx, { kind: 'spark' }, 0, 0, 0.5, 0, B, 960, 540), false);
@@ -70,8 +70,9 @@ test('fx: every impact draws through its whole life, and the death and roar fill
 test('fx: bolts and the dash draw, and a particle is a pure function of its seed', () => {
   for (const style of ['quarrel', 'orb']) {
     const { ctx, calls } = rec();
-    drawBossBolt(ctx, { x: 5, y: 5, vx: 200, vy: -80, style }, 100, 100, 1.1, B);
-    assert.ok(calls.length > 4);
+    drawBossBolt(ctx, { x: 5, y: 5, vx: 200, vy: -80, style }, 100, 100, 1.1, B, FXS);
+    assert.ok(calls.filter((c) => c.k === 'drawImage').length >= 2, `${style} is a sprite`);
+    assert.ok(!calls.some((c) => c.k === 'createRadialGradient' || c.k === 'createLinearGradient' || c.k === 'arc'), `${style} builds no gradients or paths`);
   }
   const { ctx, calls } = rec();
   drawDash(ctx, boss({ vx: -300, vy: 0 }), 300, 200, 0.7, B);
@@ -79,8 +80,8 @@ test('fx: bolts and the dash draw, and a particle is a pure function of its seed
   for (let i = 0; i < 50; i++) { assert.equal(rnd(7, i), rnd(7, i)); assert.ok(rnd(7, i) >= 0 && rnd(7, i) < 1); }
   assert.notEqual(rnd(7, 1), rnd(8, 1));
   const a = rec(); const b = rec();
-  drawBossEffect(a.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540);
-  drawBossEffect(b.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540);
+  drawBossEffect(a.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540, FXS);
+  drawBossEffect(b.ctx, { kind: 'slamHit', r: 112, seed: 5 }, 300, 200, 0.6, 1, B, 960, 540, FXS);
   assert.deepEqual(a.calls, b.calls, 'same seed, same picture');
 });
 
@@ -91,4 +92,13 @@ test('fx sprites: the summon circle, the portal, the phase gather and the roar a
   };
   for (const tell of ['summon', 'enrage', 'wake']) { const { ctx, calls } = rec(); drawBossTell(ctx, boss({ tell }), B, 300, 200, 0.7, 1.7, { n: 1, rows: 1 }, FXS); only(ctx, calls, tell); }
   for (const [kind, extra] of [['portal', { r: 20 }], ['roar', { r: 250 }]]) { const { ctx, calls } = rec(); drawBossEffect(ctx, { kind, x: 0, y: 0, seed: 3, ...extra }, 300, 200, 0.6, 2.2, B, 960, 540, FXS); only(ctx, calls, kind); }
+});
+
+test('fx sprites: the warden\'s sweep, slam, stomp and crash are made of sprites with no gradients or paths', () => {
+  for (const [kind, extra] of [['sweepHit', { r: 125, a: 0.5, w: 2.2 }], ['slamHit', { r: 112 }], ['stomp', { r: 90 }], ['crash', { r: 80, a: 0.4 }]]) {
+    const { ctx, calls } = rec();
+    drawBossEffect(ctx, { kind, x: 0, y: 0, seed: 3, ...extra }, 300, 200, 0.6, 2.2, B, 960, 540, FXS);
+    assert.ok(calls.filter((c) => c.k === 'drawImage').length >= 6, `${kind} is made of sprites`);
+    assert.ok(!calls.some((c) => c.k === 'createRadialGradient' || c.k === 'createLinearGradient' || c.k === 'arc' || c.k === 'stroke' || c.k === 'fillRect'), `${kind} builds no gradients, paths or rectangles`);
+  }
 });

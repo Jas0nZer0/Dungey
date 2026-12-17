@@ -11,6 +11,8 @@ import { bossDesignOf } from '../src/art/data.js';
 import { BOSS_SLOTS } from '../src/art.config.js';
 
 const H = BOSSES.sunken;
+import { FX_ART } from '../src/art/fxdata.js';
+const HAG_FXS = { img: {}, rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: 0, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
 const run = (ticks, each) => { for (let i = 0; i < ticks; i++) { updateGame(STEP); if (each) each(i); } };
 const secs = (s) => Math.round(s / STEP);
 
@@ -394,8 +396,8 @@ test('hag lash: the rays the telegraph draws are the strips that strike; the pla
 test('hag lash: the strike leaves a visual effect that draws over its whole life, and her tentacles thrash faster while it winds up', () => {
   const calls = [];
   const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
-  for (const k of [1, 0.9, 0.7, 0.5, 0.3, 0.1, 0.01]) assert.ok(drawBossEffect(ctx, { kind: 'lashHit', r: 310, a: 0.4, w: 46, n: 6, seed: 3 }, 300, 300, k, 2, H, 960, 540));
-  assert.ok(calls.length > 200);
+  for (const k of [1, 0.9, 0.7, 0.5, 0.3, 0.1, 0.01]) assert.ok(drawBossEffect(ctx, { kind: 'lashHit', r: 310, a: 0.4, w: 46, n: 6, seed: 3 }, 300, 300, k, 2, H, 960, 540, HAG_FXS));
+  assert.ok(calls.filter((c) => c.k === 'drawImage').length > 10, 'the splashes are sprites');
   const b = toHagBoss();
   const frames = (T0, state) => new Set(Array.from({ length: 60 }, (_, i) => bossPose({ ...b, ...state }, T0 + i * 0.01).leg)).size;
   const rest = frames(0, {});

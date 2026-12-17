@@ -46,12 +46,26 @@ export function blit(ctx, fxs, name, i, x, y, ax, ay, a = 1, rot = 0, flip = fal
   ctx.globalAlpha = prev;
 }
 
-// A ring of any radius laid out of short bright dashes (the `arc` sprite, 20 native px long, facing right) turned to run along the circle.
-export function arcRing(ctx, fxs, x, y, R, a, phase = 0, frame = 0) {
+// A ring of any radius laid out of short bright dashes (the `arc` sprite, 20 native px long, facing right) turned to run along the circle. `squash` < 1 makes it
+// an ellipse lying on the ground (its height is radius * squash).
+export function arcRing(ctx, fxs, x, y, R, a, phase = 0, frame = 0, squash = 1) {
   if (R < 8 || a <= 0.01) return;
-  const n = Math.max(8, Math.ceil((TAU * R) / 36));
+  const n = Math.max(8, Math.ceil((TAU * R * (0.5 + 0.5 * squash)) / 36));
   for (let i = 0; i < n; i++) {
     const t = phase + (i / n) * TAU;
-    blit(ctx, fxs, 'arc', (frame + i) % 3, x + Math.cos(t) * R, y + Math.sin(t) * R, 10, 4, a, t + Math.PI / 2);
+    const dx = -Math.sin(t) * R;
+    const dy = Math.cos(t) * R * squash;
+    blit(ctx, fxs, 'arc', (frame + i) % 3, x + Math.cos(t) * R, y + Math.sin(t) * R * squash, 10, 4, a, Math.atan2(dy, dx));
+  }
+}
+
+// Dashes of sprite `name` laid along the arc of radius R from angle t0 to t1 (each facing along the direction of travel, t0 -> t1), their opacity running from
+// `a0` at the start to `a1` at the end.
+export function arcSpan(ctx, fxs, name, x, y, R, t0, t1, ax, ay, step, a0, a1, frame = 0) {
+  const n = Math.max(1, Math.ceil(Math.abs(t1 - t0) * R / step));
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    const t = t0 + (t1 - t0) * f;
+    blit(ctx, fxs, name, (frame + i) % 3, x + Math.cos(t) * R, y + Math.sin(t) * R, ax, ay, a0 + (a1 - a0) * f, t + (t1 >= t0 ? Math.PI / 2 : -Math.PI / 2));
   }
 }

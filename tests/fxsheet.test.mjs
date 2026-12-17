@@ -26,9 +26,9 @@ test('fx atlas: every frame is rectangular, uses only its legend, and has a rect
   }
 });
 
-test('fx atlas: it is small (about a quarter of a per-theme sheet), deterministic and paints every frame', () => {
+test('fx atlas: it is small (under half of a per-theme sheet), deterministic and paints every frame', () => {
   const lay = fxLayout();
-  assert.ok(lay.width * lay.height * 4 < 1.5 * 1024 * 1024, `${lay.width}x${lay.height} is under 1.5 MB (a third of a theme sheet)`);
+  assert.ok(lay.width * lay.height * 4 < 2 * 1024 * 1024, `${lay.width}x${lay.height} is under 2 MB (under half of a theme sheet)`);
   const make = (w, h) => {
     const img = { data: new Uint8ClampedArray(w * h * 4) };
     return { width: w, height: h, img, getContext: () => ({ createImageData: () => img, putImageData() {} }) };

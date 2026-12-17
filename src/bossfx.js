@@ -7,7 +7,7 @@
 // did not cover. Colours come from the boss's `fx` (BOSSES in enemies.config.js): `danger` for the threatened area, `light` for the
 // bright edge and sparks, `dust` for the ground.
 
-import { blit, arcRing } from './fxkit.js';
+import { blit, arcRing, arcSpan } from './fxkit.js';
 import {
   tideTell, lashTell, whirlTell, eelTell, splash, lashHit, sever, drawEelBolt,
 } from './hagfx.js';
@@ -282,48 +282,25 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount, sprites = null) 
 
 // A quarrel or an orb with a glowing trail. `b` is an enemy projectile with a `style` ('quarrel' or 'orb').
 export function drawBossBolt(ctx, b, x, y, T, def, fxs = null) {
-  const F = fxOf(def);
+  if (b.style === 'eel') { drawEelBolt(ctx, b, x, y, T, def, fxs); return; } // the hag's own, in src/hagfx.js
+  if (b.style === 'soul') { drawSoulBolt(ctx, b, x, y, T, def, fxs); return; } // the lich's, in src/lichfx.js
   const sp = Math.hypot(b.vx, b.vy) || 1;
   const ux = b.vx / sp;
   const uy = b.vy / sp;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  if (b.style === 'eel') { ctx.restore(); drawEelBolt(ctx, b, x, y, T, def); return; } // the hag's own, in src/hagfx.js
-  if (b.style === 'soul') { ctx.restore(); drawSoulBolt(ctx, b, x, y, T, def, fxs); return; } // the lich's, in src/lichfx.js
-  if (b.style === 'orb') {
-    const pulse = 0.8 + 0.2 * Math.sin(T * 20 + b.x * 0.05);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, 12 * pulse);
-    g.addColorStop(0, rgba('255,255,255', 0.95));
-    g.addColorStop(0.35, rgba(F.light, 0.7));
-    g.addColorStop(1, rgba(F.danger, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(x, y, 12 * pulse, 0, TAU); ctx.fill();
-    for (let i = 1; i <= 4; i++) { ctx.fillStyle = rgba(F.danger, 0.4 / i); ctx.beginPath(); ctx.arc(x - ux * i * 5, y - uy * i * 5, 4.5 - i * 0.7, 0, TAU); ctx.fill(); }
-  } else {
-    const tail = 30;
-    const g = ctx.createLinearGradient(x - ux * tail, y - uy * tail, x, y);
-    g.addColorStop(0, rgba(F.danger, 0));
-    g.addColorStop(1, rgba(F.light, 0.85));
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(x - ux * tail, y - uy * tail); ctx.lineTo(x, y); ctx.stroke();
-    ctx.strokeStyle = rgba('255,255,255', 0.95);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(x - ux * 12, y - uy * 12); ctx.lineTo(x + ux * 3, y + uy * 3); ctx.stroke();
-    const h = ctx.createRadialGradient(x, y, 0, x, y, 9);
-    h.addColorStop(0, rgba('255,255,255', 0.9));
-    h.addColorStop(1, rgba(F.danger, 0));
-    ctx.fillStyle = h;
-    ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+  if (b.style === 'orb') { // a glowing orb with a short tail of fading ghosts
+    for (let i = 4; i >= 1; i--) blit(ctx, fxs, 'ghost', 0, x - ux * i * 6, y - uy * i * 6, 4, 4, 0.5 / i + 0.1);
+    blit(ctx, fxs, 'orb', Math.floor(T * 12 + b.x * 0.05) % 4, x, y, 8, 8, 1);
+  } else { // a crossbow quarrel, turned to face where it flies, with ghosts of light behind it
+    const ang = Math.atan2(b.vy, b.vx);
+    for (let i = 3; i >= 1; i--) blit(ctx, fxs, 'ghost', 0, x - ux * (14 + i * 9), y - uy * (14 + i * 9), 4, 4, 0.5 / i);
+    blit(ctx, fxs, 'quarrel', Math.floor(T * 14 + b.x * 0.1) % 3, x, y, 24, 4, 1, ang, Math.abs(ang) > Math.PI / 2);
   }
-  ctx.restore();
 }
 
 // ---------- impacts and big moments ----------
 
 // The slash: a crescent sweeping across the cone, a white-hot core, sparks and a faint shock beyond the reach.
-function sweepHit(ctx, fx, sx, sy, k, T, F) {
+function sweepHit(ctx, fx, sx, sy, k, T, F, fxs) {
   const u = 1 - k;
   const half = (fx.w || 2.2) / 2;
   const a0 = (fx.a ?? 0) - half;
@@ -331,96 +308,53 @@ function sweepHit(ctx, fx, sx, sy, k, T, F) {
   const R = fx.r;
   const head = a0 + (a1 - a0) * Math.min(1, u / 0.3);
   const tail = a0 + (a1 - a0) * clamp01((u - 0.12) / 0.75);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  if (head > tail) {
-    ctx.beginPath();
-    ctx.arc(sx, sy, R, tail, head);
-    ctx.arc(sx, sy, R * 0.62, head, tail, true);
-    ctx.closePath();
-    const g = ctx.createRadialGradient(sx, sy, R * 0.6, sx, sy, R);
-    g.addColorStop(0, rgba(F.danger, 0.1 * k));
-    g.addColorStop(0.7, rgba(F.light, 0.55 * k));
-    g.addColorStop(1, rgba('255,255,255', 0.95 * k));
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba('255,255,255', 0.95 * k);
-    ctx.lineWidth = 4 * k + 1;
-    ctx.beginPath(); ctx.arc(sx, sy, R * 0.97, tail, head); ctx.stroke();
-    ctx.strokeStyle = rgba(F.light, 0.5 * k);
-    ctx.lineWidth = 12 * k;
-    ctx.beginPath(); ctx.arc(sx, sy, R * 0.94, tail, head); ctx.stroke();
+  if (head > tail + 0.02) { // the crescent: three arcs of slash sprites, brightest at the head and thinning to the tail
+    for (const [r, a] of [[0.74, 0.7], [0.87, 0.9], [1, 1]]) arcSpan(ctx, fxs, 'slash', sx, sy, R * r, tail, head, 15, 15 * 0 + 6, 38, 0.1 * a * k, a * k, Math.floor(T * 14));
+    blit(ctx, fxs, 'burst', Math.min(4, Math.floor(u / 0.3 * 2)), sx + Math.cos(head) * R * 0.95, sy + Math.sin(head) * R * 0.95, 22, 22, k * 0.9); // a flare at the blade's edge
   }
-  for (let i = 0; i < 22; i++) { // sparks thrown off the edge
+  for (let i = 0; i < 16; i++) { // sparks thrown off the edge
     const a = a0 + (a1 - a0) * rnd(fx.seed ?? 0, i);
     const born = 0.05 + 0.3 * rnd(fx.seed ?? 0, i + 50);
     const f = clamp01((u - born) / 0.55);
     if (f <= 0 || f >= 1) continue;
-    const d = R * 0.95 + 70 * easeOut(f) * (0.5 + rnd(fx.seed ?? 0, i + 90));
+    const d = 70 * easeOut(f) * (0.5 + rnd(fx.seed ?? 0, i + 90));
     const dir = a + (rnd(fx.seed ?? 0, i + 130) - 0.5) * 0.8;
-    const x = sx + Math.cos(a) * R * 0.95 + Math.cos(dir) * (d - R * 0.95);
-    const y = sy + Math.sin(a) * R * 0.95 + Math.sin(dir) * (d - R * 0.95) + f * f * 16;
-    glowLine(ctx, x, y, x - Math.cos(dir) * 7 * (1 - f), y - Math.sin(dir) * 7 * (1 - f), F.light, 1.4, 1 - f);
+    blit(ctx, fxs, 'spark', (i + Math.floor(u * 8)) % 3, sx + Math.cos(a) * R * 0.95 + Math.cos(dir) * d, sy + Math.sin(a) * R * 0.95 + Math.sin(dir) * d + f * f * 16, 3, 3, 1 - f);
   }
-  ctx.strokeStyle = rgba(F.danger, 0.3 * k);
-  ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(sx, sy, R * (1 + 0.3 * easeOut(u)), a0, a1); ctx.stroke();
-  ctx.restore();
 }
 
-// The slam: a shockwave ring, a flash, dust and flying chips, and cracks that stay and fade.
-function slamHit(ctx, fx, sx, sy, k, T, F) {
+// The slam: a shockwave of arc dashes, a flare, dust puffs and flying chips, and cracks in the floor that stay and fade.
+function slamHit(ctx, fx, sx, sy, k, T, F, fxs) {
   const u = 1 - k;
   const R = fx.r;
   const seed = fx.seed ?? 7;
-  ctx.save();
   const ring = easeOut(clamp01(u / 0.4));
   const ringA = 1 - clamp01((u - 0.1) / 0.5);
-  if (ringA > 0) {
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R * (0.35 + 0.65 * ring));
-    g.addColorStop(0, rgba(F.light, 0.5 * ringA));
-    g.addColorStop(1, rgba(F.danger, 0.05 * ringA));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(sx, sy, R * (0.35 + 0.65 * ring), 0, TAU); ctx.fill();
-    ctx.strokeStyle = rgba('255,255,255', 0.9 * ringA);
-    ctx.lineWidth = 3 + 9 * ringA;
-    ctx.beginPath(); ctx.arc(sx, sy, R * (0.35 + 0.65 * ring), 0, TAU); ctx.stroke();
-    ctx.strokeStyle = rgba(F.light, 0.5 * ringA);
-    ctx.lineWidth = 16 * ringA;
-    ctx.beginPath(); ctx.arc(sx, sy, R * (0.3 + 0.65 * ring), 0, TAU); ctx.stroke();
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.lineCap = 'round';
   const crackA = clamp01(k * 1.6);
-  ctx.strokeStyle = rgba('10,6,12', 0.8 * crackA); // the scar in the floor: dark, with a hot seam
-  ctx.lineWidth = 5;
-  crackLines(ctx, sx, sy, R * (0.3 + 0.7 * easeOut(clamp01(u * 4))), 9, seed);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = rgba(F.danger, 0.8 * crackA * crackA);
-  ctx.lineWidth = 2;
-  crackLines(ctx, sx, sy, R * (0.3 + 0.7 * easeOut(clamp01(u * 4))), 9, seed);
-  ctx.globalCompositeOperation = 'source-over';
-  for (let i = 0; i < 24; i++) { // dust rolling out
+  const reach = R * (0.3 + 0.7 * easeOut(clamp01(u * 4)));
+  for (let i = 0; i < 7; i++) { // the scar in the floor
     const a = rnd(seed, i) * TAU;
-    const f = clamp01((u - 0.02) / 0.7);
+    const d = reach * (0.35 + 0.45 * rnd(seed, i + 9));
+    blit(ctx, fxs, 'crack', i % 3, sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.8, 18, 18, crackA * 0.95, rnd(seed, i + 20) * TAU);
+  }
+  blit(ctx, fxs, 'crack', 0, sx, sy, 18, 18, crackA, 0.5);
+  if (ringA > 0) {
+    arcRing(ctx, fxs, sx, sy, R * (0.35 + 0.65 * ring), ringA * 0.95, u * 4, 0);
+    arcRing(ctx, fxs, sx, sy, R * (0.28 + 0.6 * ring), ringA * 0.6, -u * 3, 1);
+  }
+  if (u < 0.3) blit(ctx, fxs, 'burst', Math.min(4, Math.floor(u / 0.3 * 5)), sx, sy, 22, 22, 1 - u / 0.45);
+  const f = clamp01((u - 0.02) / 0.7);
+  for (let i = 0; i < 14; i++) { // dust rolling out
+    const a = rnd(seed, i) * TAU;
     const d = R * 0.9 * easeOut(f) * (0.45 + 0.55 * rnd(seed, i + 30));
-    ctx.fillStyle = rgba(F.dust, 0.42 * (1 - f) * (1 - f));
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.8 - f * 16, 4 + 10 * f * rnd(seed, i + 60), 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'smoke', Math.min(4, Math.floor(f * 5 + rnd(seed, i + 50) * 0.8)), sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.8 - f * 16, 17, 17, 0.75 * (1 - f) * (1 - f));
   }
-  for (let i = 0; i < 12; i++) { // chips of floor thrown up
+  const fc = clamp01(u / 0.8);
+  for (let i = 0; i < 10; i++) { // chips of floor thrown up
     const a = rnd(seed, i + 100) * TAU;
-    const f = clamp01(u / 0.8);
     const sp = 60 + 110 * rnd(seed, i + 120);
-    const x = sx + Math.cos(a) * sp * f * 0.8;
-    const y = sy + Math.sin(a) * sp * f * 0.5 - Math.sin(f * Math.PI) * (30 + 50 * rnd(seed, i + 140));
-    ctx.fillStyle = rgba('40,30,36', 1 - f);
-    ctx.fillRect(Math.round(x), Math.round(y), 4, 4);
-    ctx.fillStyle = rgba(F.light, (1 - f) * 0.7);
-    ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
+    blit(ctx, fxs, 'chip', i % 3, sx + Math.cos(a) * sp * fc * 0.8, sy + Math.sin(a) * sp * fc * 0.5 - Math.sin(fc * Math.PI) * (30 + 50 * rnd(seed, i + 140)), 3, 3, 1 - fc);
   }
-  ctx.restore();
 }
 
 // A squire arrives: a ring on the ground (the elliptical ring sprites growing), a column of light and a burst of motes.
@@ -557,96 +491,65 @@ export function drawDash(ctx, e, sx, sy, T, def) {
   ctx.restore();
 }
 
-// The boss lands at the end of a charge: dust thrown out, chips of floor and a flash at its feet. No ring: nothing is hit here.
-function stomp(ctx, fx, sx, sy, k, T, F) {
+// The boss lands at the end of a charge: dust thrown out, chips of floor and a flare at its feet, all sprites. No ring: nothing is hit here.
+function stomp(ctx, fx, sx, sy, k, T, F, fxs) {
   const u = 1 - k;
   const seed = fx.seed ?? 9;
   const fy = sy + fx.r * 0.3;
-  ctx.save();
-  for (let i = 0; i < 30; i++) {
+  const f = clamp01(u / 0.8);
+  for (let i = 0; i < 16; i++) {
     const a = rnd(seed, i) * TAU;
-    const f = clamp01(u / 0.8);
     const d = fx.r * (0.5 + 1.1 * rnd(seed, i + 30)) * easeOut(f);
-    ctx.fillStyle = rgba(F.dust, 0.85 * (1 - f) * (1 - f));
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * d * 1.3, fy + Math.sin(a) * d * 0.75 - f * 14, 7 + 15 * f * rnd(seed, i + 60), 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'smoke', Math.min(4, Math.floor(f * 5 + rnd(seed, i + 60) * 0.8)), sx + Math.cos(a) * d * 1.3, fy + Math.sin(a) * d * 0.75 - f * 14, 17, 17, 0.9 * (1 - f) * (1 - f));
   }
-  ctx.globalCompositeOperation = 'lighter';
-  const flash = 1 - clamp01(u / 0.25);
-  if (flash > 0) {
-    const g = ctx.createRadialGradient(sx, fy, 0, sx, fy, fx.r);
-    g.addColorStop(0, rgba(F.light, 0.55 * flash));
-    g.addColorStop(1, rgba(F.danger, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(sx, fy, fx.r, 0, TAU); ctx.fill();
-  }
-  for (let i = 0; i < 10; i++) {
+  if (u < 0.3) blit(ctx, fxs, 'burst', Math.min(4, Math.floor((u / 0.3) * 5)), sx, fy, 22, 22, 1 - u / 0.4);
+  const fc = clamp01(u / 0.7);
+  for (let i = 0; i < 8; i++) {
     const a = rnd(seed, i + 100) * TAU;
-    const f = clamp01(u / 0.7);
     const sp = 40 + 90 * rnd(seed, i + 120);
-    ctx.fillStyle = rgba(F.light, (1 - f) * 0.9);
-    ctx.fillRect(Math.round(sx + Math.cos(a) * sp * f), Math.round(fy + Math.sin(a) * sp * f * 0.5 - Math.sin(f * Math.PI) * (20 + 36 * rnd(seed, i + 140))), 3, 3);
+    blit(ctx, fxs, 'chip', i % 3, sx + Math.cos(a) * sp * fc, fy + Math.sin(a) * sp * fc * 0.5 - Math.sin(fc * Math.PI) * (20 + 36 * rnd(seed, i + 140)), 3, 3, 1 - fc);
   }
-  ctx.restore();
 }
 
-// A charge ends in a wall or an object: rubble and sparks thrown back along the line it came in on, a hot flash and a ring of dust.
-function crash(ctx, fx, sx, sy, k, T, F) {
+// A charge ends in a wall or an object: rubble, dust and sparks thrown back along the line it came in on and a flare at the impact, all sprites.
+function crash(ctx, fx, sx, sy, k, T, F, fxs) {
   const u = 1 - k;
   const seed = fx.seed ?? 11;
   const a = fx.a ?? 0;
-  const bx = -Math.cos(a);
-  const by = -Math.sin(a);
-  ctx.save();
-  for (let i = 0; i < 26; i++) { // dust and rubble sprayed back and sideways
-    const spread = (rnd(seed, i) - 0.5) * 2.2;
-    const ang = Math.atan2(by, bx) + spread;
-    const f = clamp01(u / 0.8);
+  const back = Math.atan2(-Math.sin(a), -Math.cos(a));
+  const f = clamp01(u / 0.8);
+  for (let i = 0; i < 14; i++) { // dust sprayed back and sideways
+    const ang = back + (rnd(seed, i) - 0.5) * 2.2;
     const d = (30 + 120 * rnd(seed, i + 30)) * easeOut(f);
-    ctx.fillStyle = rgba(F.dust, 0.7 * (1 - f) * (1 - f));
-    ctx.beginPath(); ctx.arc(sx + Math.cos(ang) * d, sy + Math.sin(ang) * d - f * 12, 5 + 12 * f * rnd(seed, i + 60), 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'smoke', Math.min(4, Math.floor(f * 5 + rnd(seed, i + 60) * 0.8)), sx + Math.cos(ang) * d, sy + Math.sin(ang) * d - f * 12, 17, 17, 0.85 * (1 - f) * (1 - f));
   }
-  for (let i = 0; i < 12; i++) { // chips of the wall
-    const ang = Math.atan2(by, bx) + (rnd(seed, i + 100) - 0.5) * 1.6;
-    const f = clamp01(u / 0.75);
+  const fc = clamp01(u / 0.75);
+  for (let i = 0; i < 10; i++) { // chips of the wall
+    const ang = back + (rnd(seed, i + 100) - 0.5) * 1.6;
     const sp = 60 + 130 * rnd(seed, i + 120);
-    const x = sx + Math.cos(ang) * sp * f;
-    const y = sy + Math.sin(ang) * sp * f - Math.sin(f * Math.PI) * (16 + 30 * rnd(seed, i + 140)) + 60 * f * f;
-    ctx.fillStyle = rgba('40,30,36', 1 - f);
-    ctx.fillRect(Math.round(x), Math.round(y), 5, 5);
+    blit(ctx, fxs, 'chip', i % 3, sx + Math.cos(ang) * sp * fc, sy + Math.sin(ang) * sp * fc - Math.sin(fc * Math.PI) * (16 + 30 * rnd(seed, i + 140)) + 60 * fc * fc, 3, 3, 1 - fc);
   }
-  ctx.globalCompositeOperation = 'lighter';
-  const flash = 1 - clamp01(u / 0.3);
-  if (flash > 0) {
-    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, fx.r * 1.1);
-    g.addColorStop(0, rgba('255,255,255', 0.8 * flash));
-    g.addColorStop(0.4, rgba(F.light, 0.5 * flash));
-    g.addColorStop(1, rgba(F.danger, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(sx, sy, fx.r * 1.1, 0, TAU); ctx.fill();
+  if (u < 0.3) blit(ctx, fxs, 'burst', Math.min(4, Math.floor((u / 0.3) * 5)), sx, sy, 22, 22, 1 - u / 0.4);
+  const fs = clamp01((u - 0.02) / 0.5);
+  if (fs < 1) for (let i = 0; i < 10; i++) { // sparks
+    const ang = back + (rnd(seed, i + 200) - 0.5) * 2.4;
+    const d = (40 + 110 * rnd(seed, i + 220)) * easeOut(fs);
+    blit(ctx, fxs, 'spark', (i + Math.floor(u * 9)) % 3, sx + Math.cos(ang) * d, sy + Math.sin(ang) * d, 3, 3, 1 - fs);
   }
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 14; i++) { // sparks
-    const ang = Math.atan2(by, bx) + (rnd(seed, i + 200) - 0.5) * 2.4;
-    const f = clamp01((u - 0.02) / 0.5);
-    if (f >= 1) continue;
-    const d = (40 + 110 * rnd(seed, i + 220)) * easeOut(f);
-    glowLine(ctx, sx + Math.cos(ang) * d, sy + Math.sin(ang) * d, sx + Math.cos(ang) * (d - 9), sy + Math.sin(ang) * (d - 9), F.light, 1.4, 1 - f);
-  }
-  ctx.restore();
 }
 
 // Draws one boss effect; returns false for a kind this module does not own.
 export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H, fxs = null) {
   const F = fxOf(def);
   switch (fx.kind) {
-    case 'sweepHit': sweepHit(ctx, fx, sx, sy, k, T, F); return true;
-    case 'slamHit': slamHit(ctx, fx, sx, sy, k, T, F); return true;
+    case 'sweepHit': sweepHit(ctx, fx, sx, sy, k, T, F, fxs); return true;
+    case 'slamHit': slamHit(ctx, fx, sx, sy, k, T, F, fxs); return true;
     case 'portal': portal(ctx, fx, sx, sy, k, T, F, fxs); return true;
-    case 'stomp': stomp(ctx, fx, sx, sy, k, T, F); return true;
-    case 'crash': crash(ctx, fx, sx, sy, k, T, F); return true;
-    case 'splash': splash(ctx, fx, sx, sy, k, T, def); return true;
-    case 'lashHit': lashHit(ctx, fx, sx, sy, k, T, def); return true;
-    case 'sever': sever(ctx, fx, sx, sy, k, T, def); return true;
+    case 'stomp': stomp(ctx, fx, sx, sy, k, T, F, fxs); return true;
+    case 'crash': crash(ctx, fx, sx, sy, k, T, F, fxs); return true;
+    case 'splash': splash(ctx, fx, sx, sy, k, T, def, fxs); return true;
+    case 'lashHit': lashHit(ctx, fx, sx, sy, k, T, def, fxs); return true;
+    case 'sever': sever(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'soulBurst': soulBurst(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'blinkOut': blinkOut(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'blinkIn': blinkIn(ctx, fx, sx, sy, k, T, def, fxs); return true;

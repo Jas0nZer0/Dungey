@@ -2,7 +2,7 @@
 // fills with soft edges and stacked translucent strokes (src/fxkit.js `soft`) rather than crisp outlines, her own water-and-violet colours rather than white.
 // Every telegraph draws the very numbers its attack then uses (`e.plan`, the lash strips, the eels' curve), so what is covered is exactly what is shown.
 import {
-  TAU, rgba, clamp01, easeOut, rnd, soft, fxOf,
+  TAU, rgba, clamp01, easeOut, rnd, soft, fxOf, blit, arcRing,
 } from './fxkit.js';
 import { handHazard } from './lichfx.js';
 
@@ -357,27 +357,21 @@ function whirlpool(ctx, h, camX, camY, T, F, W, foam, tel = null) {
 // ---------- impacts ----------
 
 // She casts: soft water rings and droplets thrown up round her.
-export function splash(ctx, fx, sx, sy, k, T, def) {
-  const F = fxOf(def);
+export function splash(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const u = 1 - k;
   const seed = fx.seed ?? 5;
-  const W = F.water ?? F.danger;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 2; i++) { // two rings of water flattened on the floor
     const f = clamp01(u * 1.3 - i * 0.2);
     if (f <= 0 || f >= 1) continue;
-    soft(ctx, i ? W : F.light, 10 * (1 - f) + 3, (1 - f) * 0.7, (c) => c.ellipse(sx, sy + fx.r * 0.45, fx.r * (0.5 + easeOut(f)), fx.r * (0.25 + 0.5 * easeOut(f)), 0, 0, TAU));
+    arcRing(ctx, fxs, sx, sy + fx.r * 0.45, fx.r * (0.5 + easeOut(f)), (1 - f) * 0.9, f * 3 + i, i, 0.55);
   }
-  for (let i = 0; i < 22; i++) { // droplets
+  for (let i = 0; i < 14; i++) { // droplets
     const a = -Math.PI / 2 + (rnd(seed, i) - 0.5) * 2.4;
     const f = clamp01((u - rnd(seed, i + 40) * 0.15) / 0.8);
     if (f <= 0 || f >= 1) continue;
     const sp = 60 + 110 * rnd(seed, i + 80);
-    ctx.fillStyle = rgba(F.foam ?? F.light, (1 - f) * 0.55);
-    ctx.beginPath(); ctx.arc(fx.x === undefined ? sx : sx + Math.cos(a) * sp * f, sy + fx.r * 0.3 + Math.sin(a) * sp * f + 220 * f * f, 2.6 * (1 - f) + 0.8, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'drop', i % 3, sx + Math.cos(a) * sp * f, sy + fx.r * 0.3 + Math.sin(a) * sp * f + 220 * f * f, 3, 4, 1 - f);
   }
-  ctx.restore();
 }
 
 // The lash lands: a tentacle whips out along each strip (wavy while it extends, straight when it slams down, then it drags back). Drawn under the boss. Violet body with
@@ -403,59 +397,44 @@ export function lashRayPoint(fx, i, t, T, tl) {
 }
 
 // The slap of the tentacle tips on the floor. The tentacles themselves are drawn with the body (drawTentacles), stretched along the rays.
-export function lashHit(ctx, fx, sx, sy, k, T, def) {
-  const F = fxOf(def);
-  const tentL = F.tentLight ?? F.light;
+export function lashHit(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const tl = lashTimeline(fx, k);
   const n = fx.n ?? 6;
-  ctx.save();
   for (let i = 0; i < n; i++) {
     const a = (fx.a ?? 0) + i * (TAU / n);
     const L = fx.r * tl.ext;
     if (L < 4) continue;
     const tipx = sx + Math.cos(a) * L;
     const tipy = sy + Math.sin(a) * L;
-    const hit = clamp01((tl.u - 0.12) / 0.4); // the slam at the tip
+    const hit = clamp01((tl.u - 0.12) / 0.4); // the slap at the tip: a ring of water on the floor and droplets thrown up
     if (hit > 0 && hit < 1) {
-      ctx.globalCompositeOperation = 'lighter';
-      soft(ctx, F.water ?? tentL, 9 * (1 - hit) + 3, (1 - hit) * 0.7, (c) => c.ellipse(tipx, tipy + 4, 10 + 30 * hit, 4 + 11 * hit, 0, 0, TAU));
-      for (let d = 0; d < 7; d++) {
+      arcRing(ctx, fxs, tipx, tipy + 4, 10 + 30 * hit, (1 - hit) * 0.9, hit * 2 + i, i, 0.45);
+      for (let d = 0; d < 6; d++) {
         const ang = rnd(fx.seed ?? 3, i * 9 + d) * TAU;
-        ctx.fillStyle = rgba(F.foam ?? F.light, (1 - hit) * 0.5);
-        ctx.beginPath(); ctx.arc(tipx + Math.cos(ang) * 22 * hit, tipy + Math.sin(ang) * 10 * hit - Math.sin(hit * Math.PI) * 14, 2.2 * (1 - hit) + 0.6, 0, TAU); ctx.fill();
+        blit(ctx, fxs, 'drop', (d + i) % 3, tipx + Math.cos(ang) * 22 * hit, tipy + Math.sin(ang) * 10 * hit - Math.sin(hit * Math.PI) * 14, 3, 4, (1 - hit) * 0.9);
       }
-      ctx.globalCompositeOperation = 'source-over';
     }
   }
-  ctx.restore();
 }
 
 // A tentacle is shot off: a burst of violet ink and water, soft rings, drifting droplets.
-export function sever(ctx, fx, sx, sy, k, T, def) {
-  const F = fxOf(def);
+export function sever(ctx, fx, sx, sy, k, T, def, fxs = null) {
   const u = 1 - k;
   const seed = fx.seed ?? 5;
-  const tent = F.tent ?? F.danger;
-  ctx.save();
-  for (let i = 0; i < 18; i++) {
+  const f = clamp01(u / 0.85);
+  for (let i = 0; i < 10; i++) { // ink thrown out and falling, in the tentacle's colour
     const a = rnd(seed, i) * TAU;
-    const f = clamp01(u / 0.85);
     const d = (14 + 52 * rnd(seed, i + 30)) * easeOut(f);
-    ctx.fillStyle = rgba(tent, 0.6 * (1 - f));
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.8 + 26 * f * f, 3 + 5 * (1 - f) * rnd(seed, i + 60), 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'inkpuff', Math.min(4, Math.floor(f * 5 + rnd(seed, i + 60) * 0.8)), sx + Math.cos(a) * d, sy + Math.sin(a) * d * 0.8 + 26 * f * f, 15, 15, 0.9 * (1 - f));
   }
-  ctx.globalCompositeOperation = 'lighter';
-  const f = clamp01(u / 0.6);
-  soft(ctx, F.tentLight ?? F.light, 12 * (1 - f) + 3, (1 - f) * 0.6, (c) => c.arc(sx, sy, 8 + 40 * easeOut(f), 0, TAU));
-  ctx.restore();
+  if (u < 0.3) blit(ctx, fxs, 'burst', Math.min(4, Math.floor((u / 0.3) * 5)), sx, sy, 22, 22, 1 - u / 0.4);
+  const fr = clamp01(u / 0.6);
+  arcRing(ctx, fxs, sx, sy, 8 + 40 * easeOut(fr), (1 - fr) * 0.9, fr * 2, 2);
 }
 
 // The eel bolt: a tapering body following the path the head took, in her water colours, with a small bright eye.
-export function drawEelBolt(ctx, b, x, y, T, def) {
-  const F = fxOf(def);
+export function drawEelBolt(ctx, b, x, y, T, def, fxs = null) {
   const sp = Math.hypot(b.vx, b.vy) || 1;
-  const ux = b.vx / sp;
-  const uy = b.vy / sp;
   const pts = [];
   for (let k = 0; k <= 9; k++) {
     const tau = k * 0.03;
@@ -464,19 +443,9 @@ export function drawEelBolt(ctx, b, x, y, T, def) {
     const off = b.wob.amp * Math.sin(b.wob.freq * t + b.wob.phase);
     pts.push([b.bx - b.vx * tau - (b.vy / sp) * off - (b.x - x), b.by - b.vy * tau + (b.vx / sp) * off - (b.y - y)]);
   }
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  for (let k = pts.length - 1; k > 0; k--) {
-    const f = 1 - k / pts.length;
-    const a = pts[k];
-    const c = pts[k - 1];
-    soft(ctx, k % 2 ? F.danger : F.light, 4 + 8 * f, 0.25 + 0.5 * f, (g) => { g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); });
-  }
-  const eye = ctx.createRadialGradient(x + ux * 2, y + uy * 2, 0, x + ux * 2, y + uy * 2, 6);
-  eye.addColorStop(0, rgba(F.light, 0.8));
-  eye.addColorStop(1, rgba(F.light, 0));
-  ctx.fillStyle = eye;
-  ctx.beginPath(); ctx.arc(x + ux * 2, y + uy * 2, 6, 0, TAU); ctx.fill();
-  ctx.restore();
+  const hx = pts.length > 2 ? x - pts[2][0] : b.vx; // the head faces along the weave
+  const hy = pts.length > 2 ? y - pts[2][1] : b.vy;
+  const ang = Math.atan2(hy, hx);
+  for (let k = 9; k >= 4; k -= 2) if (pts[k]) blit(ctx, fxs, 'ghost', 0, pts[k][0], pts[k][1], 4, 4, 0.5 - k * 0.035);
+  blit(ctx, fxs, 'eel', Math.floor(T * 12 + b.x * 0.05) % 4, x, y, 20, 7, 1, ang, Math.abs(ang) > Math.PI / 2);
 }
