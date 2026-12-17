@@ -78,7 +78,7 @@ let minimap = makeMinimap();
 export const getMinimap = () => minimap;
 export const artBuildLog = () => getArt().buildLog; // atlas builds so far, for profiling
 const getArt = () => (art ??= createArt({ makeCanvas: (w, h) => makeCanvas(w, h) }));
-const fxSprites = (def) => { const f = getArt().fx(def?.id ?? 'keep'); return { img: f.canvas, rects: f.rects }; }; // the effect sprites of that boss (src/art/fxsheet.js)
+const fxSprites = (def) => { const f = getArt().fx(def?.id ?? 'keep'); return { img: f.canvas, rects: f.rects, tiles: f.tiles }; }; // the effect sprites of that boss (src/art/fxsheet.js)
 
 // The sheet in use for the world being drawn: S.canvas is the atlas, R the rectangle table.
 let S = null;
@@ -884,7 +884,7 @@ function drawEnemies() {
         drawBoss(e, sx - (e.vx / sp) * g * 24, sy - (e.vy / sp) * g * 24, left, true);
         ctx.globalAlpha = 1;
       }
-      if (e.state === 'attack' && e.attack === 'charge') drawDash(ctx, e, sx, sy, T, e.def);
+      if (e.state === 'attack' && e.attack === 'charge') drawDash(ctx, e, sx, sy, T, e.def, fxSprites(e.def));
       drawBoss(e, sx, sy, left, white);
     } else blitCreature(`${look}:${name}${f}${suffix ? `:${suffix}` : ''}`, look, sx, sy);
     const aura = e.type === 'boss' ? (e.def?.looks?.[e.phase - 1]?.aura ?? (e.phase >= 2 ? 6 : 0)) : 0;

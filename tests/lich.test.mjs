@@ -150,7 +150,7 @@ test('lich tells and effects draw for every attack, the soul wisp, the grave han
     b.def = L; b.attack = a; b.tell = a; b.aim = 0.3;
     b.plan = a === 'hands' ? { kind: 'hands', spots: [{ x: b.x + 100, y: b.y }, { x: b.x - 80, y: b.y + 60 }], radius: L.hands.radius, stagger: 0.16 } : a === 'blink' ? { kind: 'blink', x: b.x + 150, y: b.y + 40 } : null;
     const { ctx, calls } = fake();
-    const spr = { img: {}, rects: Object.fromEntries([0, 1, 2, 3].map((i) => [`rune46:${i}`, { x: i * 60, y: 0, w: 104, h: 104 }])) };
+    const spr = { img: {}, tiles: Object.fromEntries(['d50', 'd25', 'd12', 'wave'].flatMap((d) => ['danger', 'light', 'track', 'tent'].map((c) => [`${d}:${c}`, {}]))), rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: i * 10, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
     assert.ok(drawBossTell(ctx, b, L, 100, 100, 0.7, 2, { n: 3, rows: 1 }, spr), `${a} has a tell`);
     assert.ok(calls.length > 2, `${a} tell draws something`);
     if (a === 'hands') assert.equal(calls.filter((c) => c.k === 'drawImage').length, 2, 'one rune-circle sprite per grave');
@@ -170,8 +170,8 @@ test('lich tells and effects draw for every attack, the soul wisp, the grave han
     assert.ok(!g.calls.some((c) => c.k === 'createRadialGradient' || c.k === 'arc'), `${kind} builds no gradients or paths`);
   }
   const h = fake();
-  drawHazards(h.ctx, [{ kind: 'hand', x: 100, y: 100, r: 46, delay: 0.3, erupt: 0.45, linger: 0.9, t: 0, seed: 1 }, { kind: 'hand', x: 200, y: 100, r: 46, delay: 0, erupt: 0.45, linger: 0.9, t: 0.5, seed: 2 }], 0, 0, 1, L);
-  assert.ok(h.calls.length > 20, 'a marked grave and a risen hand draw');
+  drawHazards(h.ctx, [{ kind: 'hand', x: 100, y: 100, r: 46, delay: 0.3, erupt: 0.45, linger: 0.9, t: 0, seed: 1 }, { kind: 'hand', x: 200, y: 100, r: 46, delay: 0, erupt: 0.45, linger: 0.9, t: 0.5, seed: 2 }], 0, 0, 1, L, { ...fxs, hands: { img: {}, rects: { 'big:hand0': { x: 0, y: 0, w: 96, h: 120 }, 'big:hand2': { x: 0, y: 0, w: 96, h: 120 }, 'big:hand4': { x: 0, y: 0, w: 96, h: 120 } } } });
+  assert.ok(h.calls.length > 8, 'a marked grave and a risen hand draw');
 });
 
 test('lich pose: his casts raise the arms and the staff, and the poses are finite', () => {

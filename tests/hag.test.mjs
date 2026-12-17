@@ -12,7 +12,7 @@ import { BOSS_SLOTS } from '../src/art.config.js';
 
 const H = BOSSES.sunken;
 import { FX_ART } from '../src/art/fxdata.js';
-const HAG_FXS = { img: {}, rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: 0, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
+const HAG_FXS = { img: {}, tiles: Object.fromEntries(['d50', 'd25', 'd12', 'wave'].flatMap((d) => ['danger', 'light', 'track', 'tent'].map((c) => [`${d}:${c}`, {}]))), rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: 0, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
 const run = (ticks, each) => { for (let i = 0; i < ticks; i++) { updateGame(STEP); if (each) each(i); } };
 const secs = (s) => Math.round(s / STEP);
 
@@ -103,8 +103,9 @@ test('hag tide: a planned wall of water has gaps wide enough to stand in, inside
       const calls = [];
       const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
       b.tell = 'tide';
-      drawBossTell(ctx, b, b.def, 100, 100, 0.8, 1, { n: 0, rows: 1, eels: 0 });
-      assert.ok(calls.filter((c) => c.k === 'fillRect').length >= 2, 'danger lanes and safe lanes drawn as soft fills');
+      drawBossTell(ctx, b, b.def, 100, 100, 0.8, 1, { n: 0, rows: 1, eels: 0 }, HAG_FXS);
+      assert.ok(calls.filter((c) => c.k === 'rect').length >= 2, 'danger lanes and safe lanes drawn as dither zones');
+      assert.ok(!calls.some((c) => c.k === 'createLinearGradient' || c.k === 'createRadialGradient'), 'no gradients');
       assert.ok(!calls.some((c) => c.k === 'strokeRect'), 'no hard outlines');
       b.state = 'walk';
       b.stateT = 9;
@@ -264,12 +265,12 @@ test('hag: her death clears the water, and the new effects and bolts draw over t
   assert.equal(game.hazards.length, 0);
   const calls = [];
   const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
-  for (const k of [1, 0.5, 0.05]) assert.ok(drawBossEffect(ctx, { kind: 'splash', r: 90, seed: 3 }, 100, 100, k, 1, H, 960, 540));
-  drawBossBolt(ctx, { x: 100, y: 100, vx: 200, vy: 0, bx: 100, by: 100, t: 0.5, style: 'eel', wob: { amp: 24, freq: 7, phase: 0 } }, 100, 100, 1, H);
+  for (const k of [1, 0.5, 0.05]) assert.ok(drawBossEffect(ctx, { kind: 'splash', r: 90, seed: 3 }, 100, 100, k, 1, H, 960, 540, HAG_FXS));
+  drawBossBolt(ctx, { x: 100, y: 100, vx: 200, vy: 0, bx: 100, by: 100, t: 0.5, style: 'eel', wob: { amp: 24, freq: 7, phase: 0 } }, 100, 100, 1, H, HAG_FXS);
   drawHazards(ctx, [
     { kind: 'tide', axis: 'y', dir: -1, from: 0, to: 600, e0: 900, e1: 300, pos: 600, thick: 64, speed: 230, damage: 2, gaps: [[100, 250], [400, 520]], delay: 0, hit: false, t: 1 },
     { kind: 'whirl', x: 300, y: 300, pullR: 125, core: 30, life: 0.3, pull: 150, damage: 1, t: 2 },
-  ], 0, 0, 1.5, H);
+  ], 0, 0, 1.5, H, HAG_FXS);
   assert.ok(calls.length > 40);
 });
 
@@ -353,8 +354,8 @@ test('hag lash: the rays the telegraph draws are the strips that strike; the pla
     const calls = [];
     const ctx = new Proxy({}, { get: (_t, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : (...a) => { calls.push({ k, a }); }), set: () => true });
     b.tell = 'lash';
-    drawBossTell(ctx, b, H, 300, 300, 0.7, 1, { n: 0, rows: 1, eels: 0 });
-    const strips = calls.filter((c) => c.k === 'fillRect' && c.a[2] === H.lash.length && c.a[3] === H.lash.width);
+    drawBossTell(ctx, b, H, 300, 300, 0.7, 1, { n: 0, rows: 1, eels: 0 }, HAG_FXS);
+    const strips = calls.filter((c) => c.k === 'rect' && c.a[2] === H.lash.length && c.a[3] === H.lash.width);
     assert.ok(strips.length >= n, `${n} filled strips drawn`);
     // the strike: a gap centred on her aim is safe, a ray is not
     game.hazards.length = 0;

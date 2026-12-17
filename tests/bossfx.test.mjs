@@ -19,7 +19,7 @@ function rec() {
 }
 // the boss effect sprites (src/art/fxsheet.js): every frame of every sprite has a rect
 import { FX_ART } from '../src/art/fxdata.js';
-const FXS = { img: {}, rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: 0, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
+const FXS = { img: {}, tiles: Object.fromEntries(['d50', 'd25', 'd12', 'wave'].flatMap((d) => ['danger', 'light', 'track'].map((c) => [`${d}:${c}`, {}]))), rects: Object.fromEntries(Object.keys(FX_ART).flatMap((n) => FX_ART[n].frames.map((rows, i) => [`${n}:${i}`, { x: 0, y: 0, w: rows[0].length * 2, h: rows.length * 2 }]))) };
 const boss = (o) => ({ x: 0, y: 0, w: 80, aim: 0.4, phase: 1, vx: 100, vy: 20, ...o });
 
 test('fx: every tell draws at every point of its windup, and only the tells this module owns', () => {
@@ -35,21 +35,24 @@ test('fx: every tell draws at every point of its windup, and only the tells this
 
 test('fx: the telegraphs show the attack\'s real area (same radius, arc, lane and bolt count)', () => {
   let { ctx, calls } = rec();
-  drawBossTell(ctx, boss({ tell: 'slam' }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
-  assert.ok(calls.some((c) => c.k === 'arc' && c.a[2] === B.slam.radius), 'the slam ring is the slam radius');
+  drawBossTell(ctx, boss({ tell: 'slam' }), B, 300, 200, 1, 0, { n: 1, rows: 1 }, FXS);
+  assert.ok(calls.some((c) => c.k === 'arc' && c.a[2] === B.slam.radius), 'the slam disc is the slam radius');
+  const ringAt = calls.filter((c) => c.k === 'translate' && Math.abs(Math.hypot(c.a[0] - 300, c.a[1] - 200) - B.slam.radius) < 1.5);
+  assert.ok(ringAt.length >= 12, `the ring of dashes lies on the slam radius (${ringAt.length})`);
   ({ ctx, calls } = rec());
-  drawBossTell(ctx, boss({ tell: 'sweep', aim: 0 }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
+  drawBossTell(ctx, boss({ tell: 'sweep', aim: 0 }), B, 300, 200, 1, 0, { n: 1, rows: 1 }, FXS);
   const arcs = calls.filter((c) => c.k === 'arc' && c.a[2] === B.sweep.radius);
   assert.ok(arcs.length >= 2);
   assert.ok(arcs.some((c) => Math.abs(c.a[3] + B.sweep.arc / 2) < 1e-9 && Math.abs(c.a[4] - B.sweep.arc / 2) < 1e-9), 'the cone spans the sweep arc');
   ({ ctx, calls } = rec());
-  drawBossTell(ctx, boss({ tell: 'charge', aim: 0, chargeLen: 400 }), B, 300, 200, 1, 0, { n: 1, rows: 1 });
-  const rails = calls.filter((c) => c.k === 'lineTo' && c.a[0] === 400);
-  assert.ok(rails.length >= 10, 'two tramlines, each stroked several times for the soft edge, run to the end of the path');
-  assert.ok(rails.every((c) => Math.abs(Math.abs(c.a[1]) - 40 * 0.92) < 1e-9), 'along the two edges of the boss');
+  drawBossTell(ctx, boss({ tell: 'charge', aim: 0, chargeLen: 400 }), B, 300, 200, 1, 0, { n: 1, rows: 1 }, FXS);
+  assert.ok(calls.some((c) => c.k === 'rect' && c.a[0] === 80 * 0.2 && Math.abs(c.a[2] - (400 - 80 * 0.2)) < 1e-9), 'the lane runs from the boss to the end of the path');
+  const rails = calls.filter((c) => c.k === 'translate' && Math.abs(Math.abs(c.a[1]) - (40 * 0.92 - 2)) < 1.2);
+  assert.ok(rails.length >= 8 && Math.max(...rails.map((c) => c.a[0])) > 330, 'two tramlines of dashes along the edges of the boss run to the end of the path');
   ({ ctx, calls } = rec());
-  drawBossTell(ctx, boss({ tell: 'fan' }), B, 300, 200, 1, 0, { n: 7, rows: 2 });
-  assert.equal(calls.filter((c) => c.k === 'lineTo').length, 14, 'one ray per bolt, in every row');
+  drawBossTell(ctx, boss({ tell: 'fan' }), B, 300, 200, 1, 0, { n: 7, rows: 2 }, FXS);
+  const angles = new Set(calls.filter((c) => c.k === 'rotate').map((c) => c.a[0].toFixed(6)));
+  assert.equal(angles.size, 14, 'one ray of dashes per bolt, in every row');
 });
 
 test('fx: every impact draws through its whole life, and the death and roar fill the view', () => {
@@ -64,7 +67,7 @@ test('fx: every impact draws through its whole life, and the death and roar fill
   assert.equal(drawBossEffect(rec().ctx, { kind: 'spark' }, 0, 0, 0.5, 0, B, 960, 540), false);
   const { ctx, calls } = rec();
   drawBossEffect(ctx, { kind: 'roar', r: 250 }, 300, 200, 0.9, 0, B, 960, 540, FXS);
-  assert.ok(calls.some((c) => c.k === 'fillRect' && c.a[2] === 960 && c.a[3] === 540), 'the roar flashes the whole view');
+  assert.ok(calls.some((c) => c.k === 'rect' && c.a[2] === 960 && c.a[3] === 540), 'the roar flashes the whole view');
 });
 
 test('fx: bolts and the dash draw, and a particle is a pure function of its seed', () => {
@@ -75,8 +78,8 @@ test('fx: bolts and the dash draw, and a particle is a pure function of its seed
     assert.ok(!calls.some((c) => c.k === 'createRadialGradient' || c.k === 'createLinearGradient' || c.k === 'arc'), `${style} builds no gradients or paths`);
   }
   const { ctx, calls } = rec();
-  drawDash(ctx, boss({ vx: -300, vy: 0 }), 300, 200, 0.7, B);
-  assert.ok(calls.length > 10);
+  drawDash(ctx, boss({ vx: -300, vy: 0 }), 300, 200, 0.7, B, FXS);
+  assert.ok(calls.filter((c) => c.k === 'drawImage').length > 10, 'the dash is sprites');
   for (let i = 0; i < 50; i++) { assert.equal(rnd(7, i), rnd(7, i)); assert.ok(rnd(7, i) >= 0 && rnd(7, i) < 1); }
   assert.notEqual(rnd(7, 1), rnd(8, 1));
   const a = rec(); const b = rec();

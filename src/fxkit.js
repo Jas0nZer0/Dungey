@@ -62,10 +62,43 @@ export function arcRing(ctx, fxs, x, y, R, a, phase = 0, frame = 0, squash = 1) 
 // Dashes of sprite `name` laid along the arc of radius R from angle t0 to t1 (each facing along the direction of travel, t0 -> t1), their opacity running from
 // `a0` at the start to `a1` at the end.
 export function arcSpan(ctx, fxs, name, x, y, R, t0, t1, ax, ay, step, a0, a1, frame = 0) {
-  const n = Math.max(1, Math.ceil(Math.abs(t1 - t0) * R / step));
+  const n = Math.min(200, Math.max(1, Math.ceil((Math.abs(t1 - t0) * R) / Math.max(4, step))));
   for (let i = 0; i <= n; i++) {
     const f = i / n;
     const t = t0 + (t1 - t0) * f;
     blit(ctx, fxs, name, (frame + i) % 3, x + Math.cos(t) * R, y + Math.sin(t) * R, ax, ay, a0 + (a1 - a0) * f, t + (t1 >= t0 ? Math.PI / 2 : -Math.PI / 2));
   }
+}
+
+// Fill the shape `pathFn` draws with a pixel-art dither tile (`tile` is a key of fxs.tiles such as 'd25:danger'; the patterns are cached on the tile's canvas) at opacity `a`.
+// This is how the area an attack covers is shown: the exact geometry of the hit, filled with sprite art rather than a gradient.
+export function zone(ctx, fxs, tile, a, pathFn) {
+  const t = fxs?.tiles?.[tile];
+  if (!t || a <= 0.01) return;
+  if (!t._pat || t._ctx !== ctx) { t._pat = ctx.createPattern(t, 'repeat'); t._ctx = ctx; }
+  const prev = ctx.globalAlpha;
+  ctx.save();
+  ctx.globalAlpha = prev * clamp01(a);
+  ctx.fillStyle = t._pat;
+  ctx.beginPath();
+  pathFn(ctx);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Dashes of the `arc` sprite laid end to end along the segment (x0, y0) -> (x1, y1), opacity running from a0 to a1: a pixel-art line.
+export function dashLine(ctx, fxs, x0, y0, x1, y1, a0, a1, frame = 0, step = 34) {
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 4) return;
+  const ang = Math.atan2(y1 - y0, x1 - x0);
+  const n = Math.max(1, Math.round(len / step));
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n;
+    blit(ctx, fxs, 'arc', (frame + i) % 3, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, 10, 4, a0 + (a1 - a0) * f, ang);
+  }
+}
+
+// Dots (the `spark` sprite) along a path given as points [x, y], fading out toward the end.
+export function dotPath(ctx, fxs, pts, a0, a1, frame = 0) {
+  pts.forEach((p, i) => blit(ctx, fxs, 'spark', (frame + i) % 3, p[0], p[1], 3, 3, a0 + (a1 - a0) * (i / Math.max(1, pts.length - 1))));
 }

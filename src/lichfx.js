@@ -2,7 +2,7 @@
 // stacked translucent strokes (src/fxkit.js `soft`), no crisp outlines, his own green-and-bone colours (`fx` in BOSSES.crypt).
 // Every telegraph draws the very numbers its attack then uses (`e.plan`, the wisps' weave), so what is covered is exactly what is shown.
 import {
-  TAU, rgba, clamp01, easeOut, rnd, soft, fxOf, blit, arcRing,
+  TAU, rgba, clamp01, easeOut, rnd, soft, fxOf, blit, arcRing, zone, dashLine, dotPath,
 } from './fxkit.js';
 
 const byPhase = (list, e) => list[Math.min(e.phase, list.length) - 1];
@@ -21,29 +21,24 @@ function runeCircle(ctx, x, y, r, k, T, F, seed = 0, sprites = null) {
 
 // ---------- telegraphs ----------
 
-// The soul wisps: a faint weaving line for every wisp, the very curve it will follow, fading with distance.
-export function soulsTell(ctx, sx, sy, e, B, p, T) {
-  const F = fxOf(B);
+// The soul wisps: a dotted weaving line for every wisp, the very curve it will follow, fading with distance.
+export function soulsTell(ctx, sx, sy, e, B, p, T, fxs = null) {
   const S = B.souls;
   const n = byPhase(S.count, e);
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < n; i++) {
     const a = e.aim + S.spread * (n === 1 ? 0 : i / (n - 1) - 0.5);
     const ux = Math.cos(a);
     const uy = Math.sin(a);
     const phase = (i % 2) * Math.PI;
     const len = Math.min(380, S.speed * S.life);
-    for (let s = 0; s < 28; s++) {
-      const d0 = (s / 28) * len;
-      const d1 = ((s + 1) / 28) * len;
-      const o0 = S.amp * Math.sin(S.freq * (d0 / S.speed) + phase);
-      const o1 = S.amp * Math.sin(S.freq * (d1 / S.speed) + phase);
-      const f = 1 - s / 28;
-      soft(ctx, s % 2 ? F.danger : (F.soul ?? F.light), 5 + 3 * f, (0.1 + 0.45 * p) * f, (c) => { c.moveTo(sx + ux * d0 - uy * o0, sy + uy * d0 + ux * o0); c.lineTo(sx + ux * d1 - uy * o1, sy + uy * d1 + ux * o1); });
+    const pts = [];
+    for (let s = 1; s <= 24; s++) {
+      const d = (s / 24) * len;
+      const o = S.amp * Math.sin(S.freq * (d / S.speed) + phase);
+      pts.push([sx + ux * d - uy * o, sy + uy * d + ux * o]);
     }
+    dotPath(ctx, fxs, pts, 0.7 + 0.3 * p, 0.1, Math.floor(T * 6));
   }
-  ctx.restore();
 }
 
 // The graves: a circle of runes at every spot, filling in as the attack nears; the later ones are a little fainter (they open later).
@@ -58,55 +53,32 @@ export function handsTell(ctx, sx, sy, e, B, p, T, sprites = null) {
   ctx.restore();
 }
 
-// The bone ring: a ring swelling round him and a soft ray out through every gap, which is where to stand.
-export function novaTell(ctx, sx, sy, e, B, p, T) {
-  const F = fxOf(B);
+// The bone ring: a ring of dashes swelling round him over a dithered disc, and a dashed ray out through every gap, which is where to stand.
+export function novaTell(ctx, sx, sy, e, B, p, T, fxs = null) {
   const N = B.nova;
   const per = N.bolts / N.gaps;
-  ctx.save();
   const R = 40 + 150 * easeOut(p);
-  const g = ctx.createRadialGradient(sx, sy, R * 0.4, sx, sy, R);
-  g.addColorStop(0, rgba(F.danger, 0));
-  g.addColorStop(0.85, rgba(F.danger, 0.1 + 0.18 * p));
-  g.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'lighter';
-  soft(ctx, F.soul ?? F.light, 9, 0.25 + 0.4 * p, (c) => c.arc(sx, sy, R * 0.9, 0, TAU));
+  zone(ctx, fxs, 'd12:danger', 0.25 + 0.25 * p, (c) => c.arc(sx, sy, R, 0, TAU));
+  arcRing(ctx, fxs, sx, sy, R * 0.9, 0.5 + 0.4 * p, T * 0.8, 0);
   for (let gi = 0; gi < N.gaps; gi++) { // the safe gaps
-    const a = e.aim + (gi * per / N.bolts) * TAU;
-    for (let s = 0; s < 14; s++) {
-      const d0 = 30 + s * 22;
-      soft(ctx, F.light, 8, (0.45 * (1 - s / 14)) * (0.4 + 0.6 * p), (c) => { c.moveTo(sx + Math.cos(a) * d0, sy + Math.sin(a) * d0); c.lineTo(sx + Math.cos(a) * (d0 + 22), sy + Math.sin(a) * (d0 + 22)); });
-    }
+    const a = e.aim + ((gi * per) / N.bolts) * TAU;
+    dashLine(ctx, fxs, sx + Math.cos(a) * 30, sy + Math.sin(a) * 30, sx + Math.cos(a) * 330, sy + Math.sin(a) * 330, 0.55 + 0.35 * p, 0.05, gi, 38);
+    blit(ctx, fxs, 'spark', Math.floor(T * 8) % 3, sx + Math.cos(a) * (R * 0.9), sy + Math.sin(a) * (R * 0.9), 3, 3, 1);
   }
-  ctx.restore();
 }
 
-// The blink: smoke gathering round him and a circle of runes where he will step out.
+// The blink: a ring gathering on him and a circle of runes with a column of light where he will step out.
 export function blinkTell(ctx, sx, sy, e, B, p, T, sprites = null) {
   const pl = e.plan;
   if (!pl) return;
   const F = fxOf(B);
   const ox = sx - e.x;
   const oy = sy - e.y;
-  ctx.save();
-  // here: a ring contracting on him
-  const rr = e.w * (1.2 - 0.8 * p);
-  ctx.globalCompositeOperation = 'lighter';
-  soft(ctx, F.soul ?? F.light, 9, 0.3 + 0.5 * p, (c) => c.arc(sx, sy, rr, 0, TAU));
-  // there: runes, and a column of light that thickens
-  const dx = pl.x + ox;
+  arcRing(ctx, sprites, sx, sy, e.w * (1.2 - 0.8 * p), 0.4 + 0.5 * p, -T * 2, 0); // here: a ring contracting on him
+  const dx = pl.x + ox; // there: runes, and a column of light that strengthens
   const dy = pl.y + oy;
-  ctx.globalCompositeOperation = 'source-over';
   runeCircle(ctx, dx, dy, e.w * 0.85, 0.3 + 0.7 * p, T, F, 2, sprites);
-  ctx.globalCompositeOperation = 'lighter';
-  const col = ctx.createLinearGradient(0, dy - 150, 0, dy);
-  col.addColorStop(0, rgba(F.light, 0));
-  col.addColorStop(1, rgba(F.soul ?? F.light, 0.28 * p));
-  ctx.fillStyle = col;
-  ctx.fillRect(dx - 16 - 8 * p, dy - 150, 32 + 16 * p, 150);
-  ctx.restore();
+  blit(ctx, sprites, 'column', Math.floor(T * 14) % 4, dx, dy + 6, 13, 96, 0.2 + 0.6 * p);
 }
 
 // ---------- the grave hands (hazards) ----------
@@ -129,10 +101,9 @@ export function handHazard(ctx, h, camX, camY, T, def, sprites) {
   const fade = h.t < total - 0.3 ? 1 : clamp01((total - h.t) / 0.3);
   // the ring: the grave's reach
   runeCircle(ctx, x, y, h.r, (h.t < h.erupt ? 0.9 : 0.55) * fade, T, F, h.seed, sprites);
-  ctx.globalCompositeOperation = 'lighter';
-  if (h.t < h.erupt + 0.12) { // the burst: a ring flying out
+  if (h.t < h.erupt + 0.12) { // the burst: a ring of dashes flying out
     const f = clamp01(h.t / (h.erupt + 0.12));
-    soft(ctx, F.light, 6 * (1 - f) + 2, (1 - f) * 0.7, (c) => c.arc(x, y, h.r * (0.5 + 0.7 * f), 0, TAU));
+    arcRing(ctx, sprites, x, y, h.r * (0.5 + 0.7 * f), (1 - f) * 0.9, f * 2, 0);
   }
   ctx.globalCompositeOperation = 'source-over';
   // the hand: one of five frames by how far the burst has got; the last frame (closed) holds for the linger, then it sinks and fades
@@ -146,11 +117,9 @@ export function handHazard(ctx, h, camX, camY, T, def, sprites) {
     ctx.drawImage(hs.img, r.x, r.y, r.w, r.h, Math.round(x - 24 * 2), Math.round(y - 56 * 2 + sink), r.w, r.h); // the sprite's ground point is its native (24, 56)
     ctx.globalAlpha = 1;
   }
-  ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 6; i++) { // soul motes drifting up
     const f = (T * 0.8 + rnd(h.seed, i)) % 1;
-    ctx.fillStyle = rgba(F.soul ?? F.light, 0.6 * (1 - f) * fade);
-    ctx.beginPath(); ctx.arc(x + (rnd(h.seed + 4, i) - 0.5) * h.r * 1.2, y - f * 70, 2.2 * (1 - f) + 0.6, 0, TAU); ctx.fill();
+    blit(ctx, sprites, 'spark', (i + Math.floor(T * 6)) % 3, x + (rnd(h.seed + 4, i) - 0.5) * h.r * 1.2, y - f * 70, 3, 3, (1 - f) * fade);
   }
   ctx.restore();
 }

@@ -1,5 +1,6 @@
 // Boss attack effects (T7): the telegraphs that show where an attack will land, the impacts, the bolts and the big moments (a phase
-// roar, a death). Drawing only, straight onto the canvas with gradients and strokes: no atlas art, no particle pool, no state. Every
+// roar, a death). Drawing only, and all of it from pixel-art sprites (the per-boss effects atlas, src/art/fxsheet.js, with the zone
+// tiles and helpers of src/fxkit.js): no gradients or strokes, so it keeps the art style of the rest of the game. No particle pool and no state: every
 // particle is computed from the effect's seed and its progress, so a pause freezes it and the simulation never sees it.
 //
 // Fairness: a telegraph is drawn with exactly the geometry the attack uses (the same radius, arc, lane width and bolt angles), and
@@ -7,7 +8,9 @@
 // did not cover. Colours come from the boss's `fx` (BOSSES in enemies.config.js): `danger` for the threatened area, `light` for the
 // bright edge and sparks, `dust` for the ground.
 
-import { blit, arcRing, arcSpan } from './fxkit.js';
+import {
+  blit, arcRing, arcSpan, zone, dashLine, dotPath,
+} from './fxkit.js';
 import {
   tideTell, lashTell, whirlTell, eelTell, splash, lashHit, sever, drawEelBolt,
 } from './hagfx.js';
@@ -30,210 +33,84 @@ export function rnd(a, b) {
 export const DEFAULT_FX = { danger: '255,84,48', light: '255,238,176', dust: '168,156,140' };
 const fxOf = (def) => ({ ...DEFAULT_FX, ...(def?.fx ?? {}) });
 
-function wedge(ctx, x, y, r, a0, a1) {
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.arc(x, y, r, a0, a1);
-  ctx.closePath();
-}
-
-// A glowing line: a wide faint stroke, a narrower one and a white-hot core.
-function glowLine(ctx, x0, y0, x1, y1, col, width, alpha) {
-  ctx.lineCap = 'round';
-  for (const [w, a, c] of [[width * 3, alpha * 0.18, col], [width * 1.6, alpha * 0.45, col], [width * 0.6, alpha, '255,255,255']]) {
-    ctx.strokeStyle = rgba(c, a);
-    ctx.lineWidth = w;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
-    ctx.stroke();
-  }
-}
-
 // ---------- telegraphs ----------
+// Every telegraph is drawn from sprites: the exact shape of the hit area is filled with a pixel-art dither tile (`zone`) and outlined with dashes (the `arc` sprite),
+// with ticks, sparks and flares from the effects atlas (src/art/fxsheet.js). No gradients and no strokes, so it keeps the art style of the rest of the game.
+
+const wedgePath = (x, y, r, a0, a1) => (c) => { c.moveTo(x, y); c.arc(x, y, r, a0, a1); c.closePath(); };
+const discPath = (x, y, r) => (c) => c.arc(x, y, r, 0, TAU);
 
 // The sweep: the cone fills in from one edge to the other as the windup runs; the strike lands when it is full.
-function sweepTell(ctx, sx, sy, e, B, p, T, F) {
+function sweepTell(ctx, sx, sy, e, B, p, T, F, fxs) {
   const R = B.sweep.radius;
   const a0 = e.aim - B.sweep.arc / 2;
   const a1 = e.aim + B.sweep.arc / 2;
   const aP = a0 + (a1 - a0) * p;
-  ctx.save();
-  const g = ctx.createRadialGradient(sx, sy, R * 0.25, sx, sy, R);
-  g.addColorStop(0, rgba(F.danger, 0));
-  g.addColorStop(1, rgba(F.danger, 0.1 + 0.12 * p));
-  ctx.fillStyle = g;
-  wedge(ctx, sx, sy, R, a0, a1);
-  ctx.fill();
-  if (p > 0.01) { // the part the blade has "covered" so far
-    const h = ctx.createRadialGradient(sx, sy, R * 0.2, sx, sy, R);
-    h.addColorStop(0, rgba(F.danger, 0.04));
-    h.addColorStop(1, rgba(F.danger, 0.2 + 0.28 * p));
-    ctx.fillStyle = h;
-    wedge(ctx, sx, sy, R, a0, aP);
-    ctx.fill();
-  }
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba(F.light, 0.18 + 0.2 * p); // the rim
-  ctx.lineWidth = 7;
-  ctx.beginPath(); ctx.arc(sx, sy, R, a0, a1); ctx.stroke();
-  ctx.strokeStyle = rgba(F.light, 0.55 + 0.4 * p);
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(sx, sy, R, a0, a1); ctx.stroke();
-  for (const a of [a0, a1]) glowLine(ctx, sx + Math.cos(a) * 44, sy + Math.sin(a) * 44, sx + Math.cos(a) * R, sy + Math.sin(a) * R, F.danger, 2, 0.5 + 0.3 * p);
-  glowLine(ctx, sx + Math.cos(aP) * 44, sy + Math.sin(aP) * 44, sx + Math.cos(aP) * R, sy + Math.sin(aP) * R, F.light, 2.5, 0.9); // the scan line
-  ctx.strokeStyle = rgba(F.light, 0.5);
-  ctx.lineWidth = 2;
-  for (let a = a0 + 0.06; a < a1; a += 0.11) { // tick marks inside the rim
-    ctx.beginPath();
-    ctx.moveTo(sx + Math.cos(a) * (R - 9), sy + Math.sin(a) * (R - 9));
-    ctx.lineTo(sx + Math.cos(a) * (R - 2), sy + Math.sin(a) * (R - 2));
-    ctx.stroke();
-  }
-  if (p > 0.82) { ctx.fillStyle = rgba('255,255,255', (p - 0.82) * 1.1); wedge(ctx, sx, sy, R, a0, a1); ctx.fill(); }
-  ctx.restore();
+  zone(ctx, fxs, 'd25:danger', 0.45 + 0.3 * p, wedgePath(sx, sy, R, a0, a1));
+  if (p > 0.01) zone(ctx, fxs, 'd50:danger', 0.55 + 0.35 * p, wedgePath(sx, sy, R, a0, aP)); // the part the blade has covered so far
+  arcSpan(ctx, fxs, 'arc', sx, sy, R, a0, a1, 10, 4, 34, 0.5 + 0.4 * p, 0.5 + 0.4 * p, Math.floor(T * 6)); // the rim
+  for (const a of [a0, a1]) dashLine(ctx, fxs, sx + Math.cos(a) * 44, sy + Math.sin(a) * 44, sx + Math.cos(a) * R, sy + Math.sin(a) * R, 0.75, 0.75, 1); // the edges
+  dashLine(ctx, fxs, sx + Math.cos(aP) * 44, sy + Math.sin(aP) * 44, sx + Math.cos(aP) * R, sy + Math.sin(aP) * R, 1, 1, Math.floor(T * 10)); // the scan line
+  for (let a = a0 + 0.08; a < a1; a += 0.22) blit(ctx, fxs, 'spark', Math.floor(T * 6 + a * 9) % 3, sx + Math.cos(a) * (R - 8), sy + Math.sin(a) * (R - 8), 3, 3, 0.5 + 0.4 * p); // ticks inside the rim
+  if (p > 0.82) zone(ctx, fxs, 'd50:light', (p - 0.82) * 2.2, wedgePath(sx, sy, R, a0, a1));
 }
 
 // The slam: a disc grows out from the boss to the full radius; rune ticks turn on the rim and cracks spread from its feet.
-function slamTell(ctx, sx, sy, e, B, p, T, F) {
+function slamTell(ctx, sx, sy, e, B, p, T, F, fxs) {
   const R = B.slam.radius;
-  ctx.save();
   const rp = R * (0.12 + 0.88 * p);
-  const g = ctx.createRadialGradient(sx, sy, rp * 0.3, sx, sy, rp);
-  g.addColorStop(0, rgba(F.danger, 0.04));
-  g.addColorStop(1, rgba(F.danger, 0.16 + 0.3 * p));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(sx, sy, rp, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = rgba(F.danger, 0.22 + 0.2 * p);
-  ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = rgba(F.light, 0.55 + 0.4 * p);
-  ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = rgba('255,255,255', 0.5 * p); // the front of the growing disc
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(sx, sy, rp, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = rgba(F.light, 0.6);
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 28; i++) { // rune ticks turning on the rim
-    const a = T * 0.7 + (i * TAU) / 28;
-    ctx.beginPath();
-    ctx.moveTo(sx + Math.cos(a) * (R - 11), sy + Math.sin(a) * (R - 11));
-    ctx.lineTo(sx + Math.cos(a) * (R - 3), sy + Math.sin(a) * (R - 3));
-    ctx.stroke();
+  zone(ctx, fxs, 'd25:danger', 0.5 + 0.3 * p, discPath(sx, sy, rp));
+  arcRing(ctx, fxs, sx, sy, R, 0.55 + 0.4 * p, T * 0.7, 0); // the full reach
+  arcRing(ctx, fxs, sx, sy, rp, 0.5 * p + 0.2, -T * 0.5, 1); // the front of the growing disc
+  for (let i = 0; i < 20; i++) { // rune ticks turning on the rim
+    const a = T * 0.7 + (i * TAU) / 20;
+    blit(ctx, fxs, 'spark', (i + Math.floor(T * 6)) % 3, sx + Math.cos(a) * (R - 8), sy + Math.sin(a) * (R - 8), 3, 3, 0.7);
   }
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = rgba(F.light, 0.55 * p); // cracks creep out from under it
-  ctx.lineWidth = 2;
-  crackLines(ctx, sx, sy, R * 0.5 * p, 8, 11);
-  if (p > 0.85) { ctx.fillStyle = rgba('255,255,255', (p - 0.85) * 0.9); ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.fill(); }
-  ctx.restore();
+  for (let i = 0; i < 5; i++) { // cracks creep out from under it
+    const a = rnd(11, i) * TAU;
+    blit(ctx, fxs, 'crack', i % 3, sx + Math.cos(a) * R * 0.4 * p, sy + Math.sin(a) * R * 0.4 * p, 18, 18, p * 0.9, rnd(11, i + 9) * TAU);
+  }
+  if (p > 0.85) zone(ctx, fxs, 'd50:light', (p - 0.85) * 1.8, discPath(sx, sy, R));
 }
 
-// Jagged lines radiating from (x, y), the same on every frame for one `seed`.
-function crackLines(ctx, x, y, len, n, seed) {
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + rnd(seed, i) * 0.5;
-    const L = len * (0.55 + 0.45 * rnd(seed + 1, i));
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    let cx = x; let cy = y; let ca = a;
-    for (let s = 1; s <= 4; s++) {
-      ca += (rnd(seed + 2, i * 7 + s) - 0.5) * 0.7;
-      cx += Math.cos(ca) * (L / 4);
-      cy += Math.sin(ca) * (L / 4);
-      ctx.lineTo(cx, cy);
-    }
-    ctx.stroke();
-  }
-}
-
-// The volley: a ray for every bolt, brightening toward the shot, and a muzzle flare gathering at the boss.
-function fanTell(ctx, sx, sy, e, B, p, T, F, n, rows) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+// The volley: a dotted ray for every bolt, brightening toward the shot, and a flare gathering at the boss.
+function fanTell(ctx, sx, sy, e, B, p, T, F, n, rows, fxs) {
   const step = n === 1 ? 0 : B.fan.spread / (n - 1);
   for (let r = 0; r < rows; r++) {
     for (let i = 0; i < n; i++) {
       const a = e.aim + B.fan.spread * (n === 1 ? 0 : i / (n - 1) - 0.5) + (r % 2 ? step / 2 : 0);
       const len = 270 * (1 - 0.24 * r);
-      const x0 = sx + Math.cos(a) * (e.w / 2);
-      const y0 = sy + Math.sin(a) * (e.w / 2);
-      const x1 = sx + Math.cos(a) * len;
-      const y1 = sy + Math.sin(a) * len;
-      const g = ctx.createLinearGradient(x0, y0, x1, y1);
-      g.addColorStop(0, rgba(F.light, (0.35 + 0.5 * p) * (r ? 0.6 : 1)));
-      g.addColorStop(1, rgba(F.danger, 0));
-      ctx.strokeStyle = g;
-      ctx.lineWidth = r ? 1.5 : 2.2;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      const d = ((T * 220 + i * 37 + r * 61) % len);
-      if (d > e.w / 2) { // a pulse running down the ray
-        ctx.fillStyle = rgba(F.light, 0.5 * p + 0.15);
-        ctx.beginPath(); ctx.arc(sx + Math.cos(a) * d, sy + Math.sin(a) * d, 2.4, 0, TAU); ctx.fill();
-      }
+      dashLine(ctx, fxs, sx + Math.cos(a) * (e.w / 2), sy + Math.sin(a) * (e.w / 2), sx + Math.cos(a) * len, sy + Math.sin(a) * len, (0.4 + 0.5 * p) * (r ? 0.6 : 1), 0.05, r, 40);
+      const d = (T * 220 + i * 37 + r * 61) % len; // a pulse running down the ray
+      if (d > e.w / 2) blit(ctx, fxs, 'spark', Math.floor(T * 8 + i) % 3, sx + Math.cos(a) * d, sy + Math.sin(a) * d, 3, 3, 0.5 * p + 0.3);
     }
   }
-  const mx = sx + Math.cos(e.aim) * (e.w / 2 + 4);
-  const my = sy + Math.sin(e.aim) * (e.w / 2 + 4);
-  const rad = 10 + 26 * p;
-  const g = ctx.createRadialGradient(mx, my, 0, mx, my, rad);
-  g.addColorStop(0, rgba('255,255,255', 0.85 * p));
-  g.addColorStop(0.4, rgba(F.light, 0.5 * p));
-  g.addColorStop(1, rgba(F.danger, 0));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(mx, my, rad, 0, TAU); ctx.fill();
-  ctx.restore();
+  blit(ctx, fxs, 'burst', Math.min(4, Math.floor(p * 4.99)), sx + Math.cos(e.aim) * (e.w / 2 + 4), sy + Math.sin(e.aim) * (e.w / 2 + 4), 22, 22, 0.3 + 0.7 * p);
 }
 
-// The charge: two blurred red tramlines on the floor along the line it will run, from the boss to the wall or object it will stop at
-// (`e.chargeLen`, worked out from the real path). They are brightest at the boss and fade away with distance, and they pulse while it
-// winds up, a little faster and harder as the strike nears. A little dust is kicked up behind its heels.
-function chargeTell(ctx, sx, sy, e, B, p, T, F) {
+// The charge: two tramlines of dashes on the floor along the line it will run, from the boss to the wall or object it will stop at (`e.chargeLen`, worked out from
+// the real path), over a faint dithered lane. They are brightest at the boss and fade with distance, and pulse while it winds up, faster and harder as the strike
+// nears. Dust is kicked up behind its heels and a ring marks where it will stop.
+function chargeTell(ctx, sx, sy, e, B, p, T, F, fxs) {
   const len = e.chargeLen ?? (B.charge.speed * (B.charge.time ?? 0.6));
-  const half = e.w / 2 * 0.92; // the rails run along the edges of its body
-  const track = F.track ?? F.danger;
+  const half = (e.w / 2) * 0.92;
   const pulse = 0.5 + 0.5 * Math.sin(T * (13 + 9 * p));
   const strength = (0.55 + 0.45 * pulse) * (0.65 + 0.35 * p);
   ctx.save();
   ctx.translate(sx, sy);
   ctx.rotate(e.aim);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineCap = 'butt';
-  for (const side of [-1, 1]) {
-    for (const [w, a] of [[34, 0.16], [24, 0.22], [16, 0.3], [9, 0.45], [4, 0.8]]) { // stacked strokes: a soft, blurred edge
-      const g = ctx.createLinearGradient(0, 0, len, 0);
-      g.addColorStop(0, rgba(track, a * strength));
-      g.addColorStop(0.4, rgba(track, a * strength * 0.7));
-      g.addColorStop(0.75, rgba(track, a * strength * 0.3));
-      g.addColorStop(1, rgba(track, 0));
-      ctx.strokeStyle = g;
-      ctx.lineWidth = w;
-      ctx.beginPath();
-      ctx.moveTo(e.w * 0.2, side * half);
-      ctx.lineTo(len, side * half);
-      ctx.stroke();
-    }
-  }
-  const end = ctx.createRadialGradient(len, 0, 0, len, 0, half * 1.2); // a faint glow where it will stop
-  end.addColorStop(0, rgba(track, 0.2 * strength));
-  end.addColorStop(1, rgba(track, 0));
-  ctx.fillStyle = end;
-  ctx.beginPath(); ctx.arc(len, 0, half * 1.2, 0, TAU); ctx.fill();
+  zone(ctx, fxs, 'd12:track', 0.55 * strength, (c) => c.rect(e.w * 0.2, -half, len - e.w * 0.2, half * 2)); // the lane between the rails
+  for (const side of [-1, 1]) for (let row = 0; row < 2; row++) dashLine(ctx, fxs, e.w * 0.2, side * (half + row * 5 - 2), len, side * (half + row * 5 - 2), strength * (row ? 0.55 : 0.95), 0, Math.floor(T * 8) + row, 36);
+  arcRing(ctx, fxs, len, 0, half * 1.1, 0.5 * strength, T, 2); // where it will stop
   ctx.restore();
-  ctx.save(); // dust behind its heels
   const ux = Math.cos(e.aim);
   const uy = Math.sin(e.aim);
   const fy = sy + e.w * 0.3;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 6; i++) { // dust behind its heels
     const f = (T * 1.6 + rnd(30, i)) % 1;
     const side = (rnd(31, i) - 0.5) * e.w * 0.9;
-    ctx.fillStyle = rgba(F.dust, 0.3 * (1 - f) * (0.4 + 0.6 * p));
-    ctx.beginPath(); ctx.arc(sx - ux * (e.w * 0.3 + f * 40) - uy * side, fy - uy * (e.w * 0.3 + f * 40) + ux * side - f * 10, 4 + f * 8, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'smoke', Math.min(4, Math.floor(f * 4)), sx - ux * (e.w * 0.3 + f * 40) - uy * side, fy - uy * (e.w * 0.3 + f * 40) + ux * side - f * 10, 17, 17, 0.6 * (1 - f) * (0.4 + 0.6 * p));
   }
-  ctx.restore();
 }
 
 // Calling the squires: the pixel-art rune circle (effects atlas `rune64`, turning) centred on the boss where they will appear, with sparks rising off it.
@@ -260,18 +137,18 @@ function gatherTell(ctx, sx, sy, e, B, p, T, F, fxs) {
 export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount, sprites = null) {
   const F = fxOf(B);
   switch (e.tell) {
-    case 'sweep': sweepTell(ctx, sx, sy, e, B, p, T, F); return true;
-    case 'slam': slamTell(ctx, sx, sy, e, B, p, T, F); return true;
-    case 'fan': fanTell(ctx, sx, sy, e, B, p, T, F, fanCount.n, fanCount.rows); return true;
-    case 'charge': chargeTell(ctx, sx, sy, e, B, p, T, F); return true;
+    case 'sweep': sweepTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
+    case 'slam': slamTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
+    case 'fan': fanTell(ctx, sx, sy, e, B, p, T, F, fanCount.n, fanCount.rows, sprites); return true;
+    case 'charge': chargeTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
     case 'summon': summonTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
-    case 'tide': tideTell(ctx, sx, sy, e, B, p, T); return true;
-    case 'lash': lashTell(ctx, sx, sy, e, B, p, T, fanCount.lash ?? B.lash.rays[Math.min(e.phase, B.lash.rays.length) - 1]); return true;
-    case 'whirl': whirlTell(ctx, sx, sy, e, B, p, T); return true;
-    case 'eel': eelTell(ctx, sx, sy, e, B, p, T, fanCount.eels ?? 5); return true;
-    case 'souls': soulsTell(ctx, sx, sy, e, B, p, T); return true;
+    case 'tide': tideTell(ctx, sx, sy, e, B, p, T, sprites); return true;
+    case 'lash': lashTell(ctx, sx, sy, e, B, p, T, fanCount.lash ?? B.lash.rays[Math.min(e.phase, B.lash.rays.length) - 1], sprites); return true;
+    case 'whirl': whirlTell(ctx, sx, sy, e, B, p, T, sprites); return true;
+    case 'eel': eelTell(ctx, sx, sy, e, B, p, T, fanCount.eels ?? 5, sprites); return true;
+    case 'souls': soulsTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'hands': handsTell(ctx, sx, sy, e, B, p, T, sprites); return true;
-    case 'nova': novaTell(ctx, sx, sy, e, B, p, T); return true;
+    case 'nova': novaTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'blink': blinkTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
     default: return false;
@@ -290,10 +167,10 @@ export function drawBossBolt(ctx, b, x, y, T, def, fxs = null) {
   if (b.style === 'orb') { // a glowing orb with a short tail of fading ghosts
     for (let i = 4; i >= 1; i--) blit(ctx, fxs, 'ghost', 0, x - ux * i * 6, y - uy * i * 6, 4, 4, 0.5 / i + 0.1);
     blit(ctx, fxs, 'orb', Math.floor(T * 12 + b.x * 0.05) % 4, x, y, 8, 8, 1);
-  } else { // a crossbow quarrel, turned to face where it flies, with ghosts of light behind it
+  } else { // the warden's thrown sword (style 'quarrel'), point first, turned to face where it flies, with ghosts of light behind it
     const ang = Math.atan2(b.vy, b.vx);
-    for (let i = 3; i >= 1; i--) blit(ctx, fxs, 'ghost', 0, x - ux * (14 + i * 9), y - uy * (14 + i * 9), 4, 4, 0.5 / i);
-    blit(ctx, fxs, 'quarrel', Math.floor(T * 14 + b.x * 0.1) % 3, x, y, 24, 4, 1, ang, Math.abs(ang) > Math.PI / 2);
+    for (let i = 3; i >= 1; i--) blit(ctx, fxs, 'ghost', 0, x - ux * (16 + i * 10), y - uy * (16 + i * 10), 4, 4, 0.5 / i);
+    blit(ctx, fxs, 'sword', Math.floor(T * 12 + b.x * 0.1) % 3, x, y, 30, 6, 1, ang, Math.abs(ang) > Math.PI / 2);
   }
 }
 
@@ -309,7 +186,7 @@ function sweepHit(ctx, fx, sx, sy, k, T, F, fxs) {
   const head = a0 + (a1 - a0) * Math.min(1, u / 0.3);
   const tail = a0 + (a1 - a0) * clamp01((u - 0.12) / 0.75);
   if (head > tail + 0.02) { // the crescent: three arcs of slash sprites, brightest at the head and thinning to the tail
-    for (const [r, a] of [[0.74, 0.7], [0.87, 0.9], [1, 1]]) arcSpan(ctx, fxs, 'slash', sx, sy, R * r, tail, head, 15, 15 * 0 + 6, 38, 0.1 * a * k, a * k, Math.floor(T * 14));
+    for (const [r, a] of [[0.74, 0.7], [0.87, 0.9], [1, 1]]) arcSpan(ctx, fxs, 'slash', sx, sy, R * r, tail, head, 15, 6, 38, 0.1 * a * k, a * k, Math.floor(T * 14));
     blit(ctx, fxs, 'burst', Math.min(4, Math.floor(u / 0.3 * 2)), sx + Math.cos(head) * R * 0.95, sy + Math.sin(head) * R * 0.95, 22, 22, k * 0.9); // a flare at the blade's edge
   }
   for (let i = 0; i < 16; i++) { // sparks thrown off the edge
@@ -386,109 +263,67 @@ function roar(ctx, fx, sx, sy, k, T, F, W, H, fxs) {
     const m = (d0 + d1) / 2;
     blit(ctx, fxs, 'streak', i % 3, sx + Math.cos(a) * m, sy + Math.sin(a) * m, 14, 2, (1 - f) * 0.85, a);
   }
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = rgba(F.danger, 0.2 * k * k); // the screen flashes
-  ctx.fillRect(0, 0, W, H);
-  ctx.restore();
+  zone(ctx, fxs, 'd25:danger', 0.5 * k * k, (c) => c.rect(0, 0, W, H)); // the screen flashes, in dither
 }
 
-// The boss dies: a white flash, rings, a column of light, a fountain of sparks and slow embers.
-function death(ctx, fx, sx, sy, k, T, F) {
+// The boss dies: a flash of starbursts, rings, a column of light, a fountain of sparks and slow embers, all sprites.
+function death(ctx, fx, sx, sy, k, T, F, fxs) {
   const u = 1 - k;
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const flash = 1 - clamp01(u / 0.18);
-  if (flash > 0) {
-    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, fx.r * 1.2);
-    g.addColorStop(0, rgba('255,255,255', flash));
-    g.addColorStop(1, rgba(F.light, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(sx, sy, fx.r * 1.2, 0, TAU); ctx.fill();
-  }
+  const flash = 1 - clamp01(u / 0.22);
+  if (flash > 0) for (let i = 0; i < 4; i++) blit(ctx, fxs, 'burst', Math.min(4, Math.floor(u * 22)), sx + (rnd(8, i) - 0.5) * fx.r * 0.5, sy + (rnd(9, i) - 0.5) * fx.r * 0.4, 22, 22, flash);
   for (let i = 0; i < 3; i++) {
     const f = clamp01((u - i * 0.12) / 0.6);
     if (f <= 0 || f >= 1) continue;
-    ctx.strokeStyle = rgba(i === 1 ? F.danger : F.light, (1 - f) * 0.9);
-    ctx.lineWidth = 3 + 12 * (1 - f);
-    ctx.beginPath(); ctx.arc(sx, sy, fx.r * 1.6 * easeOut(f), 0, TAU); ctx.stroke();
+    arcRing(ctx, fxs, sx, sy, fx.r * 1.6 * easeOut(f), (1 - f) * 0.95, i * 0.8 + f * 2, i);
   }
-  const col = ctx.createLinearGradient(0, sy - 220, 0, sy);
-  col.addColorStop(0, rgba(F.light, 0));
-  col.addColorStop(1, rgba(F.light, 0.5 * (1 - clamp01(u * 1.1))));
-  ctx.fillStyle = col;
-  const w = 26 * (1 - u * 0.7);
-  ctx.fillRect(sx - w, sy - 220, w * 2, 220);
-  for (let i = 0; i < 46; i++) { // the fountain
+  blit(ctx, fxs, 'column', Math.floor(T * 14) % 4, sx, sy, 13, 96, 0.9 * (1 - clamp01(u * 1.1)), 0, false, 96);
+  blit(ctx, fxs, 'column', Math.floor(T * 14 + 1) % 4, sx, sy - 160, 13, 96, 0.6 * (1 - clamp01(u * 1.1)), 0, false, 96);
+  for (let i = 0; i < 30; i++) { // the fountain
     const born = rnd(9, i) * 0.25;
     const f = clamp01((u - born) / 0.7);
     if (f <= 0 || f >= 1) continue;
     const a = -Math.PI / 2 + (rnd(10, i) - 0.5) * 1.9;
     const sp = 90 + 200 * rnd(11, i);
-    const x = sx + Math.cos(a) * sp * f;
-    const y = sy + Math.sin(a) * sp * f + 340 * f * f;
-    ctx.fillStyle = rgba(i % 3 ? F.light : F.danger, (1 - f) * 0.95);
-    ctx.beginPath(); ctx.arc(x, y, 2.5 * (1 - f) + 0.8, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'spark', (i + Math.floor(u * 10)) % 3, sx + Math.cos(a) * sp * f, sy + Math.sin(a) * sp * f + 340 * f * f, 3, 3, 1 - f);
   }
-  for (let i = 0; i < 18; i++) { // embers that hang and drift up
+  for (let i = 0; i < 12; i++) { // embers that hang and drift up
     const f = clamp01((u - 0.1 - rnd(12, i) * 0.3) / 0.7);
     if (f <= 0 || f >= 1) continue;
-    const a = rnd(13, i) * TAU;
-    ctx.fillStyle = rgba(F.danger, (1 - f) * 0.8);
-    ctx.beginPath(); ctx.arc(sx + Math.cos(a) * fx.r * 0.9 * rnd(14, i), sy + Math.sin(a) * fx.r * 0.4 - 30 * f - rnd(15, i) * 40 * f, 2.2, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'drop', i % 3, sx + Math.cos(rnd(13, i) * TAU) * fx.r * 0.9 * rnd(14, i), sy + Math.sin(rnd(13, i) * TAU) * fx.r * 0.4 - 30 * f - rnd(15, i) * 40 * f, 3, 4, (1 - f) * 0.9);
   }
-  ctx.restore();
 }
 
-// A boss that is charging: a wall of pressure in front of it, a trail of embers and scorched floor behind, dust sprayed off its
-// feet and speed streaks. Called every frame while it runs, from its position and heading.
-export function drawDash(ctx, e, sx, sy, T, def) {
-  const F = fxOf(def);
+// A boss that is charging: dust sprayed off its feet, embers torn off the floor, speed streaks and the pressure front ahead of its shield, all sprites. Called every
+// frame while it runs, from its position and heading.
+export function drawDash(ctx, e, sx, sy, T, def, fxs = null) {
   const sp = Math.hypot(e.vx, e.vy) || 1;
   const ux = e.vx / sp;
   const uy = e.vy / sp;
   const nx = -uy;
   const ny = ux;
   const fy = sy + e.w * 0.3;
-  ctx.save();
-  // the scorched path behind, fading away from the boss
-  const tx = sx - ux * 170;
-  const ty = fy - uy * 170;
-  const path = ctx.createLinearGradient(sx, fy, tx, ty);
-  path.addColorStop(0, rgba('20,10,10', 0.4));
-  path.addColorStop(1, rgba('20,10,10', 0));
-  ctx.strokeStyle = path;
-  ctx.lineWidth = e.w * 0.7;
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(sx, fy); ctx.lineTo(tx, ty); ctx.stroke();
-  for (let i = 0; i < 20; i++) { // dust sprayed off to both sides
+  const ang = Math.atan2(uy, ux);
+  for (let i = 0; i < 14; i++) { // dust sprayed off to both sides
     const f = (T * 4.5 + rnd(20, i)) % 1;
     const d = 20 + f * 150;
     const side = (rnd(21, i) < 0.5 ? -1 : 1) * (e.w * 0.35 + f * 26 * rnd(23, i));
-    ctx.fillStyle = rgba(F.dust, 0.42 * (1 - f));
-    ctx.beginPath(); ctx.arc(sx - ux * d + nx * side, fy - uy * d + ny * side - f * 8, 5 + f * 12, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'smoke', Math.min(4, Math.floor(f * 5)), sx - ux * d + nx * side, fy - uy * d + ny * side - f * 8, 17, 17, 0.8 * (1 - f));
   }
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 18; i++) { // embers torn off the floor
+  for (let i = 0; i < 14; i++) { // embers torn off the floor
     const f = (T * 3.2 + rnd(24, i)) % 1;
     const d = 30 + f * 160;
     const side = (rnd(25, i) - 0.5) * e.w;
-    ctx.fillStyle = rgba(i % 3 ? F.light : F.danger, (1 - f) * 0.9);
-    ctx.beginPath(); ctx.arc(sx - ux * d + nx * side, fy - uy * d + ny * side - Math.sin(f * Math.PI) * 14, 2.2 * (1 - f) + 0.6, 0, TAU); ctx.fill();
+    blit(ctx, fxs, 'spark', (i + Math.floor(T * 8)) % 3, sx - ux * d + nx * side, fy - uy * d + ny * side - Math.sin(f * Math.PI) * 14, 3, 3, 1 - f);
   }
-  for (let i = 0; i < 7; i++) { // speed streaks
-    const side = (i - 3) * (e.w / 7);
+  for (let i = 0; i < 6; i++) { // speed streaks
+    const side = (i - 2.5) * (e.w / 6);
     const d = 50 + rnd(22, i) * 80;
-    glowLine(ctx, sx - ux * 20 + nx * side, sy - uy * 20 + ny * side, sx - ux * d + nx * side, sy - uy * d + ny * side, F.light, 1.4, 0.55);
+    blit(ctx, fxs, 'streak', i % 3, sx - ux * (20 + d) / 2 + nx * side, sy - uy * (20 + d) / 2 + ny * side, 14, 2, 0.6, ang);
   }
   for (let i = 0; i < 3; i++) { // the pressure front: nested arcs ahead of the shield
     const f = (T * 3 + i / 3) % 1;
-    const ang = Math.atan2(uy, ux);
-    ctx.strokeStyle = rgba(F.light, (1 - f) * 0.7);
-    ctx.lineWidth = 3 - f * 2;
-    ctx.beginPath(); ctx.arc(sx, sy, e.w * (0.62 + 0.5 * f), ang - 0.8, ang + 0.8); ctx.stroke();
+    arcSpan(ctx, fxs, 'arc', sx, sy, e.w * (0.62 + 0.5 * f), ang - 0.8, ang + 0.8, 10, 4, 36, (1 - f) * 0.8, (1 - f) * 0.8, i);
   }
-  ctx.restore();
 }
 
 // The boss lands at the end of a charge: dust thrown out, chips of floor and a flare at its feet, all sprites. No ring: nothing is hit here.
@@ -554,7 +389,7 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H, fxs = null) {
     case 'blinkOut': blinkOut(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'blinkIn': blinkIn(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'roar': roar(ctx, fx, sx, sy, k, T, F, W, H, fxs); return true;
-    case 'bossdeath': death(ctx, fx, sx, sy, k, T, F); return true;
+    case 'bossdeath': death(ctx, fx, sx, sy, k, T, F, fxs); return true;
     default: return false;
   }
 }

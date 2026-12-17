@@ -35,7 +35,38 @@ export function fxLayout() {
   return layoutCache;
 }
 
-// Paint the atlas of boss `set`: { set, canvas, rects }.
+// Tileable patterns for filling zones (the area an attack covers) in pixel art: dithers of three densities and a water ripple, 8x8 native pixels each, in the
+// boss's accent (`danger`), highlight (`light`) and floor-track (`track`) colours. Drawn by `zone` in src/fxkit.js with the exact shape of the hit area.
+const TILE = 8;
+const TILE_DEFS = {
+  d50: (x, y) => (x + y) % 2 === 0,
+  d25: (x, y) => x % 2 === 0 && y % 2 === 0,
+  d12: (x, y) => (x % 4 === 0 && y % 4 === 0) || (x % 4 === 2 && y % 4 === 2),
+  wave: (x, y) => y === 2 + Math.round(1.4 * Math.sin((x * Math.PI) / 4)) || (y === 6 + Math.round(1.4 * Math.sin(((x + 2) * Math.PI) / 4)) && x % 2 === 0),
+};
+function buildTiles(makeCanvas, legend) {
+  const tiles = {};
+  for (const [colour, token] of [['danger', 3], ['light', 5], ['track', 3], ['tent', 'q']]) {
+    const c = parse(legend[token]);
+    for (const [name, fn] of Object.entries(TILE_DEFS)) {
+      const canvas = makeCanvas(TILE * SCALE, TILE * SCALE);
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(TILE * SCALE, TILE * SCALE);
+      for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+        if (!fn(x, y)) continue;
+        for (let yy = 0; yy < SCALE; yy++) for (let xx = 0; xx < SCALE; xx++) {
+          const i = ((y * SCALE + yy) * TILE * SCALE + x * SCALE + xx) * 4;
+          img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      tiles[`${name}:${colour}`] = canvas;
+    }
+  }
+  return tiles;
+}
+
+// Paint the atlas of boss `set`: { set, canvas, rects, tiles }.
 export function buildFxSheet(makeCanvas, set = 'keep') {
   const lay = fxLayout();
   const legend = fxLegend(FX_SETS.includes(set) ? set : 'keep');
@@ -60,5 +91,5 @@ export function buildFxSheet(makeCanvas, set = 'keep') {
     });
   }
   ctx.putImageData(img, 0, 0);
-  return { set, canvas, rects: lay.rects };
+  return { set, canvas, rects: lay.rects, tiles: buildTiles(makeCanvas, legend) };
 }
