@@ -1,132 +1,130 @@
-# Dungey handover (version 0.1.1)
+# Dungey handover (updated 2026-12-22)
 
-Read this first. Then read `MILESTONES.md` for the full history, decisions and per-milestone Handoff notes. Each Handoff line there is the long-form record for one area of the code.
+Read this first. Then read `MILESTONES.md` for the history, decisions and Handoff notes. Its Handoff entries are the long record for each area of the code. Later entries override earlier ones.
 
-## What this is
+## Where things stand
 
-Dungey is a browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no runtime dependencies. It targets itch.io as a static HTML5 upload.
+There are two Dungeys right now.
 
-- **Genre:** real-time twin-stick roguelike. WASD to move, mouse to aim, weapons fire on their own.
-- **Run shape:** 10 minute soft cap. After 10:00 the run is in overtime and difficulty grows exponentially. Permadeath. Nothing carries over between runs.
-- **Floors:** procedural, 120x80 tiles. A boss spawns on each floor after 2:00 and hunts the player. Killing it unlocks the stairs. A pulsing arrow points at the stairs once unlocked.
-- **Build depth:** weapons, upgrades (pick 1 of 3 on level-up and on boss kill), a few synergies.
-- **Theme:** one named theme per floor (T-series in `MILESTONES.md`): 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Art and music follow the floor, never the run clock. Every theme has its own palette, tiles, decals, clutter, enemy colours and music (no stand-ins since T5), and its own hand-drawn designs of the five regular enemies (T6, each floor signed off by the owner; the Keep keeps the originals, the boss is the same everywhere until T7); the player, the player's shots and the reticle look the same on every floor (`PLAYER_LOOK`).
-- **Art and audio:** pixel art written as text grids in code, audio synthesised with WebAudio. No asset files. Made with Claude, and the game says so.
-- **Release state:** 0.1 and 0.1.1 are uploaded to itch.io (free, 960x540, fullscreen button). The live dev build deploys from `main` to https://jas0nzer0.github.io/Dungey/.
-- **License:** all rights reserved. No LICENSE file.
+| | What it is |
+|---|---|
+| **Released: 0.1.1** | On itch.io (free, 960x540, fullscreen button). `release/dungey-0.1.1.zip` is the uploaded build. One run, soft cap at 10:00, a walking boss, fantasy and gothic looks. |
+| **`main`: 0.2.0 half built** | Deployed to https://jas0nzer0.github.io/Dungey/. An incremental loop with a skill tree, seven floor themes and arena bosses. `VERSION` still says 0.1.1. |
 
-## Run, test, release
+**Do not release `main` as it is.** A fresh save gets a 20 second run and most skill tree nodes show "Coming soon".
+
+**Do not run `npm run package`, `npm run release` or `make-page-assets.mjs` before bumping `VERSION`.** They would overwrite the 0.1.1 zip, the record of what is on itch.io, or the page images.
+
+## The game on `main`
+
+Browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no runtime dependencies. Real-time twin-stick: WASD to move, mouse to aim, weapons fire on their own. All art and audio are code, made with Claude, and the game says so. All rights reserved, no LICENSE file.
+
+- **Loop:** play a timed run, earn **embers**, spend them in the **Sanctum** (a pannable, zoomable web of skill nodes), run again. Permadeath: the run's build is lost, embers and tree ranks stay.
+- **Run timer:** 20 s at first. HOURGLASS ranks raise it to 10:00. At 0:00 the run ends. With OVERTIME (a late node) the run goes on with harder enemies and double embers.
+- **Ways a run ends:** death, time up, or quit from pause. All three bank the embers.
+- **XP:** collected by touch. MAGNET adds pull. There is no map until the MAP node is bought.
+- **Floors:** procedural, 120x80 tiles. One theme per floor: 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Each has its own tiles, clutter, music and drawings of the five regular enemies. The player, shots and reticle look the same everywhere.
+- **Boss lair:** no boss timer. Each floor has a boss room with a glow leading to it. Walking in seals the doors and starts the fight. Regular spawns pause. Killing the boss opens the doors and a hidden stairs chamber behind the room, and gives a card pick and embers.
+- **Bosses:** the Warden (Keep), the Sea Hag (Sunken Halls, with tentacles that can be severed), the Lich (Crypt). Floors 4 and deeper fight the Warden until their own bosses exist.
+- **Skill tree:** 45 nodes. Only `skilltree`, `hourglass`, `overtime`, `map`, `magnet` and `kindling` are live. The rest are waiting for phases P3 to P6.
+- **`FULL` rules:** everything unlocked, 10 minute timer plus overtime. Tests and `?unlock=all` use it. The lair bosses and floor progression are not tied to the tree yet, so every save has them.
+
+## Run and test
 
 ```bash
-python3 -m http.server 8080   # dev build, open http://localhost:8080 (ES modules need a server, file:// fails)
-npm install                   # once, installs esbuild (dev dependency only)
-npm test                      # 412 tests (411 pass, 1 old skip), no browser needed, about 25 s
-npm run build                 # src/ -> dist/ (one minified game.js, index.html, style.css)
+python3 -m http.server 8080   # dev build at http://localhost:8080 (file:// fails)
+npm ci                        # installs esbuild; `npm install` rewrites the lock file
+npm test                      # 474 tests (473 pass, 1 old skip), about 35 s, no browser
+npm run build                 # src/ -> dist/ (about 487 KB of game.js)
 npm run package               # build, audit, write release/dungey-<version>.zip
-npm run release               # the gate: tests, package, bundle smoke, iframe harness, 3-minute soak
+npm run release               # tests, package, bundle smoke, iframe harness, 3 minute soak
 ```
 
-- Release needs Chromium through Playwright (`npm install --no-save playwright`, then `npx playwright install chromium`).
-- Version lives in one place: `VERSION` in `src/config.js`. `package.json` must match it (a test checks). The zip name and `release/itch/PAGE.md` derive from it.
-- The page kit for itch.io is `release/itch/` (`PAGE.md`, cover, screenshots, GIF). `node scripts/make-page-assets.mjs` regenerates the images from the bundle.
-- The old `release/dungey-0.1.zip` stays as the record of what was uploaded. Keep one zip per released version.
-- URL parameters in the dev build: `?play` skips the title, `?seed=N` fixes the run seed, `?debug` shows frame and map timings, `?theme=<id>` forces one floor theme (keep, sunken, crypt, caverns, forge, abyss, hell; `fantasy` and `gothic` still work), `?shake=0` turns screen shake off.
-- Console hooks: `window.__dungey` exposes `game`, `player`, `camera`, `store`, `ui`, `spawnEnemy`, `spawnBoss`, `descend`, `beginDescend` and more. Useful: `__dungey.game.hp = 0` to die, `__dungey.game.timeOffset = 600` to jump the director clock, `__dungey.game.floorTime = 119.5` to meet the boss, `__dungey.store.clear()` to forget saves.
+The release gate and the browser scripts need Chromium through Playwright (`npm install --no-save playwright`, then `npx playwright install chromium`). This update ran `npm test` and `npm run build`, not the release gate.
+
+**URL parameters:** `?play` skips the title, `?seed=N` fixes the floors, `?unlock=all` uses FULL rules, `?theme=<keep|sunken|crypt|caverns|forge|abyss|hell>` forces a theme, `?debug` shows timings and the stuck count, `?shake=0` turns shake off.
+
+**Console:** `window.__dungey` exposes `game`, `player`, `store`, `ui`, `spawnEnemy`, `spawnBoss`, `descend`, `beginDescend` and more. `__dungey.game.hp = 0` ends a run. `__dungey.store.clear()` forgets the save.
+
+**Pages:** `.github/workflows/pages.yml` runs `npm ci`, `npm test` and `npm run build`, then deploys `dist/` on every push to `main`. A failing or flaky test blocks the deploy. It deploys the bundle because cached old modules mixed with new ones gave a black screen.
 
 ## Where things are
 
-Source is in `src/`. Plain-data tuning files end in `.config.js`. Edit those first when tuning.
+Plain-data tuning files end in `.config.js`. Start there.
 
-| Area | Files |
+| Area | Files in `src/` |
 |---|---|
-| Loop, input, entry | `main.js`, `loop.js` (fixed 60 Hz accumulator, dt clamp 0.25 s), `input.js` (`GAME_KEYS`), `viewport.js` (integer device-pixel fit), `crash.js` |
-| World | `map.js` (live `mapWidth` and `mapHeight` bindings), `tiles.js`, `floorgen.js` + `floorgen.config.js` (BSP rooms, corridors, props, boss room), `rng.js`, `spatial.js` (spatial hash) |
-| Movement, camera | `entities.js` (player, `syncView`), `collision.js` (axis-separated AABB with sub-steps), `camera.js` |
-| Rules | `game.js` (state, combat, transitions, `loadFloor`, `descend`, `beginDescend`), `director.js` + `difficulty.config.js`, `overtime.js` |
-| Enemies | `enemies.js` + `enemies.config.js`, `flowfield.js` (one shared BFS from the player), `arrow.js` (stairs arrow) |
+| Loop, input, entry | `main.js`, `loop.js` (fixed 60 Hz), `input.js` (`GAME_KEYS`), `viewport.js`, `crash.js` |
+| World | `map.js`, `tiles.js` (prop kind and variant hashes), `floorgen.js` + config, `lair.js` + config (grows the boss room and stairs chamber after generation), `rng.js`, `spatial.js` |
+| Movement, camera | `entities.js`, `collision.js`, `camera.js` (can hold on the boss room) |
+| Rules | `game.js`, `director.js` + `difficulty.config.js`, `overtime.js` |
+| Progression | `meta.js` + `meta.config.js` (rules from owned ranks, timer, embers), `tree.js` + `tree.config.js`, `storage.js` |
+| Enemies and bosses | `enemies.js` + `enemies.config.js` (`BOSSES`, `bossDef`), `flowfield.js`, `arrow.js` |
 | Build depth | `build.js`, `build.config.js`, `weapons.config.js`, `upgrades.config.js`, `synergies.config.js` |
-| Rendering | `render.js` (everything drawn), `art.config.js` (palettes, sizes, `THEMES` and `FLOOR_THEMES`, shake), `art/data.js` (every sprite and tile as text grids; tile sets per theme), `art/enemies.js` (each theme's own enemy designs, `ENEMY_DESIGNS`), `art/props.js` (room clutter: prop sets per theme, variants, animation frames), `art/sheet.js` (atlas), `art/font.js` (pixel font), `theme.js`, `shake.js`, `fx.js` |
+| Rendering | `render.js`, `art.config.js`, `theme.js`, `shake.js`, `fx.js`, `curtain.js` |
+| Boss drawing | `bossrig.js` (poses), `bossfx.js`, `hagfx.js`, `lichfx.js`, `fxkit.js` (shared primitives), `tentacles.js` |
+| Art data | `art/data.js` (tiles), `art/enemies.js`, `art/props.js`, `art/bosses.js`, `art/sheet.js` (per-theme atlas), `art/fxdata.js` + `art/fxsheet.js` (effects atlas), `art/font.js` |
 | Audio | `audio.js` |
-| UI | `ui.js` (screens and Esc rules), `menus.js`, `menuLayout.js`, `pickLayout.js`, `ui.config.js` (text tiers, how-to-play, credits), `minimap.js`, `fullscreen.js`, `storage.js` |
+| UI | `ui.js`, `menus.js`, `menuLayout.js`, `sanctumLayout.js`, `sanctumFx.js`, `pickLayout.js`, `ui.config.js`, `minimap.js`, `fullscreen.js` |
 
-`scripts/` holds the build, release gate, Playwright harnesses (`soak.mjs`, `browser-m9.mjs`, `smoke-dist.mjs`, `memory.mjs`, `perf.mjs`, `cold-load.mjs`), floor and art viewers (`dump-floor.mjs`, `art-preview.mjs`) and the balance simulation (`sim.mjs`). Output of soak runs goes to the gitignored `soak-out/`.
-
-`.github/workflows/pages.yml` runs `npm test`, then `npm run build` (with `BUILD_ID` set to the commit, which goes on the bundle's URL), and deploys `dist/` to GitHub Pages on every push to `main`. A failing or flaky test blocks that deploy. Timing assertions were loosened once for this reason.
+Also: `design/skill-tree.md` is the source for node names, effects, costs and quips. `scripts/` holds the build, release gate, Playwright harnesses, the balance sim (`sim.mjs`) and art viewers. `art-prompts/` is left over from the PixelLab trials.
 
 ## Rules that are easy to break
 
-These were learned the hard way and are enforced by tests where noted.
+- **Seeds stay stable.** Do not change `floorgen.js`, its config or its RNG order. Lair shaping and prop choice happen afterwards without the RNG.
+- **Regular enemy bodies are at most 30 px** (`TILE - 2`). Arena bosses are far bigger and never leave the lair. Tested.
+- **Never cache `mapWidth` or `mapHeight` at import.** They are live bindings.
+- **Floors use `#` wall, `.` floor, `o` prop.** Props are solid.
+- **Player stats never change with depth or time.** Tree bonuses apply once at run start through `build.js`.
+- **The run clock and timer pause while a card pick is open.** The pick closes itself after 8 s.
+- **Tree node ids are save keys.** Never rename one. Set `live: true` in the same commit that makes a run read the node, and update the test that lists live ids.
+- **`design/skill-tree.md` and `tree.config.js` must agree.** A test parses both.
+- **Saves are version 2** under the key `dungey.v1`, and version 1 saves load. Change the shape only with a migration.
+- **Text goes through `txt()` with tier names, 2x minimum.** Sanctum node boxes use a small uppercase font at 2x (10 px capitals). The crash screen uses plain monospace.
+- **Boss attacks are drawn from pixel-art sprites** (owner rule): no gradients, glows or strokes for telegraphs, bolts or impacts. Use `fxkit.js` and the effects atlas. A telegraph uses the same geometry as the hit.
+- **The theme atlas is near its cap** (4.5 MB, tested). Put new effect sprites in the effects atlas.
+- **Art and music sheets are pinned by SHA-1.** Move a pin only on purpose, after checking which rectangles or events changed.
+- **Player, shots and reticle keep one look on every floor** (`PLAYER_LOOK`).
+- **`input.js` only queues keys in `GAME_KEYS`.** Add new tap keys there.
+- **Cache per-frame work** (text, atlases, minimap, the whirlpool sprite).
+- **Headless tests call `resetGame()` without `initUi`.** `resetGame()` defaults to `FULL`. Rendering tests use a fake canvas.
+- **`Math.hypot` stays.** Replacing it changes float results and the seeded simulation.
 
-- **Enemy bodies are at most `TILE - 2` = 30 px.** A wider body snags in the 2-wide corridors. Tested.
-- **Never cache `mapWidth` or `mapHeight` at import time.** They are live `export let` bindings updated by `loadTiles`.
-- **Floors use `#` wall, `.` floor, `o` prop.** `isFloor` is true only for `.`. Props are solid and block pathing and bullets. Tested.
-- **Changing `floorgen.js`, its config or RNG call order changes every floor for every seed.** Old `?seed=` links give new maps. Append new random draws after the existing ones to keep layouts stable.
-- **`Math.hypot` was left in place on purpose.** Replacing it shifts floating-point results in the last digit and changes the seeded simulation.
-- **`input.js` only queues keys in `GAME_KEYS`.** A new tap key must be added there. Esc, M, F and Tab are handled by `ui.js` `onKeyDown`, outside the update, so they work while paused.
-- **All text goes through `txt()` and the tier names in `ui.config.js`.** The minimum is 2x (14 px capitals). No numeric sizes. The crash screen is the one exception (plain monospace, 14 px or more). Tested.
-- **Everything that costs per frame is cached.** Text strings (400-entry LRU), the tile atlas (one sheet per floor theme, two kept), the minimap (1 px per tile canvas, updated by rectangle). Do not draw per tile or per string from scratch each frame.
-- **A floor change is a state machine.** `beginDescend()` starts a fade out, the swap happens at full black in `descend()`, then hold with the floor card, then fade in, then the arrival grace. Every clock, spawn and attack is frozen during it. `loadFloor` also frames the camera, which fixes the 0.1 view snap.
-- **Player stats never change with depth or time.** Only upgrades change them. Tested.
-- **Storage is optional.** Every `localStorage` access is in try/catch inside `storage.js`, including reading `window.localStorage`. The game works from memory if it is blocked, and shows a notice.
-- **Pick screen freezes the world but not the run clock.** The first card is auto-taken after 8 s. Stalling gains nothing.
-- **Audio starts on a user gesture and fails safe.** If WebAudio is missing or throws the game still runs.
-- **Keep headless tests free of `initUi`.** They call `resetGame({ arena: true })` and the pure functions directly. `ui.screen` stays `null` there.
-- **Rendering is tested against a recording fake canvas** (`tests/helpers/fake-canvas.mjs`). Keep asset and font code injectable so Node tests need no browser.
+## What is left
 
-## How the work was run
+**0.2.0 phases** (`## 0.2.0 incremental loop`). P1 and P2 are done.
+- P3: gate enemy types, spawn rate, weapons, cards, Body and Time nodes. Start with chasers and 4 cards.
+- P4: BOSS LAIR and Trophies, stairs and floor nodes, Endless Depths, the overtime cue at the timer's end. T7 already built the lair mechanics, so P4 adds the gating.
+- P5: breakable clutter. P6: passive and active abilities.
+- P7: balance (first unlock after 1 to 2 runs, full tree in about 3 hours), version 0.2.0, release.
 
-Each milestone ran in its own Claude Code cloud session, with `MILESTONES.md` as the shared memory. This kept context small. If you continue that way:
+**T7, a boss per floor** (in progress). Warden, Sea Hag and Lich are built. Still to build: Fungal Caverns mother cap, Ember Forge golem, Abyss eye, Hell demon lord, each signed off by the owner before the next. Then the wrap-up: per-boss sounds, removing the old 30 px boss, and a walk of floors 1 to 8. The T7 step numbers in the progress notes do not match the checklist numbers, so go by boss name.
 
-1. Open a fresh session on the repo.
-2. Paste: "Read `HANDOVER.md` and `MILESTONES.md` and the repo. Work only on <task>. Do not start other work. Confirm the scope and a done-when checklist with me, then build."
-3. Before closing, the session ticks passing checks, writes a Handoff section in `MILESTONES.md`, commits code and notes together, and pushes to `main`.
-4. Items a person has to judge (look, feel, sound, real-network, Firefox, Safari) are marked `needs human` and left unticked. Do not tick them without a person's check.
+**Deferred by the owner:** a boss reward offering one of three rare upgrades.
 
-Sandbox limits to know about: only Chromium is installed in the cloud container (Firefox and WebKit are not), it blocks starting a local web server (scripts serve files through Playwright request interception), and headless Chromium has no GPU, so frame numbers are not real-hardware numbers.
+**Needs a person** (not recorded as signed off): the look, feel and fairness of the three bosses, the lair glow and doors, and the Sanctum's look. Themes, clutter and enemy designs (T3 to T6) are signed off.
 
-## Open items
+**Older gaps, still true as far as the notes show:**
+- Firefox and Safari have never run the game.
+- Human checks for M2 to M7 were waived (`[~]` in `MILESTONES.md`), not passed.
+- Balance has not been judged by a person. I found no sim rerun recorded after the arena bosses.
+- `BOSS_SPAWN_TIME` in `config.js` is now unused.
 
-None of these block anything. Pick up the ones you care about.
+**Later:** character select (`mage:*` sprites), a "part 2" (`game.timeOffset` is the hook), leaderboard, gamepad, touch. Tried and dropped: PixelLab art and a 1x pixel trial. The owner prefers the original 2x graphics.
 
-**Never judged by a person, closed by the owner without a check** (marked `[~]` in `MILESTONES.md`):
-- M2: the "would play again" signal from 3 outside players.
-- M3 and M6: a median skilled player dies between minute 8 and 14, and no single upgrade path trivialises 10 minutes. A balance simulation exists (`scripts/sim.mjs`, `tests/sim.test.mjs`) and says the strongest single-card path dies at a median of 10.8 minutes and the weakest at 8.1. Late walker speed was lowered in the cleanup (director speed max 140, walk cap 0.85 of player speed), so rerun the simulation before tuning further.
-- M4: fire-lane quality, and a browser pass of the HUD, exit tile and floor change.
-- M5: whether the five enemy types feel like five decisions, the 60 fps check at 160 enemies on a real GPU, the stairs arrow look, the boss telegraph readability.
-- M7: the art, the audio (the music is a 4-bar loop and may feel repetitive), and the look of the floor 2 mix, the floor fade and the overtime cue (red edge pulse and a music step at 10:00).
-- 0.1.1: whether the larger text looks right, and whether three recent runs on the title are enough.
+## How to work on it
 
-**Never run at all:**
-- Firefox and Safari. The soak and iframe scripts accept `--browser firefox|webkit`. Install with `npx playwright install firefox webkit` on a normal machine. A manual Safari checklist is in the M9 Handoff. The itch.io page says Chrome is tested and the others are unverified.
+Each piece of work has run in its own Claude Code cloud session, with `MILESTONES.md` as shared memory. A session confirms scope and a done-when list with the owner, keeps `npm test` green after each commit, writes a Handoff entry, and pushes to `main`. Look, feel and sound stay `needs human` until the owner judges them. The cloud container has Chromium only and no GPU, and has blocked local web servers, so scripts serve files through Playwright request interception.
 
-**Known gaps from the Handoffs:**
-- Enemies can still snag on cover and wall corners in rare cases. A safety net walks stuck enemies tile to tile and logs them (`game.stuckLog`, visible with `?debug`). Send the seed, floor and tile of any case.
-- The Tab map overlay covers most of the view at about 77% opacity, so threats are faint under it.
-- Nothing is recorded when a run is abandoned from the pause menu.
-- Integer scaling leaves unused window area at some sizes. Kept on purpose for crisp pixels.
-- A single 50 to 83 ms frame appears every 5 to 20 minutes in headless runs. Not attributed, not seen as GC.
-- Allocation at the 160 enemy cap is about 340 KB per frame, mostly in `updateEnemies`. No stalls seen. `Math.hypot` is the cheap target if a slow device stutters, with the determinism caveat above.
-- HUD icon row can reach the boss bar with a large build, and the Tab map caption sits close to the level label.
+## Releasing 0.2.0
 
-## Ideas and decided-for-later
+1. Finish the phases and get the owner's sign-off.
+2. Set `VERSION` in `src/config.js` and `version` in `package.json` to 0.2.0.
+3. Update `release/itch/PAGE.md`: description, controls, features, changelog. It still describes 0.1.1 in places.
+4. Run `npm run release`, then `node scripts/make-page-assets.mjs`, and look at every image.
+5. Commit the new zip next to the old ones.
+6. Upload on itch.io (Edit game, Uploads), remove the old HTML file, keep 960x540 and the fullscreen button, and run the "What to check in the draft" list. Also check that a 0.1.1 save carries over.
 
-From the Post-0.1 list in `MILESTONES.md`:
-- Distinct themes per floor: in progress as the T-series in `MILESTONES.md` (T1 theme system, T2 clutter variants and animation, T3 Sunken Halls and Fungal Caverns, T4 Ember Forge and The Abyss, T5 Hell and T6 enemy designs per theme are done, so every floor has its own theme and its own enemies; next T7 a boss per floor, about 3x a mob, in a locked screen-sized arena).
-- Character select. The hooded mage sprites are in the atlas as `mage:*`. Draw them in `drawPlayer` in `render.js` to use them.
-- The extension mechanic or a "part 2". The director already takes a time offset (`game.timeOffset`) so a mechanic that extends the run can hook in.
-- Global leaderboard. Needs hosting outside itch.io.
-- Gamepad and touch controls.
+## Starter prompt
 
-## Releasing a new version
-
-1. Make and test the change. `npm test` stays green.
-2. Bump `VERSION` in `src/config.js` and `version` in `package.json` (the same string).
-3. Run `npm run release`. Fix anything that fails.
-4. If visible text or art changed, run `node scripts/make-page-assets.mjs` and look at every image.
-5. Add a changelog entry and a devlog line to `release/itch/PAGE.md`. Commit the new zip in `release/`.
-6. Upload the zip on the itch.io project page (Edit game, Uploads). Remove the old HTML file so one build remains. Tick "This file will be played in the browser". Keep the viewport at 960x540 and the fullscreen button on.
-7. Check the page with the list in `PAGE.md` ("What to check in the draft"). Saves and settings carry over while the storage version in `storage.js` stays at 1. Bump it only with a migration.
-
-## Starter prompt for the next session
-
-> Read `HANDOVER.md`, `MILESTONES.md` and the repo. The game is at version 0.1.1 and released. I want to work on: <your goal>. Do not change anything outside that goal. Confirm the scope and a done-when checklist with me before building. Keep `npm test` green, commit in small steps, update `MILESTONES.md` with a Handoff section, and push to `main`.
+> Read `HANDOVER.md`, `MILESTONES.md` and the repo. I want to work on: <phase, boss or goal>. Do not change anything outside it. Confirm the scope and a done-when checklist with me before building. Keep `npm test` green, commit in small steps, add a Handoff entry to `MILESTONES.md`, and push to `main`.
