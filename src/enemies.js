@@ -415,6 +415,44 @@ function planHands(e, ctx, B) {
   e.plan = { kind: 'hands', spots, radius: H.radius, stagger: H.stagger };
 }
 
+// Spore bombs: the first lands where the player stands, the others round them, kept apart and inside the room.
+function planSpores(e, ctx, B) {
+  const L = ctx.game.layout.lair;
+  if (!L) return;
+  const n = (e.atkN = (e.atkN ?? 0) + 1);
+  const S = B.spores;
+  const m = S.radius + 14;
+  const cx = (v) => Math.max(L.x * TILE + m, Math.min((L.x + L.w) * TILE - m, v));
+  const cy = (v) => Math.max(L.y * TILE + m, Math.min((L.y + L.h) * TILE - m, v));
+  const spots = [{ x: cx(ctx.player.x), y: cy(ctx.player.y) }];
+  const count = byPhase(S.count, e);
+  for (let i = 1; i < count; i++) {
+    let pick = null;
+    for (let t = 0; t < 8 && !(pick && pick.ok); t++) {
+      const a = h01(n * 37 + i, 130 + t) * TAU2;
+      const r = 90 + 170 * h01(n * 41 + i, 150 + t);
+      const s = { x: cx(ctx.player.x + Math.cos(a) * r), y: cy(ctx.player.y + Math.sin(a) * r) };
+      s.ok = spots.every((o) => Math.hypot(o.x - s.x, o.y - s.y) >= S.radius * 1.6);
+      if (!pick || s.ok) pick = s;
+    }
+    spots.push({ x: pick.x, y: pick.y });
+  }
+  e.plan = { kind: 'spores', spots, radius: S.radius };
+}
+
+// Roots: evenly spaced rays from her, turned so the player starts in the gap between two; each root point is a spot along a ray with the time the wave reaches it.
+function planRoots(e, ctx, B) {
+  const R = B.roots;
+  const n = byPhase(R.rays, e);
+  const base = Math.atan2(ctx.player.y - e.y, ctx.player.x - e.x) + Math.PI / n;
+  const points = [];
+  for (let k = 0; k < n; k++) {
+    const a = base + (k / n) * TAU2;
+    for (let d = R.start, j = 0; d <= R.length; d += R.gap, j++) points.push({ x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d, delay: j * R.delay, ray: k });
+  }
+  e.plan = { kind: 'roots', n, base, start: R.start, length: R.length, radius: R.radius, points };
+}
+
 // Where the lich will reappear: inside the room, clear of walls, between minDist and maxDist from the player and well away from where he is.
 function planBlink(e, ctx, B) {
   const L = ctx.game.layout.lair;
@@ -441,6 +479,8 @@ function planAttack(e, ctx, B) {
   else if (e.attack === 'whirl') planWhirl(e, ctx, B);
   else if (e.attack === 'hands') planHands(e, ctx, B);
   else if (e.attack === 'blink') planBlink(e, ctx, B);
+  else if (e.attack === 'spores') planSpores(e, ctx, B);
+  else if (e.attack === 'roots') planRoots(e, ctx, B);
 }
 
 // Bolts in one volley (a row of the wall).
@@ -580,6 +620,26 @@ function resolveBossAttack(e, ctx) {
       e.state = 'recover';
       e.strikeT = 0;
       e.stateT = N.recover;
+      break;
+    }
+    case 'spores': { // the bombs land on the marked spots one after the other and burst into poison
+      const pl = e.plan;
+      const S = B.spores;
+      if (pl) pl.spots.forEach((s, i) => ctx.hazard({ kind: 'cloud', x: s.x, y: s.y, r: S.radius, delay: S.flight + i * S.stagger, flight: S.flight, from: { x: e.x, y: e.y - 60 }, life: S.life, tick: S.tick, tickT: 0, damage: S.damage, t: 0, fired: false, seed: i * 11 + 5 }));
+      ctx.effect('sporeBurst', e.x, e.y - 60, e.w * 0.7, 0.6);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = S.recover;
+      break;
+    }
+    case 'roots': { // the wave runs out along the rays the telegraph showed
+      const pl = e.plan;
+      const R = B.roots;
+      if (pl) for (const q of pl.points) ctx.hazard({ kind: 'root', x: q.x, y: q.y, r: R.radius, delay: q.delay, erupt: R.erupt, linger: R.linger, damage: R.damage, t: 0, fired: false, hit: false, seed: Math.round(q.x * 3 + q.y) });
+      ctx.effect('sporeBurst', e.x, e.y, e.w * 0.6, 0.5);
+      e.state = 'recover';
+      e.strikeT = 0;
+      e.stateT = R.recover;
       break;
     }
     case 'blink': { // he is gone in smoke and returns where the telegraph marked

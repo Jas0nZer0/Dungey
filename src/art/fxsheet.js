@@ -10,29 +10,30 @@ const parse = (hex) => {
   return [0, 2, 4, 6].map((i) => parseInt(n.slice(i, i + 2), 16));
 };
 
-// [{ key, only, rows, w, h }] for every frame, in a fixed order. Keys are `<name>:<frame>`.
-export function fxEntries() {
+// [{ key, only, rows, w, h }] for every frame, in a fixed order; with `set`, only the frames that boss's sheet holds. Keys are `<name>:<frame>`.
+export function fxEntries(set = null) {
   const out = [];
-  for (const [name, sp] of Object.entries(FX_ART)) sp.frames.forEach((rows, i) => out.push({ key: `${name}:${i}`, only: sp.only ?? null, rows, w: rows[0].length * SCALE, h: rows.length * SCALE }));
+  for (const [name, sp] of Object.entries(FX_ART)) if (!set || !sp.only || sp.only === set) sp.frames.forEach((rows, i) => out.push({ key: `${name}:${i}`, only: sp.only ?? null, rows, w: rows[0].length * SCALE, h: rows.length * SCALE }));
   return out;
 }
 
-// Shelf packing, tallest first. The layout is the same for every boss (a sprite that is not painted for a boss is left blank).
-let layoutCache = null;
-export function fxLayout() {
-  if (layoutCache) return layoutCache;
+// Shelf packing, tallest first. Each boss has its own layout, without the sprites that belong to another boss.
+const layouts = new Map();
+export function fxLayout(set = 'keep') {
+  if (layouts.has(set)) return layouts.get(set);
   const rects = {};
   let x = 0;
   let y = 0;
   let rowH = 0;
-  for (const e of [...fxEntries()].sort((a, b) => b.h - a.h || (a.key < b.key ? -1 : 1))) {
+  for (const e of [...fxEntries(set)].sort((a, b) => b.h - a.h || (a.key < b.key ? -1 : 1))) {
     if (x + e.w > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
     rects[e.key] = { x, y, w: e.w, h: e.h };
     x += e.w;
     rowH = Math.max(rowH, e.h);
   }
-  layoutCache = { rects, width: ATLAS_W, height: y + rowH };
-  return layoutCache;
+  const lay = { rects, width: ATLAS_W, height: y + rowH };
+  layouts.set(set, lay);
+  return lay;
 }
 
 // Tileable patterns for filling zones (the area an attack covers) in pixel art: dithers of three densities and a water ripple, 8x8 native pixels each, in the
@@ -68,14 +69,14 @@ function buildTiles(makeCanvas, legend) {
 
 // Paint the atlas of boss `set`: { set, canvas, rects, tiles }.
 export function buildFxSheet(makeCanvas, set = 'keep') {
-  const lay = fxLayout();
-  const legend = fxLegend(FX_SETS.includes(set) ? set : 'keep');
+  if (!FX_SETS.includes(set)) set = 'keep'; // a boss without a set of its own yet
+  const lay = fxLayout(set);
+  const legend = fxLegend(set);
   const colors = Object.fromEntries(Object.entries(legend).map(([c, hex]) => [c, parse(hex)]));
   const canvas = makeCanvas(lay.width, lay.height);
   const ctx = canvas.getContext('2d');
   const img = ctx.createImageData(lay.width, lay.height);
-  for (const e of fxEntries()) {
-    if (e.only && e.only !== set) continue;
+  for (const e of fxEntries(set)) {
     const r = lay.rects[e.key];
     e.rows.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {

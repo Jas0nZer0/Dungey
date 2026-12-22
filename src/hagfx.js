@@ -5,6 +5,7 @@ import {
   TAU, rgba, clamp01, easeOut, rnd, soft, fxOf, blit, arcRing, zone, dashLine, dotPath,
 } from './fxkit.js';
 import { handHazard } from './lichfx.js';
+import { cloudHazard, rootHazard } from './fungfx.js';
 
 // ---------- telegraphs ----------
 
@@ -167,6 +168,10 @@ export function drawHazards(ctx, list, camX, camY, T, def, sprites = null) {
       ctx.restore();
     } else if (h.kind === 'whirl') {
       whirlpool(ctx, h, camX, camY, T, F, W, foam, null, fxs);
+    } else if (h.kind === 'cloud') {
+      cloudHazard(ctx, h, camX, camY, T, fxs); // the Mother Cap's poison
+    } else if (h.kind === 'root') {
+      rootHazard(ctx, h, camX, camY, T, fxs);
     } else if (h.kind === 'hand') {
       handHazard(ctx, h, camX, camY, T, def, sprites); // the lich's grave hands (pixel-art sprites from the atlas)
     }

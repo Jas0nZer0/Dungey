@@ -101,9 +101,30 @@ export const LICH_POSES = {
 };
 export const LICH_OSC = { summon: { offhand: [0.12, 10, 0] }, nova: { offhand: [0.1, 8, 0], weapon: [0.1, 8, Math.PI] } };
 export const LICH_ROAR = key({ offhand: { rot: 2.8 }, weapon: { rot: -1.2, dy: -6 }, lift: 16, body: { dy: -1 } });
-export const BOSS_POSES = { keep: POSES, sunken: HAG_POSES, crypt: LICH_POSES };
-export const BOSS_OSC = { sunken: HAG_OSC, crypt: LICH_OSC };
-export const BOSS_ROAR = { sunken: HAG_ROAR, crypt: LICH_ROAR };
+// The Mother Cap: rooted. She swells and squats rather than walks; her root arms rear up and drive into the floor.
+export const CAP_POSES = {
+  spores: { // she squats, gathering, then heaves the bombs up off her cap
+    wind: key({ body: { dy: 4 }, offhand: { rot: 0.5, dy: 3 }, weapon: { rot: -0.5, dy: 3 } }),
+    strike: key({ body: { dy: -6 }, offhand: { rot: 1.5, dy: -4 }, weapon: { rot: -1.5, dy: -4 } }),
+  },
+  roots: { // both arms high, then plunged into the ground
+    wind: key({ body: { dy: -3 }, offhand: { rot: 2.5, dy: -3 }, weapon: { rot: -2.5, dy: -3 } }),
+    strike: key({ body: { dy: 4 }, offhand: { rot: -0.15, dy: 9 }, weapon: { rot: 0.15, dy: 9 } }),
+  },
+  slam: { // she tears up off her roots, tilting, and comes down
+    wind: key({ body: { dy: -8, rot: 0.05 }, offhand: { rot: 1.9, dy: -6 }, weapon: { rot: -1.9, dy: -6 }, lift: 8 }),
+    strike: key({ body: { dy: 5 }, offhand: { rot: 0.9, dy: 5 }, weapon: { rot: -0.9, dy: 5 } }),
+  },
+  summon: {
+    wind: key({ body: { dy: 2 }, offhand: { rot: 1.2 }, weapon: { rot: -1.2 } }),
+    strike: key({ body: { dy: -4 }, offhand: { rot: 0.3 }, weapon: { rot: -0.3 } }),
+  },
+};
+export const CAP_OSC = { summon: { offhand: [0.25, 9, 0], weapon: [0.25, 9, Math.PI] }, roots: { offhand: [0.08, 14, 0], weapon: [0.08, 14, 1] } };
+export const CAP_ROAR = key({ offhand: { rot: 2.4, dy: -4 }, weapon: { rot: -2.4, dy: -4 }, body: { dy: -5 } });
+export const BOSS_POSES = { keep: POSES, sunken: HAG_POSES, crypt: LICH_POSES, caverns: CAP_POSES };
+export const BOSS_OSC = { sunken: HAG_OSC, crypt: LICH_OSC, caverns: CAP_OSC };
+export const BOSS_ROAR = { sunken: HAG_ROAR, crypt: LICH_ROAR, caverns: CAP_ROAR };
 
 // The roar between phases: blade up, shield flung out, shaking.
 export const ROAR = key({ weapon: { rot: -3.14, dy: -10 }, offhand: { dx: -5, dy: -6, rot: -0.5 }, body: { dy: -2, rot: -0.05 } });

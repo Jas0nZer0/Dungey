@@ -17,6 +17,7 @@ import {
 import {
   soulsTell, handsTell, novaTell, blinkTell, drawSoulBolt, soulBurst, blinkOut, blinkIn,
 } from './lichfx.js';
+import { sporesTell, rootsTell, sporeBurst } from './fungfx.js';
 
 export { drawHazards } from './hagfx.js';
 
@@ -148,6 +149,8 @@ export function drawBossTell(ctx, e, B, sx, sy, p, T, fanCount, sprites = null) 
     case 'eel': eelTell(ctx, sx, sy, e, B, p, T, fanCount.eels ?? 5, sprites); return true;
     case 'souls': soulsTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'hands': handsTell(ctx, sx, sy, e, B, p, T, sprites); return true;
+    case 'spores': sporesTell(ctx, sx, sy, e, p, T, sprites); return true;
+    case 'roots': rootsTell(ctx, sx, sy, e, p, T, sprites); return true;
     case 'nova': novaTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'blink': blinkTell(ctx, sx, sy, e, B, p, T, sprites); return true;
     case 'enrage': case 'wake': gatherTell(ctx, sx, sy, e, B, p, T, F, sprites); return true;
@@ -385,6 +388,7 @@ export function drawBossEffect(ctx, fx, sx, sy, k, T, def, W, H, fxs = null) {
     case 'splash': splash(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'lashHit': lashHit(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'sever': sever(ctx, fx, sx, sy, k, T, def, fxs); return true;
+    case 'sporeBurst': sporeBurst(ctx, fx, sx, sy, k, T, fxs); return true;
     case 'soulBurst': soulBurst(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'blinkOut': blinkOut(ctx, fx, sx, sy, k, T, def, fxs); return true;
     case 'blinkIn': blinkIn(ctx, fx, sx, sy, k, T, def, fxs); return true;

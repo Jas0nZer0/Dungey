@@ -6,10 +6,11 @@ import { FX_ART, FX_SETS, fxLegend } from '../src/art/fxdata.js';
 import { SCALE } from '../src/art.config.js';
 
 test('fx atlas: every frame is rectangular, uses only its legend, and has a rect inside the sheet with no overlap', () => {
-  const lay = fxLayout();
-  const list = fxEntries();
-  assert.ok(list.length >= 30, `${list.length} frames`);
   for (const set of FX_SETS) {
+  const lay = fxLayout(set);
+  const list = fxEntries(set);
+  assert.ok(list.length >= 30, `${list.length} frames`);
+  {
     const legend = fxLegend(set);
     for (const [name, sp] of Object.entries(FX_ART)) {
       sp.frames.forEach((rows, i) => {
@@ -24,11 +25,12 @@ test('fx atlas: every frame is rectangular, uses only its legend, and has a rect
     const a = rs[i]; const b = rs[j];
     assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${a.key} and ${b.key} do not overlap`);
   }
+  }
 });
 
 test('fx atlas: it is small (under half of a per-theme sheet), deterministic and paints every frame', () => {
-  const lay = fxLayout();
-  assert.ok(lay.width * lay.height * 4 < 2 * 1024 * 1024, `${lay.width}x${lay.height} is under 2 MB (under half of a theme sheet)`);
+  for (const set of FX_SETS) { const l = fxLayout(set); assert.ok(l.width * l.height * 4 < 2 * 1024 * 1024, `${set}: ${l.width}x${l.height} is under 2 MB (under half of a theme sheet)`); }
+  const lay = fxLayout('crypt');
   const make = (w, h) => {
     const img = { data: new Uint8ClampedArray(w * h * 4) };
     return { width: w, height: h, img, getContext: () => ({ createImageData: () => img, putImageData() {} }) };
@@ -46,20 +48,12 @@ test('fx atlas: it is small (under half of a per-theme sheet), deterministic and
   }
 });
 
-test('fx atlas: each boss gets the same shapes in its own colours, and a boss-only sprite is blank for the others', () => {
+test('fx atlas: each boss gets the shared shapes in its own colours, and a boss-only sprite is on that boss\'s sheet alone', () => {
   const make = (w, h) => { const img = { data: new Uint8ClampedArray(w * h * 4) }; return { width: w, height: h, img, getContext: () => ({ createImageData: () => img, putImageData() {} }) }; };
-  const sheets = Object.fromEntries(FX_SETS.map((s) => [s, buildFxSheet(make, s)]));
-  const lay = fxLayout();
-  const px = (sheet, key, x, y) => { const r = lay.rects[key]; const i = ((r.y + y) * lay.width + r.x + x) * 4; return [...sheet.canvas.img.data.slice(i, i + 4)]; };
-  // find a bright pixel of ringE:2 and check that the colours differ between bosses but the same pixels are painted
-  const r = lay.rects['ringE:2'];
-  let found = null;
-  for (let y = 0; y < r.h && !found; y++) for (let x = 0; x < r.w && !found; x++) if (px(sheets.crypt, 'ringE:2', x, y)[3] > 0) found = [x, y];
-  assert.ok(found, 'ringE:2 has pixels');
-  for (const s of FX_SETS) assert.ok(px(sheets[s], 'ringE:2', ...found)[3] > 0, `${s} paints the same pixel`);
-  assert.notDeepEqual(px(sheets.keep, 'ringE:2', ...found), px(sheets.crypt, 'ringE:2', ...found), 'the warden\'s ring is not the lich\'s colour');
-  const wr = lay.rects['wisp:0'];
-  const painted = (sheet) => { for (let y = 0; y < wr.h; y++) for (let x = 0; x < wr.w; x++) if (px(sheet, 'wisp:0', x, y)[3] > 0) return true; return false; };
-  assert.ok(painted(sheets.crypt), 'the lich has his wisp');
-  assert.ok(!painted(sheets.keep) && !painted(sheets.sunken), 'nobody else has it');
+  const pixels = (set, key) => { const sh = buildFxSheet(make, set); const r = sh.rects[key]; const out = []; for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const i = ((r.y + y) * sh.canvas.width + r.x + x) * 4; out.push([...sh.canvas.img.data.slice(i, i + 4)]); } return out; };
+  const all = FX_SETS.map((s) => pixels(s, 'ringE:2'));
+  const mask = (p) => p.map((c) => c[3] > 0);
+  for (const p of all) { assert.ok(mask(p).some(Boolean)); assert.deepEqual(mask(p), mask(all[0]), 'the same shape'); }
+  assert.equal(new Set(all.map((p) => JSON.stringify(p.find((c) => c[3] > 0)))).size, FX_SETS.length, 'a colour of its own each');
+  for (const [name, sp] of Object.entries(FX_ART)) for (const set of FX_SETS) assert.equal(`${name}:0` in fxLayout(set).rects, !sp.only || sp.only === set, `${name} on ${set}`);
 });

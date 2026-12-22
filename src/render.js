@@ -29,6 +29,7 @@ import { LAIR } from './lair.config.js';
 import { bossPose, partPoint } from './bossrig.js';
 import { tentacleChain, lashCarry, tentacleEnergy, tentacleRadius, tentacleAnchor, SEGMENTS } from './tentacles.js';
 import { drawBossTell, drawBossEffect, drawBossBolt, drawDash, drawHazards } from './bossfx.js';
+import { blit as blitFx } from './fxkit.js';
 import { bossDesignOf } from './art/data.js';
 import { BOSS_CANVAS } from './art/bosses.js';
 import { TEXT, TEXT_MIN_SCALE } from './ui.config.js';
@@ -686,8 +687,9 @@ function drawRigParts(design, pose, white, look, oxs, oys) {
   if (design.parts[`legs${pose.leg}`]) part(`legs${pose.leg}`); // a boss with procedural tentacles (the hag) has no legs part
   ctx.save();
   turn('body');
+  if (design.armsBehind) { part('offhand', () => turn('offhand')); part('weapon', () => turn('weapon')); } // arms that come out from under the body
   part('body');
-  part('offhand', () => turn('offhand'));
+  if (!design.armsBehind) part('offhand', () => turn('offhand'));
   ctx.restore();
   return () => ctx.restore(); // the caller draws the weapon (it needs ghost copies), then calls this
 }
@@ -796,7 +798,7 @@ function drawBoss(e, sx, sy, left, white) {
     ctx.translate((pv[0] + q.dx) * 2, (pv[1] + q.dy) * 2);
     ctx.rotate(q.rot);
     ctx.translate(-pv[0] * 2, -pv[1] * 2);
-    ctx.drawImage(src, wx, wy, r.w, r.h, w.ox * 2, w.oy * 2, r.w, r.h);
+    if (!design.armsBehind) ctx.drawImage(src, wx, wy, r.w, r.h, w.ox * 2, w.oy * 2, r.w, r.h);
     ctx.restore();
     end();
   }
@@ -835,8 +837,7 @@ function drawBoss(e, sx, sy, left, white) {
     const [gx, gy, len] = design.blade;
     const [x, y] = P('weapon', [gx, gy + len]);
     const c = pose.cast;
-    ctx.fillStyle = `rgba(${glow},${0.18 + 0.3 * c})`;
-    ctx.beginPath(); ctx.arc(x, y, 5 + 11 * c * (0.8 + 0.2 * Math.sin(T * 24)), 0, 6.3); ctx.fill();
+    blitFx(ctx, fxSprites(e.def), 'burst', Math.max(0, Math.min(2, Math.floor(c * 2.4 + 0.5 * Math.sin(T * 24)))), x, y, 22, 22, 0.35 + 0.55 * c); // a flickering starburst from the effects atlas
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();

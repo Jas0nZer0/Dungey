@@ -927,6 +927,20 @@ function updateHazards(dt) {
         if (Math.hypot(player.x - h.x, player.y - h.y) <= h.r + player.w / 2) hurtPlayer(h.damage);
       }
       if (h.t >= h.erupt + h.linger) list.splice(i, 1);
+    } else if (h.kind === 'cloud') {
+      // a spore bomb: in the air until `delay` is up, then a cloud of poison that hurts the player every `tick` s while they stand in it
+      if (h.delay > 0) { h.delay -= dt; if (h.delay > 0) continue; h.t = 0; }
+      if (!h.fired) { h.fired = true; emit('slam', { x: h.x, y: h.y }); }
+      h.life -= dt;
+      if (h.life <= 0) { list.splice(i, 1); continue; }
+      h.tickT = Math.max(0, h.tickT - dt);
+      if (h.t > 0.4 && h.tickT <= 0 && Math.hypot(player.x - h.x, player.y - h.y) <= h.r + player.w / 4) { hurtPlayer(h.damage); h.tickT = h.tick; }
+    } else if (h.kind === 'root') {
+      // a root: waits for the wave, breaks the floor `erupt` s later (and hurts whoever stands on it, once), stands and sinks away
+      if (h.delay > 0) { h.delay -= dt; if (h.delay > 0) continue; h.t = 0; }
+      if (!h.fired) { h.fired = true; if ((h.seed & 3) === 0) emit('slam', { x: h.x, y: h.y }); }
+      if (h.t >= h.erupt && !h.hit) { h.hit = true; if (Math.hypot(player.x - h.x, player.y - h.y) <= h.r + player.w / 2) hurtPlayer(h.damage); }
+      if (h.t >= h.erupt + h.linger) list.splice(i, 1);
     } else if (h.kind === 'whirl') {
       h.life -= dt;
       if (h.life <= 0) { list.splice(i, 1); continue; }

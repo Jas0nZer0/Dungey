@@ -219,4 +219,36 @@ BOSSES.crypt = {
   ],
 };
 
+// T7 Fungal Caverns: the Mother Cap. A wide, low, planted fungus: she barely creeps, so she fills the room with growth instead of chasing. Her own attacks: `spores` (spore
+// bombs lobbed onto marked spots that burst into lingering clouds of poison), `roots` (thorned roots that erupt along rays and run outward from her in a wave, the player
+// starting in a gap between two rays), `slam` (her cap crashes down, a ring of spore orbs from phase 2) and `summon` (sporelings). Every attack has a windup and a telegraph
+// that shows exactly what it will cover.
+BOSSES.caverns = {
+  id: 'caverns', name: 'MOTHER CAP', look: 'big', size: 80, contact: 2, knock: 0,
+  fx: { danger: '140,220,60', light: '232,255,170', dust: '150,130,95', lair: '44,96,20', track: '130,210,50', tent: '110,72,40', tentLight: '206,170,110' },
+  hpBase: 130, hpPerDirectorHp: 38,
+  hurt: { w: 204, h: 160, dy: -42 }, // the whole of her: cap, stalk and roots
+  speeds: [14, 18, 24], thinks: [1.0, 0.65, 0.4],
+  wakeTime: 1.1, phase2At: 0.65, phase3At: 0.3, transitionTime: 1.2,
+  // `count` spore bombs per phase; each bursts `flight` s after the last windup tick (`stagger` s apart) into a cloud `radius` px across that lasts `life` s and hurts `damage`
+  // every `tick` s while the player stands in it
+  spores: { windup: 1.0, count: [3, 4, 6], radius: 50, flight: 0.6, stagger: 0.12, life: 5, tick: 1, damage: 1, recover: 0.7 },
+  // `rays` evenly spaced rays per phase, a root every `gap` px from `start` to `length` px, each `delay` s after the one before it (a wave running outward); a root is
+  // `radius` px round, hurts once as it breaks the floor (`erupt` s after its delay) and stands for `linger` s
+  roots: { windup: 1.1, rays: [4, 5, 6], start: 90, length: 400, gap: 46, delay: 0.07, radius: 24, erupt: 0.18, linger: 0.6, damage: 2, recover: 0.8 },
+  slam: { range: 210, windup: 0.95, radius: 165, damage: 2, recover: 0.7, ring: 14, ringSpeed: 165 },
+  summon: { windup: 0.9, count: 6, lowCount: 9, maxMinions: 14, minion: 'swarmer', recover: 0.6 }, // sporelings
+  waveEvery: [18, 12, 8],
+  looks: [
+    null,
+    { tint: '150,230,60', a: 0.18, glow: '220,255,120', flames: 1, aura: 5 },
+    { tint: '200,60,120', a: 0.3, glow: '255,140,190', flames: 2, aura: 10, cracks: true },
+  ],
+  attacks: [
+    ['spores', 'roots', 'slam', 'spores', 'summon', 'roots'],
+    ['roots', 'spores', 'slam', 'summon', 'spores', 'roots', 'slam'],
+    ['spores', 'roots', 'slam', 'roots', 'summon', 'spores', 'roots', 'slam'],
+  ],
+};
+
 export const bossDef = (theme) => BOSSES[theme] ?? BOSSES.keep;

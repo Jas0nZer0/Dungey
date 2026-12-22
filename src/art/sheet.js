@@ -81,7 +81,7 @@ function creatureEntries(theme) {
 // The boss rig's parts (T7): `big:<part>` and the white flash silhouette `big:<part>:f`, each padded into its slot (BOSS_SLOTS).
 function bossEntries(theme) {
   const design = bossDesignOf(theme);
-  const legend = creatureLegend(design.ramp);
+  const legend = { ...creatureLegend(design.ramp), ...(design.glow ? { x: design.glow } : {}) }; // `x` cells glow in the boss's own colour when it has one
   const out = [];
   for (const [part, slot] of Object.entries(BOSS_SLOTS)) {
     const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part]?.rows[y] ?? '').padEnd(slot.w, '.')); // a design may leave a part out (the hag has procedural tentacles, no legs)
