@@ -235,13 +235,13 @@ Scope change after M5 (stairs order): the boss is no longer on the floor at the 
 **Known gaps:** Firefox and Safari have never run this build. The soak bot unlocks the stairs itself and rarely reaches the 8 s auto-pick (the timer path ran but was not counted). One frame of 50 to 83 ms appeared per 5 to 20 minutes in headless runs (the first atlas build for a deeper theme level costs 13 ms, which does not explain 50; not attributed, not seen as a GC pause). `maxEnemies` read 161 at the cap because the boss is counted in `game.enemies`; fixed in the cleanup session: `scripts/soak.mjs` (through `bot-lib.mjs`) and `scripts/sim-lib.mjs` now count non-boss enemies, so the stat reads 160 at the cap. The cap itself is unchanged: the boss never counted against it. Integer scaling leaves unused window area at some sizes (above). No gameplay bugs were found; none were changed.
 
 ### M10. Packaging and publish
-**Status:** partial. Everything the build session can do is done and passes; the owner still has to upload the zip, check the private draft and make it public (list at the end of the Handoff).
+**Status:** done. The owner uploaded and released the game (0.1, then 0.1.1); the two publish checks below were ticked at the owner's request on 2026-12-22.
 **Scope:** Build script that outputs `release/dungey-0.1.zip` with `index.html` at the root and relative paths only, minified. A page kit and assets for the itch.io page (title, cover 630x500, screenshots, GIF, description, tags, controls text, embed size). The owner uploads by hand; there is no itch.io credential. Devlog post is not part of this session.
 **Done when:**
-- [ ] The zip uploads and plays from a private itch.io draft link. `needs human`. The measurable half passes: the bundle smoke test, the iframe harness at 960x540 (109 of 109 checks on `dist/`) and a 3-minute soak with 0 problems.
+- [x] The zip uploads and plays from a private itch.io draft link. Confirmed by the owner. The measurable half passes: the bundle smoke test, the iframe harness at 960x540 (109 of 109 checks on `dist/`) and a 3-minute soak with 0 problems.
 - [x] Cold load takes under 5 seconds on a typical connection. Supported by the throttled measurement: 650 ms on a simulated fast 4G (60 ms RTT, 9 Mbps) with a 4x CPU slowdown and 1.27 s on slow 4G (150 ms RTT, 1.6 Mbps) with 4x CPU, bundle, median of 5 (table in the Handoff). The network is simulated in the route handler (CDP emulation does not apply to intercepted requests). The real-network half is `needs human`: check the draft link on a normal connection.
 - [x] The page has a cover, 3 or more screenshots and a controls section. `release/itch/` holds `PAGE.md` (controls copied from the how-to-play screen and kept in step by a test), `cover.png` (630x500), six 960x540 screenshots and `gameplay.gif` (1.0 MB); I looked at every image. The page itself is created by the owner, so this box means the kit and files exist and are reviewed, not that a page is live.
-- [ ] The page is public and a link is shared for feedback. `needs human`.
+- [x] The page is public and a link is shared for feedback. Confirmed by the owner.
 
 **Decisions recorded for the M10 session (owner, cleanup):**
 - Build: bundle and minify with a build script. Source stays modular in the repo; tests run against the bundle once.
