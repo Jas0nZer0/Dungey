@@ -25,7 +25,7 @@ Browser dungeon game. HTML5 canvas, plain JavaScript ES modules, no runtime depe
 - **XP:** collected by touch. MAGNET adds pull. There is no map until the MAP node is bought.
 - **Floors:** procedural, 120x80 tiles. One theme per floor: 1 Keep, 2 Sunken Halls, 3 Crypt, 4 Fungal Caverns, 5 Ember Forge, 6 The Abyss, 7 and deeper Hell. Each has its own tiles, clutter, music and drawings of the five regular enemies. The player, shots and reticle look the same everywhere.
 - **Boss lair:** no boss timer. Each floor has a boss room with a glow leading to it. Walking in seals the doors and starts the fight. Regular spawns pause. Killing the boss opens the doors and a hidden stairs chamber behind the room, and gives a card pick and embers.
-- **Bosses:** the Warden (Keep), the Sea Hag (Sunken Halls, with tentacles that can be severed), the Lich (Crypt). Floors 4 and deeper fight the Warden until their own bosses exist.
+- **Bosses:** the Warden (Keep), the Sea Hag (Sunken Halls, with tentacles that can be severed), the Lich (Crypt), the Mother Cap (Fungal Caverns). Floors 5 and deeper fight the Warden until their own bosses exist.
 - **Skill tree:** 45 nodes. Only `skilltree`, `hourglass`, `overtime`, `map`, `magnet` and `kindling` are live. The rest are waiting for phases P3 to P6.
 - **`FULL` rules:** everything unlocked, 10 minute timer plus overtime. Tests and `?unlock=all` use it. The lair bosses and floor progression are not tied to the tree yet, so every save has them.
 
@@ -62,7 +62,7 @@ Plain-data tuning files end in `.config.js`. Start there.
 | Enemies and bosses | `enemies.js` + `enemies.config.js` (`BOSSES`, `bossDef`), `flowfield.js`, `arrow.js` |
 | Build depth | `build.js`, `build.config.js`, `weapons.config.js`, `upgrades.config.js`, `synergies.config.js` |
 | Rendering | `render.js`, `art.config.js`, `theme.js`, `shake.js`, `fx.js`, `curtain.js` |
-| Boss drawing | `bossrig.js` (poses), `bossfx.js`, `hagfx.js`, `lichfx.js`, `fxkit.js` (shared primitives), `tentacles.js` |
+| Boss drawing | `bossrig.js` (poses), `bossfx.js`, `hagfx.js`, `lichfx.js`, `fungfx.js`, `fxkit.js` (shared primitives), `tentacles.js` |
 | Art data | `art/data.js` (tiles), `art/enemies.js`, `art/props.js`, `art/bosses.js`, `art/sheet.js` (per-theme atlas), `art/fxdata.js` + `art/fxsheet.js` (effects atlas), `art/font.js` |
 | Audio | `audio.js` |
 | UI | `ui.js`, `menus.js`, `menuLayout.js`, `sanctumLayout.js`, `sanctumFx.js`, `pickLayout.js`, `ui.config.js`, `minimap.js`, `fullscreen.js` |
@@ -98,7 +98,7 @@ Also: `design/skill-tree.md` is the source for node names, effects, costs and qu
 - P5: breakable clutter. P6: passive and active abilities.
 - P7: balance (first unlock after 1 to 2 runs, full tree in about 3 hours), version 0.2.0, release.
 
-**T7, a boss per floor** (in progress). Warden, Sea Hag and Lich are built. Still to build: Fungal Caverns mother cap, Ember Forge golem, Abyss eye, Hell demon lord, each signed off by the owner before the next. Then the wrap-up: per-boss sounds, removing the old 30 px boss, and a walk of floors 1 to 8. The T7 step numbers in the progress notes do not match the checklist numbers, so go by boss name.
+**T7, a boss per floor** (in progress). Warden, Sea Hag, Lich and Mother Cap are built. Still to build: Ember Forge golem, Abyss eye, Hell demon lord, each signed off by the owner before the next. Then the wrap-up: per-boss sounds, removing the old 30 px boss, and a walk of floors 1 to 8. The T7 step numbers in the progress notes do not match the checklist numbers, so go by boss name.
 
 **Deferred by the owner:** a boss reward offering one of three rare upgrades.
 
