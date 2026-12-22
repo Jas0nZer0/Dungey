@@ -11,7 +11,7 @@ export const SETTLE = 0.45;
 
 const Z = { dx: 0, dy: 0, rot: 0 };
 const key = (o = {}) => ({
-  body: { ...Z, ...o.body }, offhand: { ...Z, ...o.offhand }, weapon: { ...Z, ...o.weapon }, legRate: o.legRate ?? 1, lift: o.lift ?? 0, // legRate: how fast the tentacle frames cycle, as a multiple of the boss's own; lift: the whole figure raised off the ground, in native pixels (a floating boss)
+  body: { ...Z, ...o.body }, offhand: { ...Z, ...o.offhand }, weapon: { ...Z, ...o.weapon }, cap: { ...Z, ...o.cap }, legRate: o.legRate ?? 1, lift: o.lift ?? 0, // legRate: how fast the tentacle frames cycle, as a multiple of the boss's own; lift: the whole figure raised off the ground, in native pixels (a floating boss)
 });
 export const REST = key();
 
@@ -102,26 +102,30 @@ export const LICH_POSES = {
 export const LICH_OSC = { summon: { offhand: [0.12, 10, 0] }, nova: { offhand: [0.1, 8, 0], weapon: [0.1, 8, Math.PI] } };
 export const LICH_ROAR = key({ offhand: { rot: 2.8 }, weapon: { rot: -1.2, dy: -6 }, lift: 16, body: { dy: -1 } });
 // The Mother Cap: rooted. She swells and squats rather than walks; her root arms rear up and drive into the floor.
+const CAP_PLUNGE = key({ body: { dy: 3 }, cap: { dy: 4 }, offhand: { rot: -0.15, dy: 9 }, weapon: { rot: 0.15, dy: 9 } });
+const CAP_LAND = key({ body: { dy: 4 }, cap: { dy: 7 }, offhand: { rot: 1.1, dy: 5 }, weapon: { rot: -1.1, dy: 5 } });
 export const CAP_POSES = {
-  spores: { // she squats, gathering, then heaves the bombs up off her cap
-    wind: key({ body: { dy: 4 }, offhand: { rot: 0.5, dy: 3 }, weapon: { rot: -0.5, dy: 3 } }),
-    strike: key({ body: { dy: -6 }, offhand: { rot: 1.5, dy: -4 }, weapon: { rot: -1.5, dy: -4 } }),
+  spores: { // she squats and swells, pressing the cap down on the bombs, then pops them off it
+    wind: key({ body: { dy: 3 }, cap: { dy: 6 }, offhand: { rot: 0.5, dy: 3 }, weapon: { rot: -0.5, dy: 3 } }),
+    strike: key({ body: { dy: -2 }, cap: { dy: -7 }, offhand: { rot: 1.5, dy: -4 }, weapon: { rot: -1.5, dy: -4 } }),
   },
-  roots: { // both arms high, then plunged into the ground
-    wind: key({ body: { dy: -3 }, offhand: { rot: 2.5, dy: -3 }, weapon: { rot: -2.5, dy: -3 } }),
-    strike: key({ body: { dy: 4 }, offhand: { rot: -0.15, dy: 9 }, weapon: { rot: 0.15, dy: 9 } }),
+  roots: { // both arms go up and hang there, then plunge: they hit the ground as the first roots break it
+    wind: key({ body: { dy: -2 }, cap: { dy: -3 }, offhand: { rot: 2.5, dy: -3 }, weapon: { rot: -2.5, dy: -3 } }),
+    strike: CAP_PLUNGE,
+    keys: [[0.5, key({ body: { dy: -2 }, cap: { dy: -3 }, offhand: { rot: 2.5, dy: -3 }, weapon: { rot: -2.5, dy: -3 } })], [0.9, key({ body: { dy: -3 }, cap: { dy: -4 }, offhand: { rot: 2.8, dy: -5 }, weapon: { rot: -2.8, dy: -5 } })], [1, CAP_PLUNGE]],
   },
-  slam: { // she tears up off her roots, tilting, and comes down
-    wind: key({ body: { dy: -8, rot: 0.05 }, offhand: { rot: 1.9, dy: -6 }, weapon: { rot: -1.9, dy: -6 }, lift: 8 }),
-    strike: key({ body: { dy: 5 }, offhand: { rot: 0.9, dy: 5 }, weapon: { rot: -0.9, dy: 5 } }),
+  slam: { // a deep squat, a leap off her roots, and she lands exactly as it hits
+    wind: key({ body: { dy: -3 }, cap: { dy: -6 }, lift: 20 }),
+    strike: CAP_LAND,
+    keys: [[0.5, key({ body: { dy: 5 }, cap: { dy: 8 }, offhand: { rot: 0.5, dy: 4 }, weapon: { rot: -0.5, dy: 4 } })], [0.8, key({ body: { rot: 0.04 }, cap: { dy: -5, rot: -0.03 }, offhand: { rot: 1.7, dy: -4 }, weapon: { rot: -1.7, dy: -4 }, lift: 20 })], [0.91, key({ cap: { dy: -8 }, offhand: { rot: 2.2, dy: -5 }, weapon: { rot: -2.2, dy: -5 }, lift: 22 })], [1, CAP_LAND]],
   },
-  summon: {
-    wind: key({ body: { dy: 2 }, offhand: { rot: 1.2 }, weapon: { rot: -1.2 } }),
-    strike: key({ body: { dy: -4 }, offhand: { rot: 0.3 }, weapon: { rot: -0.3 } }),
+  summon: { // she shakes the sporelings out from under the cap
+    wind: key({ body: { dy: 1 }, cap: { dy: -4 }, offhand: { rot: 1.2 }, weapon: { rot: -1.2 } }),
+    strike: key({ body: { dy: 2 }, cap: { dy: 5 }, offhand: { rot: 0.3 }, weapon: { rot: -0.3 } }),
   },
 };
-export const CAP_OSC = { summon: { offhand: [0.25, 9, 0], weapon: [0.25, 9, Math.PI] }, roots: { offhand: [0.08, 14, 0], weapon: [0.08, 14, 1] } };
-export const CAP_ROAR = key({ offhand: { rot: 2.4, dy: -4 }, weapon: { rot: -2.4, dy: -4 }, body: { dy: -5 } });
+export const CAP_OSC = { summon: { offhand: [0.25, 9, 0], weapon: [0.25, 9, Math.PI], cap: [0.05, 22, 0] }, roots: { offhand: [0.08, 14, 0], weapon: [0.08, 14, 1] } };
+export const CAP_ROAR = key({ offhand: { rot: 2.4, dy: -4 }, weapon: { rot: -2.4, dy: -4 }, body: { dy: -2 }, cap: { dy: -7 } });
 export const BOSS_POSES = { keep: POSES, sunken: HAG_POSES, crypt: LICH_POSES, caverns: CAP_POSES };
 export const BOSS_OSC = { sunken: HAG_OSC, crypt: LICH_OSC, caverns: CAP_OSC };
 export const BOSS_ROAR = { sunken: HAG_ROAR, crypt: LICH_ROAR, caverns: CAP_ROAR };
@@ -135,7 +139,7 @@ const easeOut = (x) => 1 - (1 - x) * (1 - x);
 
 function mix(a, b, t) {
   const out = { lift: (a.lift ?? 0) + ((b.lift ?? 0) - (a.lift ?? 0)) * t, legRate: (a.legRate ?? 1) + ((b.legRate ?? 1) - (a.legRate ?? 1)) * t };
-  for (const part of ['body', 'offhand', 'weapon']) {
+  for (const part of ['body', 'offhand', 'weapon', 'cap']) {
     out[part] = {
       dx: a[part].dx + (b[part].dx - a[part].dx) * t,
       dy: a[part].dy + (b[part].dy - a[part].dy) * t,
@@ -143,6 +147,18 @@ function mix(a, b, t) {
     };
   }
   return out;
+}
+
+// A windup with several beats: `keys` is [[p, pose], ...]; the pose eases from one to the next as the windup runs 0..1.
+function track(rest, keys, p) {
+  let p0 = 0;
+  let from = rest;
+  for (const [p1, to] of keys) {
+    if (p <= p1) return mix(from, to, ease(clamp01((p - p0) / (p1 - p0))));
+    p0 = p1;
+    from = to;
+  }
+  return mix(from, from, 0);
 }
 
 // The pose of boss `e` at clock `T` (seconds). Returns { parts: { body, offhand, weapon }, leg: 0 | 1 | 2, cast: 0..1, swing: 0..1 }.
@@ -170,7 +186,7 @@ export function bossPose(e, T) {
     cast = rise;
   } else if (e.state === 'windup' && atk) {
     const p = clamp01(1 - e.stateT / (e.tellMax || 1));
-    parts = mix(rest, atk.wind, ease(p));
+    parts = atk.keys ? track(rest, atk.keys, p) : mix(rest, atk.wind, ease(p));
     parts.weapon.rot += Math.sin(T * 38) * 0.03 * p; // it trembles as it gathers
     for (const [part, [amp, freq, ph]] of Object.entries(osc?.[e.attack] ?? {})) parts[part].rot += amp * Math.sin(freq * T + ph) * clamp01(p * 2.5); // e.g. the hag stirring the water
     cast = p;
@@ -180,7 +196,7 @@ export function bossPose(e, T) {
   } else if (e.strikeT !== undefined && atk && e.strikeT < STRIKE + SETTLE) {
     const s = clamp01(e.strikeT / STRIKE);
     const back = ease(clamp01((e.strikeT - STRIKE) / SETTLE));
-    parts = mix(mix(atk.wind, atk.strike, easeOut(s)), rest, back);
+    parts = mix(atk.keys ? atk.strike : mix(atk.wind, atk.strike, easeOut(s)), rest, back); // a tracked windup has already landed: it starts from the blow
     swing = s * (1 - back);
   } else if (hover) {
     // floating: the figure rides up and down on its own slow swell, the arms drift, and nothing is planted on the ground
@@ -194,8 +210,29 @@ export function bossPose(e, T) {
     parts.body.dy = walkFrame % 2 ? 0 : 1;
     parts.weapon.rot = Math.sin(T * 3) * 0.05;
   }
+  let face = 0;
+  if (e.def?.rooted) { // a planted boss breathes instead of walking; its cap rides on its own spring, and it has a face
+    if (e.state === 'walk' || e.state === 'recover') {
+      const calm = e.strikeT !== undefined && e.strikeT < STRIKE + SETTLE ? 0.3 : 1;
+      parts.body.dy += (0.5 + 0.5 * Math.sin(T * 2)) * calm;
+      parts.cap.dy += Math.sin(T * 2 - 0.7) * 1.5 * calm;
+      parts.cap.rot += Math.sin(T * 1.1) * 0.018 * calm;
+      parts.offhand.rot += Math.sin(T * 1.6) * 0.1 * calm;
+      parts.weapon.rot -= Math.sin(T * 1.6 + 0.8) * 0.1 * calm;
+    }
+    if (e.strikeT !== undefined && e.strikeT < 1.1 && atk) { // the blow runs up through her: the cap rocks and settles
+      const d = Math.exp(-4.5 * e.strikeT);
+      parts.cap.dy += Math.sin(e.strikeT * 26) * 4 * d;
+      parts.cap.rot += Math.sin(e.strikeT * 19) * 0.05 * d;
+    }
+    if (e.flash > 0) parts.cap.dy += 1; // she flinches
+    const asleep = e.state === 'wake' && e.stateT / (e.tellMax || 1) > 0.45;
+    if (asleep) { parts.cap.dy += 5; parts.cap.rot += 0.03; }
+    if (asleep || ((e.state === 'walk') && T % 3.7 < 0.13)) face = 1;
+    else if (e.state === 'transition' || swing > 0.15 || (e.state === 'windup' && cast > 0.7)) face = 2;
+  }
   const leg = [0, 1, 2, 1][Math.floor(T * (e.def?.legFps ?? 5) * (parts.legRate ?? 1)) % 4];
-  return { parts, leg, cast, swing, lift: parts.lift };
+  return { parts, face, leg, cast, swing, lift: parts.lift };
 }
 
 // Where a point of a part's canvas (native pixels) ends up after the pose: the part's own turn about its pivot, then the body's lean.

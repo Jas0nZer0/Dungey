@@ -46,7 +46,7 @@ test('mother cap: the Caverns boss has her own attacks, a tell for each, a look 
   for (const a of ['spores', 'roots', 'slam', 'summon']) { assert.ok(C.attacks.every((l) => l.includes(a)), a); assert.ok(C[a].windup >= 0.9 && CAP_POSES[a].wind && CAP_POSES[a].strike, a); }
   assert.equal(C.looks.length, 3);
   const d = bossDesignOf('caverns');
-  const w = Math.max(...d.parts.body.rows.map((r) => r.length)); const h = d.parts.body.rows.length;
+  const w = Math.max(...d.parts.cap.rows.map((r) => r.length)); const h = d.canvas.h;
   assert.ok(w > h * 1.2, `wider than tall (${w}x${h})`);
   assert.ok(C.speeds.every((s, i) => s < BOSSES.crypt.speeds[i]), 'the slowest boss: she is planted');
   // the hurtbox covers the drawn body (its canvas sits with its foot at size / 2 + 2 below her)
@@ -124,4 +124,36 @@ test('mother cap: tells, hazards and effects are sprites and dither zones of the
   assert.ok(drawBossEffect(ctx, { kind: 'sporeBurst', r: 60, seed: 3 }, 100, 100, 0.6, 1, C, 960, 540, FXS));
   spriteOnly(calls, 'sporeBurst');
   for (const a of Object.keys(CAP_POSES)) { const p = bossPose({ ...b, attack: a, state: 'windup', tellMax: 1, stateT: 0.1 }, 1); assert.ok(p.cast > 0.5 && ['body', 'offhand', 'weapon'].every((k) => Number.isFinite(p.parts[k].rot + p.parts[k].dy))); }
+});
+
+test('mother cap feel: the slam squats, leaps and lands exactly as it hits, the roots plunge with the blow, and nothing jumps between windup and strike', () => {
+  const b = toCap(10);
+  const at = (attack, o) => bossPose({ ...b, flash: 0, attack, tellMax: 1, ...o }, 1);
+  const wind = (attack, p) => at(attack, { state: 'windup', stateT: 1 - p, strikeT: undefined });
+  assert.ok(wind('slam', 0.5).parts.body.dy > 3 && wind('slam', 0.5).lift < 1, 'first the squat');
+  assert.ok(wind('slam', 0.88).lift > 18, 'then the leap');
+  assert.ok(wind('slam', 1).lift < 0.01, 'on the floor when it hurts');
+  for (const a of ['slam', 'roots']) {
+    const end = wind(a, 1); const hit = at(a, { state: 'recover', stateT: 1, strikeT: 0 });
+    for (const part of ['body', 'offhand', 'weapon']) assert.ok(Math.abs(end.parts[part].dy - hit.parts[part].dy) < 1.2 && Math.abs(end.parts[part].rot - hit.parts[part].rot) < 0.15, `${a}: ${part} carries on`);
+  }
+  // the cap rides on its own: it moves against the stalk at rest and rocks after a blow, then settles
+  const gap = (o, T) => { const p = bossPose({ ...b, flash: 0, attack: 'slam', ...o }, T).parts; return p.cap.dy; };
+  const rest = Array.from({ length: 40 }, (_, i) => gap({ state: 'walk', strikeT: undefined }, i * 0.1));
+  assert.ok(Math.max(...rest) - Math.min(...rest) > 2, 'it breathes');
+  // faces: a blink now and then, the roar in a transition and as a blow lands, asleep as she wakes
+  const faces = new Set(Array.from({ length: 200 }, (_, i) => bossPose({ ...b, state: 'walk', strikeT: undefined }, i * 0.05).face));
+  assert.deepEqual([...faces].sort(), [0, 1]);
+  assert.equal(at('slam', { state: 'transition', stateT: 0.5 }).face, 2);
+  assert.equal(at('slam', { state: 'wake', stateT: 0.9 }).face, 1);
+});
+
+test('mother cap: she is repainted for phases 2 and 3 with tokens her art uses, and every part and power point is on her canvas', async () => {
+  const { paletteOf } = await import('../src/art/sheet.js');
+  const d = bossDesignOf('caverns');
+  assert.equal(d.recolor.length, 3);
+  for (const i of [1, 2]) { assert.equal(C.looks[i].recolor, i); for (const [k, v] of Object.entries(d.recolor[i])) { assert.ok(k in paletteOf('caverns'), k); assert.match(v, /^#[0-9a-f]{6}$/); } }
+  assert.equal(new Set([paletteOf('caverns').mcapG.slice(0, 3).join(), ...[1, 2].map((i) => d.recolor[i].mcapG)]).size, 3, 'a glow of its own in each phase');
+  for (const p of ['cap', 'face0', 'face1', 'face2']) assert.ok(d.parts[p], p);
+  for (const pts of Object.values(d.casts)) for (const [part, x, y] of pts) assert.ok(d.pivots[part] && x >= 0 && x <= d.canvas.w && y >= 0 && y <= d.canvas.h);
 });

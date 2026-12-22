@@ -66,7 +66,7 @@ test('lich: the Crypt boss has his own attacks, a windup of at least 0.6 s for e
   assert.ok(d.legless);
   for (const [name, slot] of Object.entries(BOSS_SLOTS)) {
     const p = d.parts[name];
-    if (!p) { assert.ok(/^legs/.test(name), `${name} may only be a leg`); continue; }
+    if (!p) { assert.ok(/^(legs|cap|face)/.test(name), `${name} may only be a leg or the Mother Cap's`); continue; }
     assert.ok(p.rows.length <= slot.h && p.rows.every((r) => r.length <= slot.w), `${name} fits its slot`);
   }
   for (const a of ['souls', 'hands', 'nova', 'summon', 'blink']) assert.ok(LICH_POSES[a].wind && LICH_POSES[a].strike, `${a} has a pose`);

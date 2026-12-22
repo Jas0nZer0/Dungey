@@ -228,6 +228,7 @@ BOSSES.caverns = {
   fx: { danger: '140,220,60', light: '232,255,170', dust: '150,130,95', lair: '44,96,20', track: '130,210,50', tent: '110,72,40', tentLight: '206,170,110' },
   hpBase: 130, hpPerDirectorHp: 38,
   hurt: { w: 204, h: 160, dy: -42 }, // the whole of her: cap, stalk and roots
+  rooted: true, // she breathes rather than walks, and has a cap and a face that move (src/bossrig.js)
   speeds: [14, 18, 24], thinks: [1.0, 0.65, 0.4],
   wakeTime: 1.1, phase2At: 0.65, phase3At: 0.3, transitionTime: 1.2,
   // `count` spore bombs per phase; each bursts `flight` s after the last windup tick (`stagger` s apart) into a cloud `radius` px across that lasts `life` s and hurts `damage`
@@ -241,8 +242,8 @@ BOSSES.caverns = {
   waveEvery: [18, 12, 8],
   looks: [
     null,
-    { tint: '150,230,60', a: 0.18, glow: '220,255,120', flames: 1, aura: 5 },
-    { tint: '200,60,120', a: 0.3, glow: '255,140,190', flames: 2, aura: 10, cracks: true },
+    { recolor: 1, tint: '165,18,44', a: 0, glow: '244,255,90', aura: 5 }, // repainted (`recolor` in her design), not tinted
+    { recolor: 2, tint: '63,26,94', a: 0, glow: '255,90,180', aura: 10 },
   ],
   attacks: [
     ['spores', 'roots', 'slam', 'spores', 'summon', 'roots'],

@@ -646,7 +646,9 @@ function drawTell(e) {
 // (src/bossrig.js), with its phase look on top: a colour wash (cached per part), glowing eyes, flames on the blade, an ember aura and,
 // in the last phase, cracks of light across the chest. Everything is drawn straight onto the canvas; only the washes are cached.
 const washed = new Map();
-function washedPart(key, tint, a) {
+function washedPart(key, look) {
+  const { tint, a } = look;
+  if (look.recolor) return getArt().bossPart(themeNow, key.slice(4), look.recolor); // a boss that is repainted for its phases
   const id = `${themeNow}|${key}|${tint}|${a}`;
   let c = washed.get(id);
   if (!c) {
@@ -667,7 +669,7 @@ function drawRigParts(design, pose, white, look, oxs, oys) {
     const p = design.parts[name];
     const key = `big:${name}${white ? ':f' : ''}`;
     const r = R[key];
-    const src = look && !white ? washedPart(key, look.tint, look.a) : S.canvas;
+    const src = look && !white ? washedPart(key, look) : S.canvas;
     const sx = look && !white ? 0 : r.x;
     const sy = look && !white ? 0 : r.y;
     ctx.save();
@@ -689,6 +691,8 @@ function drawRigParts(design, pose, white, look, oxs, oys) {
   turn('body');
   if (design.armsBehind) { part('offhand', () => turn('offhand')); part('weapon', () => turn('weapon')); } // arms that come out from under the body
   part('body');
+  if (design.parts.face0 && !white) part(`face${pose.face}`);
+  if (design.parts.cap) part('cap', () => turn('cap'));
   if (!design.armsBehind) part('offhand', () => turn('offhand'));
   ctx.restore();
   return () => ctx.restore(); // the caller draws the weapon (it needs ghost copies), then calls this
@@ -766,7 +770,8 @@ function drawBoss(e, sx, sy, left, white) {
   if (e.tentacles) drawTentacles(e, pose, white); // under her body, in world coordinates (the curves the shots are tested against)
   ctx.save();
   if (left) { ctx.translate(sx, 0); ctx.scale(-1, 1); ctx.translate(-sx, 0); }
-  const passes = from === to ? [[to, 1]] : [[from, 1], [to, k]];
+  // a repainted boss flickers from one paint job to the next, faster and faster; a tinted one fades
+  const passes = from === to ? [[to, 1]] : lookOf(to)?.recolor ? [[Math.sin(k * k * 60) * 0.5 + 0.5 < k ? to : from, 1]] : [[from, 1], [to, k]];
   for (const [i, alpha] of passes) {
     const lk = lookOf(i);
     ctx.globalAlpha = alpha;
@@ -775,7 +780,7 @@ function drawBoss(e, sx, sy, left, white) {
     const w = design.parts.weapon;
     const key = `big:weapon${white ? ':f' : ''}`;
     const r = R[key];
-    const src = lk && !white ? washedPart(key, lk.tint, lk.a) : S.canvas;
+    const src = lk && !white ? washedPart(key, lk) : S.canvas;
     const wx = lk && !white ? 0 : r.x;
     const wy = lk && !white ? 0 : r.y;
     const q = pose.parts.weapon;
@@ -808,7 +813,14 @@ function drawBoss(e, sx, sy, left, white) {
   const P = (part, pt) => { const p = partPoint(design, pose, part, pt); return [ox + p[0] * 2, oy + p[1] * 2]; };
   ctx.globalCompositeOperation = 'lighter';
   const glow = look?.glow ?? '255,226,140';
-  if (look) { // eyes
+  if (look?.recolor) { // spores drift out of the glowing warts, thicker in the last phase
+    const n = design.vents.length * look.recolor;
+    for (let i = 0; i < n; i++) {
+      const f = (T * 0.7 + i * 0.37) % 1;
+      const [x, y] = P('cap', design.vents[i % design.vents.length]);
+      blitFx(ctx, fxSprites(B), 'spark', (i + Math.floor(T * 7)) % 3, x + Math.sin(T * 2 + i * 2.4) * 9 * f, y - 8 - f * 46, 3, 3, (1 - f) * 0.9);
+    }
+  } else if (look) { // eyes
     for (const eye of design.eyes) { const [x, y] = P('body', eye); ctx.fillStyle = `rgba(${glow},0.28)`; ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.3); ctx.fill(); ctx.fillStyle = `rgba(${glow},0.7)`; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 6.3); ctx.fill(); }
     if (look.flames) { // the blade burns
       const [gx, gy, len] = design.blade;
@@ -835,9 +847,11 @@ function drawBoss(e, sx, sy, left, white) {
   }
   if (pose.cast > 0.02) { // power gathering at the blade tip
     const [gx, gy, len] = design.blade;
-    const [x, y] = P('weapon', [gx, gy + len]);
     const c = pose.cast;
-    blitFx(ctx, fxSprites(e.def), 'burst', Math.max(0, Math.min(2, Math.floor(c * 2.4 + 0.5 * Math.sin(T * 24)))), x, y, 22, 22, 0.35 + 0.55 * c); // a flickering starburst from the effects atlas
+    for (const [part, px, py] of design.casts?.[e.attack] ?? [['weapon', gx, gy + len]]) {
+    const [x, y] = P(part, [px, py]);
+    blitFx(ctx, fxSprites(e.def), 'burst', Math.max(0, Math.min(2, Math.floor(c * 2.4 + 0.5 * Math.sin(T * 24)))), x, y, 22, 22, (0.35 + 0.55 * c) * (part === 'cap' ? 0.55 : 1)); // a flickering starburst from the effects atlas
+    }
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.restore();
@@ -892,7 +906,9 @@ function drawEnemies() {
     if (aura > 0) { // grown stronger: embers circle the boss
       for (let i = 0; i < aura; i++) {
         const a = T * 3 + (i * Math.PI * 2) / aura;
-        blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * (e.w * 0.9), sy + Math.sin(a) * (e.w * 0.9));
+        if (e.def?.id) { // sparks in its own colours, flattened to the floor so they never pass for shots to dodge
+          blitFx(ctx, fxSprites(e.def), 'spark', (i + Math.floor(T * 8)) % 3, sx + Math.cos(a) * e.w, sy + e.w * 0.35 + Math.sin(a) * e.w * 0.4, 3, 3, 0.8);
+        } else blitC(`ebolt:${i % 2}`, sx + Math.cos(a) * (e.w * 0.9), sy + Math.sin(a) * (e.w * 0.9));
       }
     }
   }

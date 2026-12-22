@@ -87,7 +87,7 @@ function bossEntries(theme) {
     const rows = Array.from({ length: slot.h }, (_, y) => (design.parts[part]?.rows[y] ?? '').padEnd(slot.w, '.')); // a design may leave a part out (the hag has procedural tentacles, no legs)
     const base = { pw: slot.w * SCALE, ph: slot.h * SCALE, layers: [{ rows, legend }] };
     out.push({ key: `big:${part}`, ...base });
-    if (!/^hand/.test(part)) out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' }); // the grave hands never flash
+    if (!/^(hand|face)/.test(part)) out.push({ key: `big:${part}:f`, ...base, silhouette: 'white' }); // the grave hands never flash
   }
   return out;
 }
@@ -245,6 +245,7 @@ export function createArt({ makeCanvas }) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
   let statics = null;
   const fxSheets = new Map();
+  const bossParts = new Map();
   const lay = layout();
   function build(theme) {
     const colors = paletteOf(theme);
@@ -282,6 +283,23 @@ export function createArt({ makeCanvas }) {
         cache.set(theme, s);
       }
       return s;
+    },
+    // One part of a theme's boss on a canvas of its own, repainted in the colours of `phase` (`recolor` in its design), built once.
+    bossPart(theme, part, phase) {
+      const key = `${theme}|${part}|${phase}`;
+      let c = bossParts.get(key);
+      if (!c) {
+        const design = bossDesignOf(theme);
+        const e = bossEntries(theme).find((x) => x.key === `big:${part}`);
+        const colors = { ...paletteOf(theme), ...Object.fromEntries(Object.entries(design.recolor[phase]).map(([k, v]) => [k, parseColor(v)])) };
+        c = makeCanvas(e.pw, e.ph);
+        const g = c.getContext('2d');
+        const img = g.createImageData(e.pw, e.ph);
+        stamp(img.data, e.pw, e, 0, 0, colors);
+        g.putImageData(img, 0, 0);
+        bossParts.set(key, c);
+      }
+      return c;
     },
     cachedThemes: () => [...cache.keys()],
     // The effects atlas of a boss (src/art/fxsheet.js): one small canvas shared by every theme, painted in that boss's colours the first time it is drawn (two kept).

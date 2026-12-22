@@ -63,7 +63,9 @@ test('rig: partPoint follows the turn of a part and the lean of the body', () =>
 test('rig: every phase has a look, stronger as the boss weakens, and the first is the plain art', () => {
   for (const def of Object.values(BOSSES)) {
     assert.equal(def.looks[0], null, 'phase 1 is as drawn');
+    assert.ok(def.looks[2].aura > def.looks[1].aura, 'more embers in the last phase');
+    if (def.looks[1].recolor) { assert.notEqual(def.looks[1].recolor, def.looks[2].recolor, 'a boss that is repainted has new colours in each phase'); continue; }
     assert.ok(def.looks[1].a > 0 && def.looks[2].a > def.looks[1].a, 'the wash grows');
-    assert.ok(def.looks[2].aura > def.looks[1].aura && def.looks[2].cracks, 'more embers and cracks in the last phase');
+    assert.ok(def.looks[2].cracks, 'and cracks in the last phase');
   }
 });
